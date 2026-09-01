@@ -1,0 +1,9 @@
+# Secrets / variables d'environnement
+.env
+.env.*
+
+# Éditeurs
+.vscode/
+
+# Logs
+*.log

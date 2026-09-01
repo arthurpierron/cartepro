@@ -1,0 +1,31 @@
+name: CI
+
+# Pour l'instant ce workflow ne fait que le miroir vers le dépôt école.
+# Les jobs build / test / etc seront ajoutés quand la stack sera choisie
+
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  MIRROR_REPO: git@github.com:EpitechPGE3-2026/G-SVR-500-LIL-5-1-survivor-3.git
+
+jobs:
+  # `if` : ne rien faire quand ce dépôt a été mirroré chez l'école.
+  mirror:
+    if: github.repository != 'EpitechPGE3-2026/G-SVR-500-LIL-5-1-survivor-3'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Push to school repo
+        uses: pixta-dev/repository-mirroring-action@v1
+        with:
+          target_repo_url: ${{ env.MIRROR_REPO }}
+          ssh_private_key: ${{ secrets.MIRROR_SSH_KEY }}

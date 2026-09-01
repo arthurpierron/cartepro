@@ -1,20 +1,17 @@
 services:
   db:
-    image: postgres:17-alpine
+    image: postgres:17
+    container_name: cartepro-db
     restart: unless-stopped
     environment:
-      POSTGRES_USER: cartepro
-      POSTGRES_PASSWORD: cartepro
-      POSTGRES_DB: cartepro
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
     ports:
       - "5432:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U cartepro"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
+      - postgres_data:/var/lib/postgresql/data
+      - ./back/db/init/schema.sql:/docker-entrypoint-initdb.d/schema.sql
 
 volumes:
-  pgdata:
+  postgres_data:

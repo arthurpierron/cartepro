@@ -6,6 +6,7 @@ import { DataTable } from '../components/datatable'
 import type { Column } from '../components/datatable'
 import { SpaceNav } from '../components/spacenav'
 import { Toggle } from '../components/toggle'
+import { Amount } from '../components/amount'
 
 type EtatColor = 'success' | 'warning' | 'danger' | 'neutral'
 
@@ -217,25 +218,47 @@ function beneficiaireColumns(montant: number): Column<Beneficiaire>[] {
     {
       key: 'solde',
       header: 'Solde',
-      width: '7rem',
+      width: '8.5rem',
       align: 'right',
-      render: (b) => formatEuros(b.solde),
+      render: (b) => <Amount className="justify-end">{formatEuros(b.solde)}</Amount>,
     },
     {
       key: 'apres',
       header: 'Après',
-      width: '7rem',
+      width: '8.5rem',
       align: 'right',
-      render: (b) => <span className="font-bold text-blue-deep">{formatEuros(b.solde + montant)}</span>,
+      render: (b) => (
+        <Amount className="justify-end">
+          <span className="font-bold text-blue-deep">{formatEuros(b.solde + montant)}</span>
+        </Amount>
+      ),
     },
   ]
 }
 
-function KpiCard({ label, value, caption, valueClassName }: { label: string; value: string; caption: string; valueClassName?: string }) {
+function KpiCard({
+  label,
+  value,
+  caption,
+  valueClassName,
+  monetary,
+}: {
+  label: string
+  value: string
+  caption: string
+  valueClassName?: string
+  monetary?: boolean
+}) {
+  const valueEl = (
+    <span className={['font-marianne text-[1.75rem] font-bold tabular-nums', valueClassName ?? 'text-blue-deep'].join(' ')}>
+      {value}
+    </span>
+  )
+
   return (
     <div className="flex flex-col gap-[0.3125rem] bg-white p-5">
       <span className="font-marianne text-[0.8125rem] font-medium tracking-[0.06em] text-slate uppercase">{label}</span>
-      <span className={['font-marianne text-[1.75rem] font-bold tabular-nums', valueClassName ?? 'text-blue-deep'].join(' ')}>{value}</span>
+      {monetary ? <Amount>{valueEl}</Amount> : valueEl}
       <span className="font-spectral text-sm text-slate">{caption}</span>
     </div>
   )
@@ -275,7 +298,7 @@ function DashboardView({ onGererAbondements }: { onGererAbondements: () => void 
     <>
       <ViewHeader title="Tableau de bord national" />
       <div className="grid grid-cols-2 gap-px border border-line bg-line md:grid-cols-4">
-        <KpiCard label="Crédits émis" value="184,2 M€" caption="Cumul 2026" />
+        <KpiCard label="Crédits émis" value="184,2 M€" caption="Cumul 2026" monetary />
         <KpiCard label="Taux d'usage" value="71,4 %" caption="Crédits consommés" />
         <KpiCard label="Partenaires agréés" value="12 841" caption="+ 312 ce mois" />
         <KpiCard label="Salariés dotés" value="406 730" caption="2 914 employeurs" />
@@ -298,7 +321,11 @@ function DashboardView({ onGererAbondements }: { onGererAbondements: () => void 
                     <EtatLabel color={a.etatColor}>{a.etat}</EtatLabel>
                   </span>
                 </div>
-                <span className="font-marianne text-[0.9375rem] font-medium whitespace-nowrap text-blue-deep tabular-nums">{a.montant}</span>
+                <Amount className="justify-end">
+                  <span className="font-marianne text-[0.9375rem] font-medium whitespace-nowrap text-blue-deep tabular-nums">
+                    {a.montant}
+                  </span>
+                </Amount>
               </div>
             ))}
             <Button variant="secondary" onClick={onGererAbondements}>
@@ -423,14 +450,14 @@ function AbondementsView() {
                     aria-pressed={active}
                     onClick={() => setMontant(tier)}
                     className={[
-                      'font-marianne min-h-[3rem] min-w-[6rem] cursor-pointer px-[1.5rem] py-[0.875rem] text-base',
+                      'font-marianne flex min-h-[3rem] min-w-[6rem] cursor-pointer flex-col items-center gap-1 px-[1.5rem] py-[0.625rem] text-base',
                       'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper',
                       active
                         ? 'border border-copper bg-copper-light font-medium text-blue-deep'
                         : 'border border-line bg-white font-normal text-ink',
                     ].join(' ')}
                   >
-                    {tier} €
+                    {tier} €<span className="text-[0.6875rem] font-bold tracking-[0.04em] text-warning uppercase">Simulation</span>
                   </button>
                 )
               })}
@@ -442,7 +469,8 @@ function AbondementsView() {
               step={1}
               value={montant}
               onChange={(e) => setMontant(Number(e.target.value) || 0)}
-              className="max-w-[10rem]"
+              helperText="Simulation — aucun montant n'est engagé tant que l'abondement n'est pas exécuté."
+              className="max-w-[16rem]"
             />
           </div>
 
@@ -476,7 +504,9 @@ function AbondementsView() {
               </div>
               <div className="flex justify-between gap-4">
                 <span className="text-slate">Montant unitaire</span>
-                <span className="font-medium text-blue-deep tabular-nums">{formatEuros(montant)}</span>
+                <Amount className="justify-end">
+                  <span className="font-medium text-blue-deep tabular-nums">{formatEuros(montant)}</span>
+                </Amount>
               </div>
               <div className="flex justify-between gap-4">
                 <span className="text-slate">Contrats exclus</span>
@@ -487,9 +517,11 @@ function AbondementsView() {
 
           <div className="flex flex-col gap-1 border-t border-line pt-4">
             <span className="font-marianne text-sm text-slate">Total à créditer</span>
-            <span className="font-marianne text-[1.75rem] font-bold text-blue-deep tabular-nums">
-              {formatEuros(totalACrediter)}
-            </span>
+            <Amount>
+              <span className="font-marianne text-[1.75rem] font-bold text-blue-deep tabular-nums">
+                {formatEuros(totalACrediter)}
+              </span>
+            </Amount>
           </div>
 
           <InfoBanner>

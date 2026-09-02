@@ -7,8 +7,6 @@ export interface Column<T> {
   sortable?: boolean
   width?: string
   render: (row: T) => ReactNode
-  // Vue carte (mobile) uniquement : affiche cette colonne pleine largeur, sans étiquette
-  // au-dessus de la valeur — pour les actions (boutons) plutôt qu'une paire libellé/valeur.
   cardFullWidth?: boolean
 }
 
@@ -23,8 +21,6 @@ export interface DataTableProps<T> {
   maxHeight?: string
 }
 
-// Au-delà de maxHeight, le tableau défile verticalement dans son propre cadre
-// (en-tête collant) au lieu d'allonger indéfiniment la page.
 export function DataTable<T>({
   columns,
   data,

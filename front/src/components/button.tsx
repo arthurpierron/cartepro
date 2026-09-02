@@ -19,7 +19,6 @@ const BASE_CLASSES = [
 const SIZE_CLASSES: Record<ButtonSize, string> = {
   md: 'min-h-[3rem] px-[1.625rem] py-[0.875rem] text-base',
   sm: 'min-h-[2.75rem] px-[1.125rem] py-[0.625rem] text-[0.9375rem]',
-  // Actions de ligne dans un tableau (Agréer, Consulter, Suspendre...) : plus compact que "sm".
   xs: 'min-h-[2.75rem] px-[0.875rem] py-[0.625rem] text-sm',
 }
 

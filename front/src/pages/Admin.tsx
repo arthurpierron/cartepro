@@ -7,6 +7,8 @@ import type { Column } from '../components/datatable'
 import { SpaceNav } from '../components/spacenav'
 import { Toggle } from '../components/toggle'
 import { Amount } from '../components/amount'
+import { ConfirmDialog } from '../components/confirmdialog'
+import { SearchPicker } from '../components/searchpicker'
 
 type EtatColor = 'success' | 'warning' | 'danger' | 'neutral'
 
@@ -28,9 +30,13 @@ interface Dossier {
   depot: string
 }
 
+type StatutDossier = 'a_instruire' | 'agreee' | 'refusee'
+
 interface DossierComplet extends Dossier {
   pieces: string
   piecesEtat: EtatColor
+  statut: StatutDossier
+  motifRefus?: string
 }
 
 interface Compte {
@@ -74,11 +80,11 @@ const DOSSIERS: Dossier[] = [
 ]
 
 const DOSSIERS_COMPLETS: DossierComplet[] = [
-  { ...DOSSIERS[0], pieces: 'Complet', piecesEtat: 'success' },
-  { ...DOSSIERS[1], pieces: 'Incomplet', piecesEtat: 'warning' },
-  { ...DOSSIERS[2], pieces: 'Complet', piecesEtat: 'success' },
-  { nom: 'Garage Lemoine', secteur: 'Automobile', siret: '445 021 998', depot: '19/08/2026', pieces: 'Incomplet', piecesEtat: 'warning' },
-  { nom: 'Cabinet Dentaire Roussel', secteur: 'Santé', siret: '221 087 543', depot: '14/08/2026', pieces: 'Complet', piecesEtat: 'success' },
+  { ...DOSSIERS[0], pieces: 'Complet', piecesEtat: 'success', statut: 'a_instruire' },
+  { ...DOSSIERS[1], pieces: 'Incomplet', piecesEtat: 'warning', statut: 'a_instruire' },
+  { ...DOSSIERS[2], pieces: 'Complet', piecesEtat: 'success', statut: 'a_instruire' },
+  { nom: 'Garage Lemoine', secteur: 'Automobile', siret: '445 021 998', depot: '19/08/2026', pieces: 'Incomplet', piecesEtat: 'warning', statut: 'a_instruire' },
+  { nom: 'Cabinet Dentaire Roussel', secteur: 'Santé', siret: '221 087 543', depot: '14/08/2026', pieces: 'Complet', piecesEtat: 'success', statut: 'a_instruire' },
 ]
 
 const COMPTES: Compte[] = [
@@ -95,12 +101,21 @@ const ABONDEMENTS_EN_COURS: AbondementEnCours[] = [
   { employeur: 'Atelier Nord', etat: 'Virement reçu', etatColor: 'success', montant: '9 200 €' },
 ]
 
-const EMPLOYEUR_ABONDEMENT = {
-  nom: 'Acme SA',
-  siren: '452 118 034',
-  conventionSignee: '12/03/2026',
-  salariesInscrits: 468,
+interface EmployeurAbondement {
+  nom: string
+  siren: string
+  conventionSignee: string
+  salariesInscrits: number
 }
+
+const EMPLOYEURS: EmployeurAbondement[] = [
+  { nom: 'Acme SA', siren: '452 118 034', conventionSignee: '12/03/2026', salariesInscrits: 468 },
+  { nom: 'Solaris SA', siren: '389 442 210', conventionSignee: '15/11/2025', salariesInscrits: 340 },
+  { nom: 'Groupe Ferney', siren: '512 087 663', conventionSignee: '02/02/2026', salariesInscrits: 148 },
+  { nom: 'Atelier Nord', siren: '298 776 541', conventionSignee: '20/06/2026', salariesInscrits: 77 },
+  { nom: 'Cantine Part-Dieu', siren: '441 209 887', conventionSignee: '09/04/2026', salariesInscrits: 52 },
+  { nom: 'Boulangerie Vasseur', siren: '812 456 789', conventionSignee: '03/03/2026', salariesInscrits: 12 },
+]
 
 const CONTRATS_EXCLUS_SI_FILTRE = 46
 
@@ -134,77 +149,113 @@ const DOSSIER_COLUMNS: Column<Dossier>[] = [
   { key: 'depot', header: 'Dépôt', width: '6.875rem', render: (d) => <span className="text-sm text-slate">{d.depot}</span> },
 ]
 
-const DOSSIER_COMPLET_COLUMNS: Column<DossierComplet>[] = [
-  ...DOSSIER_COLUMNS,
-  {
-    key: 'pieces',
-    header: 'Pièces',
-    width: '7.5rem',
-    render: (d) => (
-      <span className="text-sm">
-        <EtatLabel color={d.piecesEtat}>{d.pieces}</EtatLabel>
-      </span>
-    ),
-  },
-  {
-    key: 'action',
-    header: 'Action',
-    width: '11.875rem',
-    cardFullWidth: true,
-    render: () => (
-      <div className="flex gap-2">
-        <Button variant="primary" size="xs">
-          Agréer
-        </Button>
-        <Button variant="destructive" size="xs">
-          Refuser
-        </Button>
-      </div>
-    ),
-  },
-]
+function dossierCompletColumns(handlers: {
+  onAgreer: (siret: string) => void
+  onDemanderRefus: (siret: string) => void
+}): Column<DossierComplet>[] {
+  return [
+    ...DOSSIER_COLUMNS,
+    {
+      key: 'pieces',
+      header: 'Pièces',
+      width: '7.5rem',
+      render: (d) => (
+        <span className="text-sm">
+          <EtatLabel color={d.piecesEtat}>{d.pieces}</EtatLabel>
+        </span>
+      ),
+    },
+    {
+      key: 'action',
+      header: 'Action',
+      width: '11.875rem',
+      cardFullWidth: true,
+      render: (d) => {
+        if (d.statut === 'agreee') {
+          return (
+            <span className="text-sm">
+              <EtatLabel color="success">Agréé</EtatLabel>
+            </span>
+          )
+        }
+        if (d.statut === 'refusee') {
+          return (
+            <div className="flex flex-col gap-0.5">
+              <span className="text-sm">
+                <EtatLabel color="danger">Refusé</EtatLabel>
+              </span>
+              {d.motifRefus && <span className="text-[0.8125rem] text-slate">{d.motifRefus}</span>}
+            </div>
+          )
+        }
+        return (
+          <div className="flex gap-2">
+            <Button variant="primary" size="xs" onClick={() => handlers.onAgreer(d.siret)}>
+              Agréer
+            </Button>
+            <Button variant="destructive" size="xs" onClick={() => handlers.onDemanderRefus(d.siret)}>
+              Refuser
+            </Button>
+          </div>
+        )
+      },
+    },
+  ]
+}
 
-const COMPTE_COLUMNS: Column<Compte>[] = [
-  {
-    key: 'nom',
-    header: 'Compte',
-    width: '1fr',
-    render: (c) => (
-      <div className="flex flex-col gap-0.5">
-        <span className="text-ink">{c.nom}</span>
-        <span className="text-[0.8125rem] text-slate">{c.identifiant}</span>
-      </div>
-    ),
-  },
-  { key: 'type', header: 'Type', width: '8.75rem', render: (c) => <span className="text-sm text-slate">{c.type}</span> },
-  { key: 'cree', header: 'Créé le', width: '8.125rem', render: (c) => <span className="text-sm text-slate tabular-nums">{c.cree}</span> },
-  {
-    key: 'etat',
-    header: 'État',
-    width: '6.875rem',
-    render: (c) => (
-      <span className="text-sm">
-        <EtatLabel color={c.etatColor}>{c.etat}</EtatLabel>
-      </span>
-    ),
-  },
-  {
-    key: 'action',
-    header: 'Action',
-    width: '13.125rem',
-    cardFullWidth: true,
-    render: () => (
-      <div className="flex gap-2">
-        <Button variant="secondary" size="xs">
-          Consulter
-        </Button>
-        <Button variant="destructive" size="xs">
-          Suspendre
-        </Button>
-      </div>
-    ),
-  },
-]
+function compteColumns(handlers: {
+  onConsulter: (compte: Compte) => void
+  onDemanderSuspension: (identifiant: string) => void
+  onReactiver: (identifiant: string) => void
+}): Column<Compte>[] {
+  return [
+    {
+      key: 'nom',
+      header: 'Compte',
+      width: '1fr',
+      render: (c) => (
+        <div className="flex flex-col gap-0.5">
+          <span className="text-ink">{c.nom}</span>
+          <span className="text-[0.8125rem] text-slate">{c.identifiant}</span>
+        </div>
+      ),
+    },
+    { key: 'type', header: 'Type', width: '8.75rem', render: (c) => <span className="text-sm text-slate">{c.type}</span> },
+    { key: 'cree', header: 'Créé le', width: '8.125rem', render: (c) => <span className="text-sm text-slate tabular-nums">{c.cree}</span> },
+    {
+      key: 'etat',
+      header: 'État',
+      width: '6.875rem',
+      render: (c) => (
+        <span className="text-sm">
+          <EtatLabel color={c.etatColor}>{c.etat}</EtatLabel>
+        </span>
+      ),
+    },
+    {
+      key: 'action',
+      header: 'Action',
+      width: '13.125rem',
+      cardFullWidth: true,
+      render: (c) => (
+        <div className="flex gap-2">
+          <Button variant="secondary" size="xs" onClick={() => handlers.onConsulter(c)}>
+            Consulter
+          </Button>
+          {c.etat === 'Suspendu' ? (
+            <Button variant="secondary" size="xs" onClick={() => handlers.onReactiver(c.identifiant)}>
+              Réactiver
+            </Button>
+          ) : (
+            <Button variant="destructive" size="xs" onClick={() => handlers.onDemanderSuspension(c.identifiant)}>
+              Suspendre
+            </Button>
+          )}
+        </div>
+      ),
+    },
+  ]
+}
 
 function beneficiaireColumns(montant: number): Column<Beneficiaire>[] {
   return [
@@ -355,32 +406,133 @@ function DashboardView({ onGererAbondements }: { onGererAbondements: () => void 
   )
 }
 
+const STATUT_FILTRES: { key: StatutDossier; label: string }[] = [
+  { key: 'a_instruire', label: 'À instruire' },
+  { key: 'agreee', label: 'Agréées' },
+  { key: 'refusee', label: 'Refusées' },
+]
+
 function DemandesView() {
+  const [dossiers, setDossiers] = useState(DOSSIERS_COMPLETS)
+  const [filtre, setFiltre] = useState<StatutDossier>('a_instruire')
+  const [refusSiret, setRefusSiret] = useState<string | null>(null)
+  const [motif, setMotif] = useState('')
+
+  const dossierEnRefus = dossiers.find((d) => d.siret === refusSiret) ?? null
+  const dossiersFiltres = dossiers.filter((d) => d.statut === filtre)
+
+  function agreer(siret: string) {
+    setDossiers((prev) => prev.map((d) => (d.siret === siret ? { ...d, statut: 'agreee' } : d)))
+  }
+
+  function demanderRefus(siret: string) {
+    setMotif('')
+    setRefusSiret(siret)
+  }
+
+  function confirmerRefus() {
+    if (!refusSiret || !motif.trim()) return
+    setDossiers((prev) =>
+      prev.map((d) => (d.siret === refusSiret ? { ...d, statut: 'refusee', motifRefus: motif.trim() } : d)),
+    )
+    setRefusSiret(null)
+    setMotif('')
+  }
+
   return (
     <>
       <ViewHeader
         title="Demandes d'agrément"
-        subtitle="27 dossiers en attente d'instruction, dont 4 depuis plus de 15 jours."
+        subtitle={`${dossiers.filter((d) => d.statut === 'a_instruire').length} dossier(s) en attente d'instruction.`}
         action={
           <div className="flex gap-2">
-            <span className="font-marianne border border-copper bg-copper-light px-[0.875rem] py-[0.5625rem] text-sm font-medium text-blue-deep">
-              À instruire
-            </span>
-            <span className="font-marianne border border-line px-[0.875rem] py-[0.5625rem] text-sm text-slate">Agréées</span>
-            <span className="font-marianne border border-line px-[0.875rem] py-[0.5625rem] text-sm text-slate">Refusées</span>
+            {STATUT_FILTRES.map(({ key, label }) => {
+              const active = key === filtre
+              const count = dossiers.filter((d) => d.statut === key).length
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setFiltre(key)}
+                  className={[
+                    'font-marianne cursor-pointer px-[0.875rem] py-[0.5625rem] text-sm',
+                    'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper',
+                    active
+                      ? 'border border-copper bg-copper-light font-medium text-blue-deep'
+                      : 'border border-line text-slate',
+                  ].join(' ')}
+                >
+                  {label} · {count}
+                </button>
+              )
+            })}
           </div>
         }
       />
-      <DataTable columns={DOSSIER_COMPLET_COLUMNS} data={DOSSIERS_COMPLETS} rowKey={(d) => d.siret} />
+      {dossiersFiltres.length > 0 ? (
+        <DataTable
+          columns={dossierCompletColumns({ onAgreer: agreer, onDemanderRefus: demanderRefus })}
+          data={dossiersFiltres}
+          rowKey={(d) => d.siret}
+        />
+      ) : (
+        <div className="border border-line bg-white p-8 text-center font-spectral text-base text-slate">
+          Aucun dossier dans cette catégorie.
+        </div>
+      )}
       <InfoBanner>
         Un refus ouvre un écran de confirmation où le motif est obligatoire : il est notifié au demandeur et conservé au
         dossier.
       </InfoBanner>
+
+      <ConfirmDialog
+        open={dossierEnRefus !== null}
+        title={dossierEnRefus ? `Refuser le dossier de ${dossierEnRefus.nom}` : ''}
+        description="Cette action est notifiée au demandeur et conservée dans le journal des actions. Elle est irréversible."
+        confirmLabel="Confirmer le refus"
+        confirmDisabled={!motif.trim()}
+        onConfirm={confirmerRefus}
+        onCancel={() => setRefusSiret(null)}
+      >
+        <Input
+          label="Motif du refus"
+          placeholder="Ex. : pièces manquantes, secteur non éligible…"
+          value={motif}
+          onChange={(e) => setMotif(e.target.value)}
+        />
+      </ConfirmDialog>
     </>
   )
 }
 
-function ComptesView() {
+function ComptesView({ onConsulter }: { onConsulter: () => void }) {
+  const [comptes, setComptes] = useState(COMPTES)
+  const [suspensionId, setSuspensionId] = useState<string | null>(null)
+  const [motif, setMotif] = useState('')
+
+  const compteEnSuspension = comptes.find((c) => c.identifiant === suspensionId) ?? null
+
+  function demanderSuspension(identifiant: string) {
+    setMotif('')
+    setSuspensionId(identifiant)
+  }
+
+  function confirmerSuspension() {
+    if (!suspensionId || !motif.trim()) return
+    setComptes((prev) =>
+      prev.map((c) => (c.identifiant === suspensionId ? { ...c, etat: 'Suspendu', etatColor: 'neutral' } : c)),
+    )
+    setSuspensionId(null)
+    setMotif('')
+  }
+
+  function reactiver(identifiant: string) {
+    setComptes((prev) =>
+      prev.map((c) => (c.identifiant === identifiant ? { ...c, etat: 'Actif', etatColor: 'success' } : c)),
+    )
+  }
+
   return (
     <>
       <ViewHeader
@@ -395,17 +547,40 @@ function ComptesView() {
           />
         }
       />
-      <DataTable columns={COMPTE_COLUMNS} data={COMPTES} rowKey={(c) => c.identifiant} />
+      <DataTable
+        columns={compteColumns({ onConsulter, onDemanderSuspension: demanderSuspension, onReactiver: reactiver })}
+        data={comptes}
+        rowKey={(c) => c.identifiant}
+      />
+
+      <ConfirmDialog
+        open={compteEnSuspension !== null}
+        title={compteEnSuspension ? `Suspendre le compte de ${compteEnSuspension.nom}` : ''}
+        description="Le titulaire perd l'accès à son compte jusqu'à réactivation. L'action est conservée dans le journal des actions."
+        confirmLabel="Confirmer la suspension"
+        confirmDisabled={!motif.trim()}
+        onConfirm={confirmerSuspension}
+        onCancel={() => setSuspensionId(null)}
+      >
+        <Input
+          label="Motif de la suspension"
+          placeholder="Ex. : usage non conforme, signalement partenaire…"
+          value={motif}
+          onChange={(e) => setMotif(e.target.value)}
+        />
+      </ConfirmDialog>
     </>
   )
 }
 
 function AbondementsView() {
+  const [employeur, setEmployeur] = useState<EmployeurAbondement>(EMPLOYEURS[0])
+  const [choixEmployeurOuvert, setChoixEmployeurOuvert] = useState(false)
   const [montant, setMontant] = useState(150)
   const [exclureAnciens, setExclureAnciens] = useState(true)
 
   const contratsExclus = exclureAnciens ? CONTRATS_EXCLUS_SI_FILTRE : 0
-  const beneficiairesRetenus = EMPLOYEUR_ABONDEMENT.salariesInscrits - contratsExclus
+  const beneficiairesRetenus = employeur.salariesInscrits - contratsExclus
   const totalACrediter = beneficiairesRetenus * montant
 
   return (
@@ -428,13 +603,14 @@ function AbondementsView() {
             <span className="font-marianne text-base font-bold text-blue-deep">Employeur</span>
             <div className="flex items-center justify-between gap-4 border border-line bg-white px-[1rem] py-[0.8125rem]">
               <span className="font-marianne text-[1.0625rem] text-ink">
-                {EMPLOYEUR_ABONDEMENT.nom} · SIREN {EMPLOYEUR_ABONDEMENT.siren}
+                {employeur.nom} · SIREN {employeur.siren}
               </span>
-              <Button variant="tertiary">Modifier</Button>
+              <Button variant="tertiary" onClick={() => setChoixEmployeurOuvert(true)}>
+                Modifier
+              </Button>
             </div>
             <span className="font-spectral text-[0.9375rem] text-slate">
-              Convention signée le {EMPLOYEUR_ABONDEMENT.conventionSignee} · {EMPLOYEUR_ABONDEMENT.salariesInscrits}{' '}
-              salariés inscrits.
+              Convention signée le {employeur.conventionSignee} · {employeur.salariesInscrits} salariés inscrits.
             </span>
           </div>
 
@@ -532,15 +708,35 @@ function AbondementsView() {
             <Button variant="primary" fullWidth>
               Exécuter l'abondement
             </Button>
-            <Button variant="secondary" fullWidth>
-              Enregistrer en brouillon
-            </Button>
             <span className="font-marianne text-center text-[0.8125rem] text-slate">
               Agent C. Meunier · une confirmation sera demandée
             </span>
           </div>
         </aside>
       </div>
+
+      <SearchPicker
+        open={choixEmployeurOuvert}
+        title="Choisir un employeur"
+        items={EMPLOYEURS}
+        getKey={(e) => e.siren}
+        matches={(e, query) => e.nom.toLowerCase().includes(query) || e.siren.includes(query)}
+        searchPlaceholder="Rechercher un employeur, un SIREN…"
+        emptyMessage="Aucun employeur ne correspond à cette recherche."
+        onSelect={(e) => {
+          setEmployeur(e)
+          setChoixEmployeurOuvert(false)
+        }}
+        onClose={() => setChoixEmployeurOuvert(false)}
+        renderItem={(e) => (
+          <>
+            <span className="text-[1.0625rem] text-ink">{e.nom}</span>
+            <span className="text-[0.8125rem] text-slate">
+              SIREN {e.siren} · {e.salariesInscrits} salariés inscrits
+            </span>
+          </>
+        )}
+      />
     </>
   )
 }
@@ -557,7 +753,7 @@ function Admin() {
       <main className="flex flex-col gap-7 p-7">
         {view === 'tdb' && <DashboardView onGererAbondements={() => setView('abondements')} />}
         {view === 'demandes' && <DemandesView />}
-        {view === 'comptes' && <ComptesView />}
+        {view === 'comptes' && <ComptesView onConsulter={() => setView('abondements')} />}
         {view === 'abondements' && <AbondementsView />}
       </main>
     </div>

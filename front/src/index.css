@@ -10,16 +10,20 @@
 
   --color-copper: #8E4A17;
   --color-copper-light: #F3E7DC;
+  --color-copper-deep: #763B10;
 
   --color-ink: #1A1A18;
   --color-slate: #5C6068;
   --color-line: #D9D6D0;
   --color-paper: #F8F6F2;
   --color-white: #FFFFFF;
+  --color-disabled-bg: #EDEBE7;
+  --color-disabled-text: #8B8B86;
 
   --color-success: #1E6B4E;
   --color-warning: #9A5B00;
   --color-danger: #A32020;
+  --color-danger-light: #F7E9E9;
   --color-info: #1B3A6B;
 }
 

@@ -1,0 +1,17 @@
+function Header() {
+  return (
+		<header className="fixed w-full bg-white flex items-center gap-4 border-b border-line p-8">
+			<div className="w-7 h-7 bg-blue-primary flex items-center justify-center">
+				<span className="font-marianne text-[11px] font-bold text-white">
+					TT
+				</span>
+			</div>
+
+			<span className="font-marianne text-[21px] leading-none font-bold text-blue-primary">
+				Ticket Tout
+			</span>
+		</header>
+	);
+}
+
+export default Header;

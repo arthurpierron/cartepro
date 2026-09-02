@@ -1,6 +1,6 @@
 function Header() {
   return (
-		<header className="fixed w-full bg-white flex items-center gap-4 border-b border-line p-8">
+		<header className="fixed z-50 w-full bg-white flex items-center gap-4 border-b border-line p-8">
 			<div className="w-7 h-7 bg-blue-primary flex items-center justify-center">
 				<span className="font-marianne text-[11px] font-bold text-white">
 					TT

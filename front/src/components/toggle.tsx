@@ -7,8 +7,6 @@ export interface ToggleProps {
   className?: string
 }
 
-// Pas de spec dans la charte pour un interrupteur : couleurs reprises du système
-// existant (piste bleu institutionnel activée, cuivre au focus) plutôt qu'inventées.
 export function Toggle({ checked, onChange, label, className }: ToggleProps) {
   return (
     <button

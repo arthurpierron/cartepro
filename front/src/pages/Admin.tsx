@@ -310,7 +310,8 @@ function DashboardView({ onGererAbondements }: { onGererAbondements: () => void 
             <div
               className="flex h-[8.125rem] items-center justify-center"
               style={{
-                backgroundImage: 'repeating-linear-gradient(135deg, #EDEBE7 0 0.5rem, #F8F6F2 0.5rem 1rem)',
+                backgroundImage:
+                  'repeating-linear-gradient(135deg, var(--color-disabled-bg) 0 0.5rem, var(--color-paper) 0.5rem 1rem)',
               }}
             >
               <span className="border border-line bg-white px-[0.625rem] py-[0.375rem] font-mono text-xs text-slate">
@@ -434,6 +435,15 @@ function AbondementsView() {
                 )
               })}
             </div>
+            <Input
+              label="Autre montant"
+              type="number"
+              min={0}
+              step={1}
+              value={montant}
+              onChange={(e) => setMontant(Number(e.target.value) || 0)}
+              className="max-w-[10rem]"
+            />
           </div>
 
           <Toggle

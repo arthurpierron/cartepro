@@ -64,8 +64,10 @@ export function DataTable<T>({
         ))}
       </div>
 
-      {/* Tableau : à partir de md, colonnes fixes avec défilement horizontal/vertical si besoin. */}
-      <div className="hidden overflow-auto border border-line md:block" style={{ maxHeight }}>
+      {/* Tableau : à partir de md, colonnes fixes avec défilement horizontal/vertical si besoin.
+          `isolate` confine le z-index de l'en-tête collant à l'intérieur du tableau : il ne peut
+          jamais passer au-dessus d'éléments extérieurs (ex. l'en-tête global du site) au scroll. */}
+      <div className="isolate hidden overflow-auto border border-line md:block" style={{ maxHeight }}>
         <div
           className="font-marianne sticky top-0 z-10 grid w-max min-w-full gap-4 bg-blue-primary px-[1.25rem] py-[0.875rem] text-sm font-medium tracking-[0.04em] text-white uppercase"
           style={{ gridTemplateColumns }}

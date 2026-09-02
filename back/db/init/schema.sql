@@ -50,3 +50,12 @@ create table transactions (
 
 create index transactions_employee_id_idx on transactions (employee_id);
 create index transactions_partner_id_idx on transactions (partner_id);
+
+-- Table attendue par connect-pg-simple (express-session).
+create table session (
+  sid varchar not null collate "default" primary key,
+  sess json not null,
+  expire timestamp(6) not null
+);
+
+create index idx_session_expire on session (expire);

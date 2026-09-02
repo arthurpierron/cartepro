@@ -20,7 +20,7 @@ export function Badge({ variant, children, className }: BadgeProps) {
   return (
     <span
       className={[
-        'font-marianne inline-block border px-[14px] py-[6px] text-sm font-medium',
+        'font-marianne inline-block border px-[0.875rem] py-[0.375rem] text-sm font-medium',
         VARIANT_CLASSES[variant],
         className,
       ]

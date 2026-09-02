@@ -16,7 +16,7 @@ export interface SpaceNavProps {
 }
 
 const CONTAINER_CLASSES: Record<SpaceNavVariant, string> = {
-  tabs: 'flex border-b border-line',
+  tabs: 'flex overflow-x-auto border-b border-line',
   bottom: 'grid grid-cols-4 border-t border-line',
 }
 
@@ -34,11 +34,11 @@ export function SpaceNav({ items, activeKey, onChange, variant = 'tabs', classNa
             aria-current={active ? 'page' : undefined}
             onClick={() => onChange(item.key)}
             className={[
-              'font-marianne cursor-pointer border-0',
+              'font-marianne shrink-0 cursor-pointer border-0 whitespace-nowrap',
               'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper',
               isBottom
-                ? 'min-h-[48px] border-t-[3px] px-1 py-[12px] text-xs'
-                : 'min-h-[48px] border-b-[3px] px-[18px] py-[14px] text-[15px]',
+                ? 'min-h-[3rem] border-t-[0.1875rem] px-1 py-[0.75rem] text-xs'
+                : 'min-h-[3rem] border-b-[0.1875rem] px-[1.125rem] py-[0.875rem] text-[0.9375rem]',
               active
                 ? [
                     isBottom ? 'border-t-copper' : 'border-b-copper',

@@ -3,8 +3,10 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import Header from './components/header'
 import Home from './pages/Home'
 import Login from './pages/Login'
+import Admin from './pages/Admin'
 import PartnerRegister from './pages/PartnerRegister'
-import EmployeeActivation from './pages/EmployeeActivation'
+// TODO: réactiver une fois `components/checkbox` ajouté (import cassé, bloque tout le bundle)
+// import EmployeeActivation from './pages/EmployeeActivation'
 
 function App() {
   return (
@@ -16,7 +18,9 @@ function App() {
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register/partner" element={<PartnerRegister />} />
-            <Route path="/activate/employee" element={<EmployeeActivation />} />
+            {/* TODO: réactiver une fois `components/checkbox` ajouté */}
+            {/* <Route path="/activate/employee" element={<EmployeeActivation />} /> */}
+            <Route path="/admin" element={<Admin />} />
           </Routes>
         </BrowserRouter>
       </div>

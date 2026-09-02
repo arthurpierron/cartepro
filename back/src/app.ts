@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import cors from "cors";
 import express from "express";
 import { db } from "./config/database";
 import { sessionMiddleware } from "./config/session";
@@ -8,6 +9,12 @@ const pkg = require("../package.json") as { version: string };
 
 const app = express();
 
+app.use(
+    cors({
+        origin: process.env.FRONTEND_URL ?? "http://localhost:5173",
+        credentials: true,
+    }),
+);
 app.use(express.json());
 app.use(sessionMiddleware);
 

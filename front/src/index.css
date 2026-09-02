@@ -1,1 +1,72 @@
 @import "tailwindcss";
+
+@theme {
+  --font-marianne: "Marianne", "Archivo", "Helvetica", sans-serif;
+  --font-spectral: "Spectral", Georgia, serif;
+
+  --color-blue-primary: #1B3A6B;
+  --color-blue-deep: #12264A;
+  --color-blue-light: #E7EDF6;
+
+  --color-copper: #8E4A17;
+  --color-copper-light: #F3E7DC;
+
+  --color-ink: #1A1A18;
+  --color-slate: #5C6068;
+  --color-line: #D9D6D0;
+  --color-paper: #F8F6F2;
+  --color-white: #FFFFFF;
+
+  --color-success: #1E6B4E;
+  --color-warning: #9A5B00;
+  --color-danger: #A32020;
+  --color-info: #1B3A6B;
+}
+
+@font-face {
+  font-family: "Marianne";
+  src: url("./assets/fonts/Marianne-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Marianne";
+  src: url("./assets/fonts/Marianne-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Marianne";
+  src: url("./assets/fonts/Marianne-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Spectral";
+  src: url("./assets/fonts/Spectral-Light.ttf") format("truetype");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Spectral";
+  src: url("./assets/fonts/Spectral-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Spectral";
+  src: url("./assets/fonts/Spectral-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}

@@ -1,8 +1,23 @@
 import { useNavigate } from 'react-router-dom'
+
+import { logout } from "../api/auth";
+import { useAuth } from "../contexts/AuthContext";
+
 import { Button } from './button'
 
 function Header() {
-	const navigate = useNavigate()
+	const navigate = useNavigate();
+	const { deauthenticate } = useAuth();
+
+	const handleLogout = async () => {
+		try {
+			await logout();
+		} finally {
+			deauthenticate();
+		}
+
+		navigate('/login');
+	};
 
 	return (
 		<header className="fixed z-50 w-full bg-white flex items-center gap-4 border-b border-line p-8">
@@ -16,7 +31,7 @@ function Header() {
 				Ticket Tout
 			</span>
 
-			<Button variant="tertiary" size="sm" className="ml-auto" onClick={() => navigate('/login')}>
+			<Button variant="tertiary" size="sm" className="ml-auto" onClick={handleLogout}>
 				Déconnexion
 			</Button>
 		</header>

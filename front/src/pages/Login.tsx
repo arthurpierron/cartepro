@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { useNavigate } from "react-router-dom";
 
 import { login } from "../api/auth";
+import { useAuth } from "../contexts/AuthContext";
 
 import { Button } from "../components/button";
 import { Input } from "../components/input";
@@ -11,6 +12,7 @@ import type { LoginData } from "../types/auth";
 
 function Login() {
   const navigate = useNavigate();
+  const { authenticate } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -27,9 +29,9 @@ function Login() {
       const data = await login(loginData);
 
       console.log("Connexion ok:", data);
-      localStorage.setItem("user", JSON.stringify(data));
+      authenticate(data);
 
-      const role = "role" in data ? data.role : undefined;
+      const role = data.role;
 
       switch (role) {
         case "employee":
@@ -104,16 +106,14 @@ function Login() {
             </Button>
           </div>
 
-          <a href="/admin">
-            <Button
-              variant="primary"
-              fullWidth={true}
-              className="mt-6"
+          <Button
+            variant="primary"
+            fullWidth={true}
+            className="mt-6"
             type="submit"
-            >
-              Se connecter
-            </Button>
-          </a>
+          >
+            Se connecter
+          </Button>
         </form>
 
         <div className="mt-5 border-t border-line pt-4">

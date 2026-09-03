@@ -19,6 +19,8 @@ type AuthState =
 
 interface AuthContextType {
     auth: AuthState;
+    authenticate: (user: User) => void;
+    deauthenticate: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -68,8 +70,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         checkAuth();
     }, []);
 
+    const authenticate = (user: User) => {
+        localStorage.setItem("user", JSON.stringify(user));
+        setAuth({
+            status: "authenticated",
+            user,
+        });
+    };
+
+    const deauthenticate = () => {
+        localStorage.removeItem("user");
+        setAuth({ status: "unauthenticated" });
+    };
+
     return (
-        <AuthContext.Provider value={{ auth }}>
+        <AuthContext.Provider value={{ auth, authenticate, deauthenticate }}>
             {children}
         </AuthContext.Provider>
     );

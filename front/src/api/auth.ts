@@ -12,3 +12,7 @@ export async function me(): Promise<LoginResponse> {
 
   return response.data;
 }
+
+export async function logout(): Promise<void> {
+  await api.post("/auth/logout");
+}

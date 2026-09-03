@@ -4,6 +4,7 @@ export interface User {
     id: string;
     email: string;
     role: UserRole;
+    status: "active" | "suspended";
 }
 
 export interface CachedUser extends User {

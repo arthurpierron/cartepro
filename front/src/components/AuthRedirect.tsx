@@ -1,41 +1,46 @@
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
+
+import Loading from "../pages/Loading";
 
 export function AuthRedirect() {
     const { auth } = useAuth();
+    const { pathname } = useLocation();
 
     console.log("AuthRedirect auth:", auth);
 
-    if (auth.status === "loading") {
-        return <p>Chargement...</p>;
+    const publicPaths = ["/login", "/register/partner", "/activate/employee", "/forgot-password"];
+
+    if (auth.status === "unauthenticated" && publicPaths.includes(pathname)) {
+        return null;
     }
 
-    if (auth.status === "unauthenticated") {
-        return <Navigate to="/login" replace />;
+    switch (auth.status) {
+        case "loading":
+            return <Loading />;
+
+        case "unauthenticated":
+            return <Navigate to="/login" replace />;
+
+        case "offline-no-cache":
+            return <Navigate to="/offline-error" replace />;
+
+        case "authenticated":
+        case "offline":
+            switch (auth.user.role) {
+                case "employee":
+                    return <Navigate to="/employee" replace />;
+
+                case "partner":
+                    return <Navigate to="/partner" replace />;
+
+                case "admin":
+                    return <Navigate to="/admin" replace />;
+
+                default:
+                    return <Navigate to="/login" replace />;
+            }
+        default:
+            return null;
     }
-
-    if (auth.status === "offline-no-cache") {
-        return <Navigate to="/offline-error" replace />;
-    }
-
-    if (
-        auth.status === "authenticated" ||
-        auth.status === "offline"
-    ) {
-        switch (auth.user.role) {
-            case "employee":
-                return <Navigate to="/employee" replace />;
-
-            case "partner":
-                return <Navigate to="/partner" replace />;
-
-            case "admin":
-                return <Navigate to="/admin" replace />;
-
-            default:
-                return <Navigate to="/login" replace />;
-        }
-    }
-
-    return null;
 }

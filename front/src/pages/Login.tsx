@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-// import { useNavigate } from "react-router-dom";
+import { Link } from 'react-router-dom'
+import { useNavigate } from "react-router-dom";
 
 import { login } from "../api/auth";
 
@@ -9,7 +10,7 @@ import { Input } from "../components/input";
 import type { LoginData } from "../types/auth";
 
 function Login() {
-  // const navigate = useNavigate();
+  const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -26,8 +27,23 @@ function Login() {
       const data = await login(loginData);
 
       console.log("Connexion ok:", data);
+      localStorage.setItem("user", JSON.stringify(data));
 
-      // navigate("/dashboard");
+      const role = "role" in data ? data.role : undefined;
+
+      switch (role) {
+        case "employee":
+          navigate("/employee");
+          break;
+        case "partner":
+          navigate("/partner");
+          break;
+        case "admin":
+          navigate("/admin");
+          break;
+        default:
+          navigate("/not-found");
+      }
     } catch (error) {
       console.error("Connexion ko:", error);
       setError(true);
@@ -100,23 +116,23 @@ function Login() {
 
         <div className="mt-5 border-t border-line pt-4">
           <div className="flex flex-col gap-3">
-            <a href="#">
+            <Link to="/forgot-password">
               <Button variant="tertiary" size="sm" className="text-spectral">
                 Mot de passe oublié
               </Button>
-            </a>
+            </Link>
 
-            <a href="/activate/employee">
+            <Link to="/activate/employee">
               <Button variant="tertiary" size="sm" className="text-spectral">
                 Activer mon compte salarié
               </Button>
-            </a>
+            </Link>
 
-            <a href="/register/partner">
+            <Link to="/register/partner">
               <Button variant="tertiary" size="sm" className="text-spectral">
                 Devenir partenaire référencé
               </Button>
-            </a>
+            </Link>
           </div>
         </div>
         </div>

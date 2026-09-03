@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { Input } from '../components/input'
-import { Checkbox } from '../components/checkbox'
+// import { Checkbox } from '../components/checkbox'
 import { Button } from '../components/button';
 
 function EmployeeActivation() {
@@ -44,13 +44,13 @@ function EmployeeActivation() {
 				12 caractères minimum<br />
 				Une majuscule et un chiffre
 			</div>
-			<Checkbox
+			{/* <Checkbox
 				label="J'accepte les conditions générales d'utilisation"
 				id="terms"
 				name="terms"
 				// value={termsAccepted}
 				// onChange={(e) => setTermsAccepted(e.target.checked)}
-			/>
+			/> */}
 			<Button
 				variant="primary"
 				type="submit"

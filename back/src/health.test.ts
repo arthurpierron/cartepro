@@ -1,18 +1,12 @@
 import assert from "node:assert/strict";
-import { after, before, test } from "node:test";
+import { after, test } from "node:test";
 import request from "supertest";
 import app from "./app";
-import { db } from "./config/database";
+import { closeDb } from "./test/helpers";
 
-before(async () => {
-    await db.query("select 1");
-});
+after(closeDb);
 
-after(async () => {
-    await db.end();
-});
-
-test("GET /health returns 200 with status ok when the DB is reachable", async () => {
+test("GET /health renvoie 200 et status ok quand la DB répond", async () => {
     const res = await request(app).get("/health");
 
     assert.equal(res.status, 200);

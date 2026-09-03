@@ -5,7 +5,9 @@
   "main": "index.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "test": "tsx --test"
+    "db:migrate": "node scripts/migrate.mjs",
+    "pretest": "node scripts/setup-test-db.mjs",
+    "test": "NODE_ENV=test tsx --test $(find src -name '*.test.ts' | sort)"
   },
   "keywords": [],
   "author": "",

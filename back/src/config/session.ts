@@ -12,16 +12,13 @@ declare module "express-session" {
 const PgSession = connectPgSimple(session);
 
 export const sessionMiddleware = session({
-    store: new PgSession({ pool: db, tableName: "session", createTableIfMissing: false }),
+    store: new PgSession({ pool: db, tableName: "session", createTableIfMissing: true }),
     secret: process.env.SESSION_SECRET!,
     resave: false,
     saveUninitialized: false,
     cookie: {
         httpOnly: true,
         sameSite: "lax",
-        // Piloté par env, pas par NODE_ENV : la recette tourne en HTTP simple,
-        // où `secure: true` empêcherait le navigateur d'envoyer le cookie.
-        // À passer `true` seulement derrière un terminateur HTTPS.
         secure: process.env.SESSION_COOKIE_SECURE === "true",
         maxAge: 1000 * 60 * 60 * 8,
     },

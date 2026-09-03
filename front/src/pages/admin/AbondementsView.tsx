@@ -6,9 +6,9 @@ import { Toggle } from '../../components/toggle'
 import { Amount } from '../../components/amount'
 import { SearchPicker } from '../../components/searchpicker'
 import { Chip } from '../../components/chip'
-import { InfoBanner } from './adminUi'
+import { InfoBanner } from '../../components/infobanner'
 import { beneficiaireColumns } from './columns'
-import { formatEuros } from './format'
+import { formatEuros } from '../../lib/format'
 import { AMOUNT_TIERS, BENEFICIAIRES, CONTRATS_EXCLUS_SI_FILTRE, EMPLOYEURS } from './mockData'
 import type { EmployeurAbondement } from './types'
 
@@ -28,7 +28,7 @@ export function AbondementsView() {
         <div className="flex flex-col gap-1.5">
           <span className="font-marianne text-[1.75rem] font-bold text-blue-deep">Abondement employeur</span>
           <span className="font-spectral text-[1.0625rem] text-slate">
-            Créditer les CartePro des salariés d'un employeur pour la campagne en cours.
+            Créditer les TicketTout des salariés d'un employeur pour la campagne en cours.
           </span>
         </div>
         <span className="font-marianne text-[0.8125rem] font-medium tracking-[0.06em] text-copper uppercase">

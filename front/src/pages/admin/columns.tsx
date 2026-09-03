@@ -1,8 +1,8 @@
 import { Button } from '../../components/button'
 import { Amount } from '../../components/amount'
 import type { Column } from '../../components/datatable'
-import { EtatLabel } from './adminUi'
-import { formatEuros } from './format'
+import { EtatLabel } from '../../components/etatlabel'
+import { formatEuros } from '../../lib/format'
 import { STATUT_COMPTE_COLOR, STATUT_DOSSIER_COLOR, STATUT_PIECES_COLOR } from './types'
 import type { Beneficiaire, Compte, Dossier, DossierComplet } from './types'
 

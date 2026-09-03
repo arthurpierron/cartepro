@@ -3,7 +3,7 @@ import { Input } from '../../components/input'
 import { DataTable } from '../../components/datatable'
 import { ConfirmDialog } from '../../components/confirmdialog'
 import { useConfirmAction } from '../../hooks/useConfirmAction'
-import { ViewHeader } from './adminUi'
+import { ViewHeader } from '../../components/viewheader'
 import { compteColumns } from './columns'
 import { COMPTES } from './mockData'
 

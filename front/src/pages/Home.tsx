@@ -71,7 +71,7 @@ function Home() {
             Composants
           </h1>
           <p className="font-marianne max-w-[37.5rem] text-base text-slate">
-            Aperçu des composants d'interface de CartePro, construits d'après la charte graphique.
+            Aperçu des composants d'interface de TicketTout, construits d'après la charte graphique.
           </p>
         </header>
 

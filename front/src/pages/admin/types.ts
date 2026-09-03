@@ -1,4 +1,4 @@
-export type EtatColor = 'success' | 'warning' | 'danger' | 'neutral'
+import type { EtatColor } from '../../components/etatlabel'
 
 export type StatutDossier = 'a_instruire' | 'agreee' | 'refusee'
 

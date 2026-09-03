@@ -7,7 +7,7 @@ import { Button } from '../components/button';
 function EmployeeActivation() {
 	const [activationCode, setActivationCode] = useState('');
 	const [password, setPassword] = useState('');
-	// const [termsAccepted, setTermsAccepted] = useState(false);
+	const [termsAccepted, setTermsAccepted] = useState(false);
 
   return (
     <div className="p-6">
@@ -48,8 +48,8 @@ function EmployeeActivation() {
 				label="J'accepte les conditions générales d'utilisation"
 				id="terms"
 				name="terms"
-				// value={termsAccepted}
-				// onChange={(e) => setTermsAccepted(e.target.checked)}
+				checked={termsAccepted}
+				onChange={(e) => setTermsAccepted(e.target.checked)}
 			/>
 			<Button
 				variant="primary"

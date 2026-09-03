@@ -56,13 +56,15 @@ function Login() {
             </Button>
           </div>
 
-          <Button
-            variant="primary"
-            fullWidth={true}
-            className="mt-6"
-          >
-            Se connecter
-          </Button>
+          <a href="/admin">
+            <Button
+              variant="primary"
+              fullWidth={true}
+              className="mt-6"
+            >
+              Se connecter
+            </Button>
+          </a>
         </form>
 
         <div className="mt-5 border-t border-line pt-4">

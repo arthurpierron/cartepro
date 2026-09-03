@@ -27,7 +27,10 @@ test("POST /login — identifiants valides ouvre la session", async () => {
         role: "employee",
         status: "active",
     });
-    assert.match(String(res.headers["set-cookie"]?.[0] ?? ""), /connect\.sid/);
+    const cookie = String(res.headers["set-cookie"]?.[0] ?? "");
+    assert.match(cookie, /connect\.sid/);
+    // SESSION_COOKIE_SECURE non défini → pas d'attribut Secure (recette HTTP).
+    assert.doesNotMatch(cookie, /Secure/i);
 });
 
 test("POST /login — mauvais mot de passe → 401", async () => {

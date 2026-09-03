@@ -8,6 +8,8 @@ import Login from './pages/Login'
 import Admin from './pages/Admin'
 import Register from './pages/Register'
 import OfflineError from './pages/OfflineError'
+import ForgotPassword from './pages/ForgotPassword'
+import NotFound from './pages/NotFound'
 
 function App() {
   return (
@@ -16,13 +18,15 @@ function App() {
           <AuthRedirect />
             <div className="w-full max-h-full relative">
               <Header />
-              <div className="h-screen pt-24 px-4 md:px-10 lg:px-20">
+              <div className="h-screen pt-28 px-4 md:px-10 lg:px-20">
                 <Routes>
                   <Route path="/" element={<Home />} />
                   <Route path="/login" element={<Login />} />
                   <Route path="/register/employee" element={<Register type="employee" />} />
                   <Route path="/register/partner" element={<Register type="partner" />} />
                   <Route path="/offline-error" element={<OfflineError />} />
+                  <Route path="/forgot-password" element={<ForgotPassword />} />
+                  <Route path="*" element={<NotFound />} />
                   <Route path="/admin" element={<Admin />} />
                 </Routes>
               </div>

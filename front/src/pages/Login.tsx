@@ -1,12 +1,38 @@
 import { useState } from "react";
+import type { FormEvent } from "react";
+// import { useNavigate } from "react-router-dom";
+
+import { login } from "../api/auth";
 
 import { Button } from "../components/button";
 import { Input } from "../components/input";
+import type { LoginData } from "../types/auth";
 
 function Login() {
+  // const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [error, setError] = useState(false);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const loginData: LoginData = {
+      email,
+      password
+    };
+
+    try {
+      const data = await login(loginData);
+
+      console.log("Connexion ok:", data);
+
+      // navigate("/dashboard");
+    } catch (error) {
+      console.error("Connexion ko:", error);
+      setError(true);
+    }
+  };
 
   return (
     <div className="w-full bg-white min-h-screen flex flex-col justify-between">
@@ -21,7 +47,13 @@ function Login() {
           espace est déterminé par votre compte.
         </p>
 
-        <form className="mt-6">
+        {error && (
+          <p className="mt-2 text-sm font-spectral text-red">
+            Identifiants incorrects. Veuillez réessayer.
+          </p>
+        )}
+
+        <form className="mt-6" onSubmit={handleSubmit}>
           <div>
             <Input
               label="Courriel"
@@ -60,6 +92,7 @@ function Login() {
             variant="primary"
             fullWidth={true}
             className="mt-6"
+            type="submit"
           >
             Se connecter
           </Button>

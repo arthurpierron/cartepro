@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
+    "db:migrate": "node scripts/migrate.mjs",
     "test": "tsx --test"
   },
   "keywords": [],

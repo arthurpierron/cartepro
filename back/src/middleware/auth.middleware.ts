@@ -1,7 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { findUserById, type UserRole } from "../services/auth.service";
 
-/** Rejette si aucune session ouverte. */
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
     if (!req.session.userId) {
         return res.status(401).json({ error: "Non authentifié" });
@@ -9,11 +8,6 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
     next();
 }
 
-/**
- * Revérifie le statut du compte en base à CHAQUE requête (pas seulement au
- * login) : une suspension par l'admin doit couper l'accès tout de suite.
- * Détruit la session si le compte n'existe plus ou n'est pas actif.
- */
 export async function checkAccountActive(req: Request, res: Response, next: NextFunction) {
     const userId = req.session.userId;
     if (!userId) {
@@ -37,7 +31,6 @@ export async function checkAccountActive(req: Request, res: Response, next: Next
     }
 }
 
-/** Exige l'un des rôles donnés. À placer après requireAuth → checkAccountActive. */
 export function requireRole(...roles: UserRole[]) {
     return (req: Request, res: Response, next: NextFunction) => {
         if (!req.session.role || !roles.includes(req.session.role)) {
@@ -47,7 +40,6 @@ export function requireRole(...roles: UserRole[]) {
     };
 }
 
-/** Chaîne complète : session + statut + rôle(s) optionnels. */
 export function authenticated(...roles: UserRole[]) {
     return roles.length > 0
         ? [requireAuth, checkAccountActive, requireRole(...roles)]

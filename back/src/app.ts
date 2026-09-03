@@ -4,6 +4,7 @@ import express from "express";
 import { db } from "./config/database";
 import { sessionMiddleware } from "./config/session";
 import { authRouter } from "./routes/auth.routes";
+import { employeeRouter } from "./routes/employee.routes";
 
 const pkg = require("../package.json") as { version: string };
 
@@ -28,6 +29,7 @@ app.get("/health", async (_req, res) => {
 });
 
 app.use("/api/v1/auth", authRouter);
+app.use("/api/v1/employees", employeeRouter);
 
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     console.error(err);

@@ -11,7 +11,8 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./back/db/init/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+      # Le schéma est appliqué par les migrations versionnées, pas à l'init.
+      # Dev : cd back && npm run db:migrate
 
 volumes:
   postgres_data:

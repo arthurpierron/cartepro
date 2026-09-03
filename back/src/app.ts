@@ -1,7 +1,37 @@
+import type { NextFunction, Request, Response } from "express";
+import cors from "cors";
 import express from "express";
+import { db } from "./config/database";
+import { sessionMiddleware } from "./config/session";
+import { authRouter } from "./routes/auth.routes";
+
+const pkg = require("../package.json") as { version: string };
 
 const app = express();
 
+app.use(
+    cors({
+        origin: process.env.FRONTEND_URL ?? "http://localhost:5173",
+        credentials: true,
+    }),
+);
 app.use(express.json());
+app.use(sessionMiddleware);
+
+app.get("/health", async (_req, res) => {
+    try {
+        await db.query("select 1");
+        res.json({ status: "ok", version: pkg.version, db: "ok" });
+    } catch {
+        res.status(503).json({ status: "degraded", version: pkg.version, db: "unreachable" });
+    }
+});
+
+app.use("/api/v1/auth", authRouter);
+
+app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    console.error(err);
+    res.status(500).json({ error: "Erreur interne" });
+});
 
 export default app;

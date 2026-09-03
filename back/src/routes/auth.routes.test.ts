@@ -29,7 +29,6 @@ test("POST /login — identifiants valides ouvre la session", async () => {
     });
     const cookie = String(res.headers["set-cookie"]?.[0] ?? "");
     assert.match(cookie, /connect\.sid/);
-    // SESSION_COOKIE_SECURE non défini → pas d'attribut Secure (recette HTTP).
     assert.doesNotMatch(cookie, /Secure/i);
 });
 
@@ -98,7 +97,6 @@ test("GET /me — une suspension prend effet à la requête suivante", async () 
     });
     assert.equal(login.status, 200);
 
-    // L'admin suspend le compte pendant que la session est ouverte.
     await db.query("update users set status = 'suspended' where email = $1", [
         "dave@example.test",
     ]);

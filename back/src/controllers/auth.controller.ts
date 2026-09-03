@@ -78,11 +78,15 @@ export async function login(req: Request, res: Response, next: NextFunction) {
         return res.status(401).json({ error: "Email ou mot de passe invalide" });
     }
 
+    if (user.status !== "active") {
+        return res.status(403).json({ error: "Compte suspendu" });
+    }
+
     req.session.regenerate((err) => {
         if (err) return next(err);
         req.session.userId = user.id;
         req.session.role = user.role;
-        res.json({ id: user.id, email: user.email, role: user.role });
+        res.json({ id: user.id, email: user.email, role: user.role, status: user.status });
     });
 }
 

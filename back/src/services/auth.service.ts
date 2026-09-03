@@ -2,11 +2,13 @@ import { db } from "../config/database";
 import { hashPassword } from "./password";
 
 export type UserRole = "employee" | "partner" | "admin";
+export type UserStatus = "active" | "suspended";
 
 export interface PublicUser {
     id: string;
     email: string;
     role: UserRole;
+    status: UserStatus;
 }
 
 export interface RegisterEmployeeInput {
@@ -28,18 +30,27 @@ export interface RegisterPartnerInput {
 
 export async function findUserByEmail(
     email: string,
-): Promise<{ id: string; email: string; role: UserRole; passwordHash: string } | null> {
+): Promise<(PublicUser & { passwordHash: string }) | null> {
     const { rows } = await db.query(
-        "select id, email, role, password_hash from users where email = $1",
+        "select id, email, role, status, password_hash from users where email = $1",
         [email],
     );
     return rows[0]
-        ? { id: rows[0].id, email: rows[0].email, role: rows[0].role, passwordHash: rows[0].password_hash }
+        ? {
+              id: rows[0].id,
+              email: rows[0].email,
+              role: rows[0].role,
+              status: rows[0].status,
+              passwordHash: rows[0].password_hash,
+          }
         : null;
 }
 
 export async function findUserById(id: string): Promise<PublicUser | null> {
-    const { rows } = await db.query("select id, email, role from users where id = $1", [id]);
+    const { rows } = await db.query(
+        "select id, email, role, status from users where id = $1",
+        [id],
+    );
     return rows[0] ?? null;
 }
 
@@ -49,7 +60,7 @@ export async function registerEmployee(input: RegisterEmployeeInput): Promise<Pu
     try {
         await client.query("begin");
         const { rows } = await client.query(
-            "insert into users (email, password_hash, role) values ($1, $2, 'employee') returning id, email, role",
+            "insert into users (email, password_hash, role) values ($1, $2, 'employee') returning id, email, role, status",
             [input.email, passwordHash],
         );
         const user = rows[0];
@@ -73,7 +84,7 @@ export async function registerPartner(input: RegisterPartnerInput): Promise<Publ
     try {
         await client.query("begin");
         const { rows } = await client.query(
-            "insert into users (email, password_hash, role) values ($1, $2, 'partner') returning id, email, role",
+            "insert into users (email, password_hash, role) values ($1, $2, 'partner') returning id, email, role, status",
             [input.email, passwordHash],
         );
         const user = rows[0];

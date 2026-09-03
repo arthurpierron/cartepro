@@ -6,8 +6,7 @@ import Header from './components/header'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Admin from './pages/Admin'
-import PartnerRegister from './pages/PartnerRegister'
-import EmployeeActivation from './pages/EmployeeActivation'
+import Register from './pages/Register'
 import OfflineError from './pages/OfflineError'
 
 function App() {
@@ -21,8 +20,8 @@ function App() {
                 <Routes>
                   <Route path="/" element={<Home />} />
                   <Route path="/login" element={<Login />} />
-                  <Route path="/register/partner" element={<PartnerRegister />} />
-                  <Route path="/activate/employee" element={<EmployeeActivation />} />
+                  <Route path="/register/employee" element={<Register type="employee" />} />
+                  <Route path="/register/partner" element={<Register type="partner" />} />
                   <Route path="/offline-error" element={<OfflineError />} />
                   <Route path="/admin" element={<Admin />} />
                 </Routes>

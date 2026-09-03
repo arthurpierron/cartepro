@@ -124,9 +124,9 @@ function Login() {
               </Button>
             </Link>
 
-            <Link to="/activate/employee">
+            <Link to="/register/employee">
               <Button variant="tertiary" size="sm" className="text-spectral">
-                Activer mon compte salarié
+                Créer mon compte salarié
               </Button>
             </Link>
 

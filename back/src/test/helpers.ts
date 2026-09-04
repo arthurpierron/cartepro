@@ -104,3 +104,11 @@ export async function makePartner(options: MakePartnerOptions = {}): Promise<Tes
     );
     return user;
 }
+
+export async function makeCategory(name: string): Promise<{ id: string; name: string }> {
+    const { rows } = await db.query(
+        "insert into categories (name) values ($1) returning id, name",
+        [name],
+    );
+    return rows[0];
+}

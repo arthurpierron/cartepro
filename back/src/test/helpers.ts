@@ -8,7 +8,16 @@ if (process.env.NODE_ENV !== "test") {
     throw new Error("src/test/helpers.ts : à n'importer qu'avec NODE_ENV=test");
 }
 
-const DATA_TABLES = ["users", "employees", "partners", "partner_validations", "session"];
+const DATA_TABLES = [
+    "users",
+    "employees",
+    "partners",
+    "partner_validations",
+    "companies",
+    "categories",
+    "audit_log",
+    "session",
+];
 
 /** Vide les tables de données entre deux tests (garde `schema_migrations`). */
 export async function resetDb(): Promise<void> {

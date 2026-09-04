@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from './button'
+import type { ButtonVariant } from './button'
 
 export interface ConfirmDialogProps {
   open: boolean
@@ -11,6 +12,8 @@ export interface ConfirmDialogProps {
   onConfirm: () => void
   onCancel: () => void
   confirmDisabled?: boolean
+  /** `destructive` par défaut : la confirmation sert surtout à couvrir refus et suspensions. */
+  confirmVariant?: ButtonVariant
 }
 
 export function ConfirmDialog({
@@ -22,6 +25,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   confirmDisabled,
+  confirmVariant = 'destructive',
 }: ConfirmDialogProps) {
   useEffect(() => {
     if (!open) return
@@ -55,7 +59,7 @@ export function ConfirmDialog({
           <Button variant="secondary" onClick={onCancel}>
             Annuler
           </Button>
-          <Button variant="destructive" onClick={onConfirm} disabled={confirmDisabled}>
+          <Button variant={confirmVariant} onClick={onConfirm} disabled={confirmDisabled}>
             {confirmLabel}
           </Button>
         </div>

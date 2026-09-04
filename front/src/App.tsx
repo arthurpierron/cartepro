@@ -6,6 +6,8 @@ import Header from './components/header'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Admin from './pages/Admin'
+import Partner from './pages/Partner'
+import Employee from './pages/Employee'
 import Register from './pages/Register'
 import OfflineError from './pages/OfflineError'
 import ForgotPassword from './pages/ForgotPassword'
@@ -28,6 +30,8 @@ function App() {
                   <Route path="/forgot-password" element={<ForgotPassword />} />
                   <Route path="*" element={<NotFound />} />
                   <Route path="/admin" element={<Admin />} />
+                  <Route path="/partner" element={<Partner />} />
+                  <Route path="/employee" element={<Employee />} />
                 </Routes>
               </div>
             </div>

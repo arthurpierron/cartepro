@@ -6,19 +6,22 @@ import { Toggle } from '../../components/toggle'
 import { Amount } from '../../components/amount'
 import { SearchPicker } from '../../components/searchpicker'
 import { Chip } from '../../components/chip'
-import { InfoBanner } from './adminUi'
+import { InfoBanner } from '../../components/infobanner'
 import { beneficiaireColumns } from './columns'
-import { formatEuros } from './format'
-import { AMOUNT_TIERS, BENEFICIAIRES, CONTRATS_EXCLUS_SI_FILTRE, EMPLOYEURS } from './mockData'
-import type { EmployeurAbondement } from './types'
+import { formatEuros } from '../../lib/format'
+import { AMOUNT_TIERS, BENEFICIAIRES, EMPLOYEURS_HORS_RESEAU, TAUX_CONTRATS_EXCLUS } from './mockData'
+import { CATALOGUE } from '../../lib/catalog'
+import type { Employeur } from '../../lib/catalog'
 
-export function AbondementsView() {
-  const [employeur, setEmployeur] = useState<EmployeurAbondement>(EMPLOYEURS[0])
+export function AbondementsView({ employeursCrees }: { employeursCrees: Employeur[] }) {
+  const employeurs = [...CATALOGUE, ...EMPLOYEURS_HORS_RESEAU, ...employeursCrees]
+
+  const [employeur, setEmployeur] = useState<Employeur>(employeurs[0])
   const [choixEmployeurOuvert, setChoixEmployeurOuvert] = useState(false)
   const [montant, setMontant] = useState(150)
   const [exclureAnciens, setExclureAnciens] = useState(true)
 
-  const contratsExclus = exclureAnciens ? CONTRATS_EXCLUS_SI_FILTRE : 0
+  const contratsExclus = exclureAnciens ? Math.round(employeur.salariesInscrits * TAUX_CONTRATS_EXCLUS) : 0
   const beneficiairesRetenus = employeur.salariesInscrits - contratsExclus
   const totalACrediter = beneficiairesRetenus * montant
 
@@ -28,7 +31,7 @@ export function AbondementsView() {
         <div className="flex flex-col gap-1.5">
           <span className="font-marianne text-[1.75rem] font-bold text-blue-deep">Abondement employeur</span>
           <span className="font-spectral text-[1.0625rem] text-slate">
-            Créditer les CartePro des salariés d'un employeur pour la campagne en cours.
+            Créditer les TicketTout des salariés d'un employeur pour la campagne en cours.
           </span>
         </div>
         <span className="font-marianne text-[0.8125rem] font-medium tracking-[0.06em] text-copper uppercase">
@@ -50,6 +53,8 @@ export function AbondementsView() {
             </div>
             <span className="font-spectral text-[0.9375rem] text-slate">
               Convention signée le {employeur.conventionSignee} · {employeur.salariesInscrits} salariés inscrits.
+              {' '}Employeur manquant ?{' '}
+              <span className="text-copper">Créez-le depuis Gestion des comptes.</span>
             </span>
           </div>
 
@@ -141,7 +146,7 @@ export function AbondementsView() {
       <SearchPicker
         open={choixEmployeurOuvert}
         title="Choisir un employeur"
-        items={EMPLOYEURS}
+        items={employeurs}
         getKey={(e) => e.siren}
         matches={(e, query) => e.nom.toLowerCase().includes(query) || e.siren.includes(query)}
         searchPlaceholder="Rechercher un employeur, un SIREN…"

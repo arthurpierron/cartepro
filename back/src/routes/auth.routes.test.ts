@@ -97,7 +97,7 @@ test("GET /me — une suspension prend effet à la requête suivante", async () 
     });
     assert.equal(login.status, 200);
 
-    await db.query("update users set status = 'suspended' where email = $1", [
+    await db.query("update users set user_status = 'suspended' where email = $1", [
         "dave@example.test",
     ]);
 

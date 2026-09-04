@@ -48,7 +48,7 @@ test("POST /me/qr-code — une suspension en cours de session coupe l'accès", a
     const login = await agent.post(LOGIN).send({ email: employee.email, password: employee.password });
     assert.equal(login.status, 200);
 
-    await db.query("update users set status = 'suspended' where email = $1", [employee.email]);
+    await db.query("update users set user_status = 'suspended' where email = $1", [employee.email]);
 
     const res = await agent.post(QR_CODE);
     assert.equal(res.status, 403);

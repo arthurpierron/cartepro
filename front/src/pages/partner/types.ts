@@ -1,14 +1,10 @@
-import type { EtatColor } from '../../components/etatlabel'
+import type { StatutAffiliation } from '../../lib/affiliation'
+import type { StatutTransaction } from '../../lib/transactionStatus'
 
-export type PartnerView = 'encaisser' | 'tdb' | 'compte' | 'catalogue'
+export type { StatutTransaction } from '../../lib/transactionStatus'
+export { STATUT_TRANSACTION_COLOR } from '../../lib/transactionStatus'
 
-export type StatutTransaction = 'Validée' | 'En attente' | 'Refusée'
-
-export const STATUT_TRANSACTION_COLOR: Record<StatutTransaction, EtatColor> = {
-  Validée: 'success',
-  'En attente': 'warning',
-  Refusée: 'danger',
-}
+export type PartnerView = 'encaisser' | 'tdb' | 'compte' | 'salaries' | 'catalogue'
 
 export interface Transaction {
   reference: string
@@ -55,17 +51,23 @@ export interface UtilisateurHabilite {
   role: string
 }
 
-export type StatutCatalogue = 'Agréé' | 'En attente' | 'Suspendu'
+export type { StatutCatalogue, PartenaireCatalogue } from '../../lib/catalog'
+export { STATUT_CATALOGUE_COLOR } from '../../lib/catalog'
 
-export const STATUT_CATALOGUE_COLOR: Record<StatutCatalogue, EtatColor> = {
-  Agréé: 'success',
-  'En attente': 'warning',
-  Suspendu: 'neutral',
-}
+export type { StatutAffiliation } from '../../lib/affiliation'
+export { STATUT_AFFILIATION_COLOR } from '../../lib/affiliation'
 
-export interface PartenaireCatalogue {
+/**
+ * Chaque partenaire agréé est aussi un employeur : un salarié saisit le SIREN
+ * de l'entreprise qu'il déclare comme employeur, et c'est le partenaire visé
+ * qui accepte ou refuse. Un employeur hors réseau (sans espace propre) est
+ * traité par l'admin — voir DemandeRattachementEmployeur côté admin/types.ts.
+ */
+export interface DemandeAffiliation {
+  id: string
   nom: string
-  secteur: string
-  commune: string
-  etat: StatutCatalogue
+  email: string
+  demandeLe: string
+  statut: StatutAffiliation
+  motifRefus?: string
 }

@@ -5,6 +5,7 @@ import type { PartnerView } from './partner/types'
 import { EncaisserView } from './partner/EncaisserView'
 import { TableauBordView } from './partner/TableauBordView'
 import { MonCompteView } from './partner/MonCompteView'
+import { SalariesView } from './partner/SalariesView'
 import { CatalogueView } from './partner/CatalogueView'
 
 function Partner() {
@@ -26,6 +27,7 @@ function Partner() {
         {view === 'encaisser' && <EncaisserView />}
         {view === 'tdb' && <TableauBordView />}
         {view === 'compte' && <MonCompteView />}
+        {view === 'salaries' && <SalariesView />}
         {view === 'catalogue' && <CatalogueView />}
       </main>
     </div>

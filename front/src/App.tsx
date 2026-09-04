@@ -5,6 +5,7 @@ import Home from './pages/Home'
 import Login from './pages/Login'
 import Admin from './pages/Admin'
 import Partner from './pages/Partner'
+import Employee from './pages/Employee'
 import PartnerRegister from './pages/PartnerRegister'
 import EmployeeActivation from './pages/EmployeeActivation'
 
@@ -23,6 +24,7 @@ function App() {
             <Route path="/activate/employee" element={<EmployeeActivation />} />
             <Route path="/admin" element={<Admin />} />
             <Route path="/partner" element={<Partner />} />
+            <Route path="/employee" element={<Employee />} />
           </Routes>
         </div>
       </div>

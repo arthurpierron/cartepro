@@ -5,8 +5,7 @@ import { InfoBanner } from '../../components/infobanner'
 import { Input } from '../../components/input'
 import { ViewHeader } from '../../components/viewheader'
 import { formatNombre } from '../../lib/format'
-import { CATALOGUE_COLUMNS } from './columns'
-import { CATALOGUE, PARTENAIRES_REFERENCES } from './mockData'
+import { CATALOGUE, CATALOGUE_COLUMNS, PARTENAIRES_REFERENCES } from '../../lib/catalog'
 
 const TOUS_SECTEURS = 'Tous secteurs'
 

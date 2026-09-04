@@ -9,16 +9,19 @@ import { Chip } from '../../components/chip'
 import { InfoBanner } from '../../components/infobanner'
 import { beneficiaireColumns } from './columns'
 import { formatEuros } from '../../lib/format'
-import { AMOUNT_TIERS, BENEFICIAIRES, CONTRATS_EXCLUS_SI_FILTRE, EMPLOYEURS } from './mockData'
-import type { EmployeurAbondement } from './types'
+import { AMOUNT_TIERS, BENEFICIAIRES, EMPLOYEURS_HORS_RESEAU, TAUX_CONTRATS_EXCLUS } from './mockData'
+import { CATALOGUE } from '../../lib/catalog'
+import type { Employeur } from '../../lib/catalog'
 
-export function AbondementsView() {
-  const [employeur, setEmployeur] = useState<EmployeurAbondement>(EMPLOYEURS[0])
+export function AbondementsView({ employeursCrees }: { employeursCrees: Employeur[] }) {
+  const employeurs = [...CATALOGUE, ...EMPLOYEURS_HORS_RESEAU, ...employeursCrees]
+
+  const [employeur, setEmployeur] = useState<Employeur>(employeurs[0])
   const [choixEmployeurOuvert, setChoixEmployeurOuvert] = useState(false)
   const [montant, setMontant] = useState(150)
   const [exclureAnciens, setExclureAnciens] = useState(true)
 
-  const contratsExclus = exclureAnciens ? CONTRATS_EXCLUS_SI_FILTRE : 0
+  const contratsExclus = exclureAnciens ? Math.round(employeur.salariesInscrits * TAUX_CONTRATS_EXCLUS) : 0
   const beneficiairesRetenus = employeur.salariesInscrits - contratsExclus
   const totalACrediter = beneficiairesRetenus * montant
 
@@ -50,6 +53,8 @@ export function AbondementsView() {
             </div>
             <span className="font-spectral text-[0.9375rem] text-slate">
               Convention signée le {employeur.conventionSignee} · {employeur.salariesInscrits} salariés inscrits.
+              {' '}Employeur manquant ?{' '}
+              <span className="text-copper">Créez-le depuis Gestion des comptes.</span>
             </span>
           </div>
 
@@ -141,7 +146,7 @@ export function AbondementsView() {
       <SearchPicker
         open={choixEmployeurOuvert}
         title="Choisir un employeur"
-        items={EMPLOYEURS}
+        items={employeurs}
         getKey={(e) => e.siren}
         matches={(e, query) => e.nom.toLowerCase().includes(query) || e.siren.includes(query)}
         searchPlaceholder="Rechercher un employeur, un SIREN…"

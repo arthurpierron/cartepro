@@ -15,9 +15,9 @@ interface TransactionRow {
 }
 
 const TRANSACTIONS: TransactionRow[] = [
-  { date: '28/08/2026', partenaire: 'Boulangerie Vasseur', montant: '12,40 €', etat: 'Validée' },
-  { date: '27/08/2026', partenaire: 'Librairie du Pont', montant: '34,00 €', etat: 'En attente' },
-  { date: '25/08/2026', partenaire: 'Presse Gambetta', montant: '8,90 €', etat: 'Refusée' },
+  { date: '28/08/2026', partenaire: 'KostumParty', montant: '12,40 €', etat: 'Validée' },
+  { date: '27/08/2026', partenaire: 'Chapelier Fontaine', montant: '34,00 €', etat: 'En attente' },
+  { date: '25/08/2026', partenaire: 'Glaces Artisanales Corrèze', montant: '8,90 €', etat: 'Refusée' },
 ]
 
 const ETAT_CLASSES: Record<TransactionRow['etat'], string> = {

@@ -1,4 +1,8 @@
 import type { EtatColor } from '../../components/etatlabel'
+import type { StatutAffiliation } from '../../lib/affiliation'
+
+export type { StatutAffiliation } from '../../lib/affiliation'
+export { STATUT_AFFILIATION_COLOR } from '../../lib/affiliation'
 
 export type StatutDossier = 'a_instruire' | 'agreee' | 'refusee'
 
@@ -62,11 +66,15 @@ export interface Beneficiaire {
   solde: number
 }
 
-export interface EmployeurAbondement {
-  nom: string
-  siren: string
-  conventionSignee: string
-  salariesInscrits: number
+export interface DemandeRattachementEmployeur {
+  id: string
+  employeurSiren: string
+  employeurNom: string
+  salarieNom: string
+  salarieEmail: string
+  demandeLe: string
+  statut: StatutAffiliation
+  motifRefus?: string
 }
 
 export type AdminView = 'tdb' | 'demandes' | 'comptes' | 'abondements'

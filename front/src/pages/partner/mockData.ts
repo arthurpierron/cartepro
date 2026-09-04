@@ -1,24 +1,16 @@
-import type {
-  Etablissement,
-  PartenaireCatalogue,
-  Periode,
-  PartnerView,
-  StatsPeriode,
-  Transaction,
-  UtilisateurHabilite,
-} from './types'
+import type { DemandeAffiliation, Etablissement, Periode, PartnerView, StatsPeriode, Transaction, UtilisateurHabilite } from './types'
 
 export const ETABLISSEMENT: Etablissement = {
-  raisonSociale: 'Boulangerie Vasseur',
-  siret: '812 456 789 00021',
-  adresse: '24 rue Paul Bert, 69003 Lyon',
-  secteur: 'Alimentation générale',
-  iban: 'FR76 3000 4008 2800 0123 4567 890',
-  courriel: 'contact@boulangerie-vasseur.fr',
+  raisonSociale: 'KostumParty',
+  siret: '521 887 034 00012',
+  adresse: '18 rue de la Roquette, 75011 Paris',
+  secteur: 'Déguisements et fêtes',
+  iban: 'FR76 3000 2017 0000 1234 5678 901',
+  courriel: 'contact@kostumparty.fr',
 }
 
 export const UTILISATEURS_HABILITES: UtilisateurHabilite[] = [
-  { id: 'u-1', nom: 'C. Vasseur', role: 'Gérant' },
+  { id: 'u-1', nom: 'S. Nguyen', role: 'Gérant' },
   { id: 'u-2', nom: 'M. Doré', role: 'Caisse' },
 ]
 
@@ -37,7 +29,7 @@ export const TRANSACTIONS: Transaction[] = [
   { reference: 'TX-20726-0408', date: '27/08/2026', salarie: 'M. Oury — Solaris SA', montant: 22.1, etat: 'En attente' },
   { reference: 'TX-20726-0407', date: '27/08/2026', salarie: 'Mme Leclou — Atelier Nord', montant: 9.5, etat: 'Refusée' },
   { reference: 'TX-20626-0403', date: '26/08/2026', salarie: 'M. Sadaoui — Solaris SA', montant: 18.5, etat: 'Validée' },
-  { reference: 'TX-20626-0401', date: '26/08/2026', salarie: 'Mme Perrin — Cantine Part-Dieu', montant: 7.2, etat: 'En attente' },
+  { reference: 'TX-20626-0401', date: '26/08/2026', salarie: 'Mme Perrin — Glaces Artisanales Corrèze', montant: 7.2, etat: 'En attente' },
   { reference: 'TX-20526-0396', date: '25/08/2026', salarie: 'M. Delahaye — Groupe Ferney', montant: 31.0, etat: 'Validée' },
   { reference: 'TX-20526-0394', date: '25/08/2026', salarie: 'Mme Nguyen — Atelier Nord', montant: 14.6, etat: 'En attente' },
   { reference: 'TX-20426-0388', date: '24/08/2026', salarie: 'M. Bertaud — Solaris SA', montant: 5.9, etat: 'Validée' },
@@ -105,22 +97,28 @@ export const STATS_PAR_PERIODE: Record<Periode, StatsPeriode> = {
 
 export const PROCHAIN_VERSEMENT = { date: '5 sept.', cadence: 'Virement hebdomadaire' }
 
-export const CATALOGUE: PartenaireCatalogue[] = [
-  { nom: 'Restaurant Le Cadran', secteur: 'Restauration', commune: 'Lyon 3ᵉ', etat: 'Agréé' },
-  { nom: 'Librairie du Pont', secteur: 'Culture', commune: 'Lyon 3ᵉ', etat: 'Agréé' },
-  { nom: 'Traiteur Bellecour', secteur: 'Restauration', commune: 'Lyon 6ᵉ', etat: 'Agréé' },
-  { nom: 'Cinéma Le Rialto', secteur: 'Culture et loisirs', commune: 'Villeurbanne', etat: 'En attente' },
-  { nom: 'Presse Gambetta', secteur: 'Presse', commune: 'Lyon 7ᵉ', etat: 'Suspendu' },
-  { nom: 'Cantine Part-Dieu', secteur: 'Restauration', commune: 'Lyon 3ᵉ', etat: 'Agréé' },
-  { nom: 'Épicerie Chantelot', secteur: 'Alimentation générale', commune: 'Lyon 7ᵉ', etat: 'Agréé' },
-  { nom: 'Pressing Vauban', secteur: 'Services à la personne', commune: 'Lyon 6ᵉ', etat: 'En attente' },
+/**
+ * Salariés ayant saisi le SIREN de cet établissement comme employeur, en
+ * attente (ou non) d'une décision du partenaire. Voir StatutAffiliation.
+ */
+export const DEMANDES_AFFILIATION: DemandeAffiliation[] = [
+  { id: 'aff-1', nom: 'Léa Dumont', email: 'lea.dumont@mail.fr', demandeLe: '02/09/2026', statut: 'en_attente' },
+  { id: 'aff-2', nom: 'Karim Belaïd', email: 'karim.belaid@mail.fr', demandeLe: '01/09/2026', statut: 'en_attente' },
+  { id: 'aff-3', nom: 'Inès Roussel', email: 'ines.roussel@mail.fr', demandeLe: '28/08/2026', statut: 'acceptee' },
+  {
+    id: 'aff-4',
+    nom: 'Yanis Ferreira',
+    email: 'yanis.ferreira@mail.fr',
+    demandeLe: '25/08/2026',
+    statut: 'refusee',
+    motifRefus: 'Ne fait pas partie des effectifs déclarés.',
+  },
 ]
-
-export const PARTENAIRES_REFERENCES = 12841
 
 export const NAV_ITEMS: { key: PartnerView; label: string }[] = [
   { key: 'encaisser', label: 'Encaisser' },
   { key: 'tdb', label: 'Tableau de bord' },
   { key: 'compte', label: 'Mon compte' },
+  { key: 'salaries', label: 'Salariés' },
   { key: 'catalogue', label: 'Catalogue du réseau' },
 ]

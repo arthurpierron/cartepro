@@ -3,8 +3,8 @@ import { Amount } from '../../components/amount'
 import type { Column } from '../../components/datatable'
 import { EtatLabel } from '../../components/etatlabel'
 import { formatEuros } from '../../lib/format'
-import { STATUT_COMPTE_COLOR, STATUT_DOSSIER_COLOR, STATUT_PIECES_COLOR } from './types'
-import type { Beneficiaire, Compte, Dossier, DossierComplet } from './types'
+import { STATUT_AFFILIATION_COLOR, STATUT_COMPTE_COLOR, STATUT_DOSSIER_COLOR, STATUT_PIECES_COLOR } from './types'
+import type { Beneficiaire, Compte, DemandeRattachementEmployeur, Dossier, DossierComplet } from './types'
 
 export const DOSSIER_COLUMNS: Column<Dossier>[] = [
   {
@@ -126,6 +126,67 @@ export function compteColumns(handlers: {
           )}
         </div>
       ),
+    },
+  ]
+}
+
+export function rattachementEmployeurColumns(handlers: {
+  onAccepter: (id: string) => void
+  onDemanderRefus: (id: string) => void
+}): Column<DemandeRattachementEmployeur>[] {
+  return [
+    {
+      key: 'salarie',
+      header: 'Salarié',
+      width: '1fr',
+      render: (d) => (
+        <div className="flex flex-col gap-0.5">
+          <span className="text-ink">{d.salarieNom}</span>
+          <span className="text-[0.8125rem] text-slate">{d.salarieEmail}</span>
+        </div>
+      ),
+    },
+    { key: 'employeur', header: 'Employeur', width: '11rem', render: (d) => <span className="text-sm text-ink">{d.employeurNom}</span> },
+    {
+      key: 'demandeLe',
+      header: 'Demandé le',
+      width: '8.125rem',
+      render: (d) => <span className="text-sm text-slate tabular-nums">{d.demandeLe}</span>,
+    },
+    {
+      key: 'action',
+      header: 'Action',
+      width: '11.875rem',
+      cardFullWidth: true,
+      render: (d) => {
+        if (d.statut === 'acceptee') {
+          return (
+            <span className="text-sm">
+              <EtatLabel color={STATUT_AFFILIATION_COLOR.acceptee}>Acceptée</EtatLabel>
+            </span>
+          )
+        }
+        if (d.statut === 'refusee') {
+          return (
+            <div className="flex flex-col gap-0.5">
+              <span className="text-sm">
+                <EtatLabel color={STATUT_AFFILIATION_COLOR.refusee}>Refusée</EtatLabel>
+              </span>
+              {d.motifRefus && <span className="text-[0.8125rem] text-slate">{d.motifRefus}</span>}
+            </div>
+          )
+        }
+        return (
+          <div className="flex gap-2">
+            <Button variant="primary" size="xs" onClick={() => handlers.onAccepter(d.id)}>
+              Accepter
+            </Button>
+            <Button variant="destructive" size="xs" onClick={() => handlers.onDemanderRefus(d.id)}>
+              Refuser
+            </Button>
+          </div>
+        )
+      },
     },
   ]
 }

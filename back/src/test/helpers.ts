@@ -2,20 +2,16 @@ import { randomUUID } from "node:crypto";
 import { db } from "../config/database";
 import { hashPassword } from "../services/password";
 
-// Garde-fou : ce module tape TEST_DATABASE_URL et fait des TRUNCATE. Interdit
-// hors NODE_ENV=test pour ne jamais toucher la base de dev.
 if (process.env.NODE_ENV !== "test") {
     throw new Error("src/test/helpers.ts : à n'importer qu'avec NODE_ENV=test");
 }
 
 const DATA_TABLES = ["users", "employees", "partners", "partner_validations", "session"];
 
-/** Vide les tables de données entre deux tests (garde `schema_migrations`). */
 export async function resetDb(): Promise<void> {
     await db.query(`truncate ${DATA_TABLES.join(", ")} restart identity cascade`);
 }
 
-/** Ferme le pool — à appeler dans un `after()` de fichier de test. */
 export async function closeDb(): Promise<void> {
     await db.end();
 }
@@ -28,7 +24,6 @@ export interface TestUser {
     email: string;
     role: UserRole;
     status: UserStatus;
-    /** Mot de passe en clair, pour se connecter dans le test. */
     password: string;
 }
 
@@ -47,24 +42,34 @@ export async function makeUser(options: MakeUserOptions = {}): Promise<TestUser>
     const passwordHash = await hashPassword(password);
 
     const { rows } = await db.query(
-        `insert into users (email, password_hash, role, status)
+        `insert into users (email, password_hash, role, user_status)
          values ($1, $2, $3, $4)
-         returning id, email, role, status`,
+         returning id, email, role, user_status as status`,
         [email, passwordHash, role, status],
     );
     return { ...rows[0], password };
 }
 
 interface MakeEmployeeOptions extends MakeUserOptions {
-    employerName?: string;
+    firstName?: string;
+    lastName?: string;
+    partnerId?: string;
+    employeeStatus?: "pending" | "approved" | "rejected";
 }
 
 export async function makeEmployee(options: MakeEmployeeOptions = {}): Promise<TestUser> {
     const user = await makeUser({ ...options, role: "employee" });
-    await db.query("insert into employees (user_id, employer_name) values ($1, $2)", [
-        user.id,
-        options.employerName ?? "ACME Corp",
-    ]);
+    const partnerId = options.partnerId ?? (await makePartner()).id;
+    await db.query(
+        "insert into employees (user_id, first_name, last_name, partner_id, employee_status) values ($1, $2, $3, $4, $5)",
+        [
+            user.id,
+            options.firstName ?? "Jean",
+            options.lastName ?? "Dupont",
+            partnerId,
+            options.employeeStatus ?? "pending",
+        ],
+    );
     return user;
 }
 
@@ -81,14 +86,14 @@ export async function makePartner(options: MakePartnerOptions = {}): Promise<Tes
     const user = await makeUser({ ...options, role: "partner" });
     await db.query(
         `insert into partners
-           (user_id, company_name, company_description, company_location, siren, objet_social, status)
+           (user_id, company_name, company_description, company_location, siren, objet_social, partners_status)
          values ($1, $2, $3, $4, $5, $6, $7)`,
         [
             user.id,
             options.companyName ?? "ACME Corp",
             options.companyDescription ?? "Vente de biens et services.",
             options.companyLocation ?? "Lille",
-            options.siren ?? "123456789",
+            options.siren ?? String(100000000 + Math.floor(Math.random() * 899999999)),
             options.objetSocial ?? "Commerce de détail divers.",
             options.partnerStatus ?? "pending",
         ],

@@ -4,6 +4,7 @@ import express from "express";
 import { db } from "./config/database";
 import { sessionMiddleware } from "./config/session";
 import { sendError } from "./lib/http-error";
+import { adminRouter } from "./routes/admin.routes";
 import { authRouter } from "./routes/auth.routes";
 import { catalogRouter } from "./routes/catalog.routes";
 import { categoriesRouter } from "./routes/categories.routes";
@@ -32,6 +33,7 @@ app.get("/health", async (_req, res) => {
     }
 });
 
+app.use("/api/v1/admin", adminRouter);
 app.use("/api/v1/auth", authRouter);
 app.use("/api/v1/employees", employeeRouter);
 app.use("/api/v1/categories", categoriesRouter);

@@ -1,8 +1,3 @@
--- Schéma d'authentification : users (+ status), employees, partners,
--- partner_validations, session.
--- Les tables métier (companies, categories, ledger transactions, qr_tokens,
--- idempotency_keys) arrivent dans des migrations ultérieures.
-
 create extension if not exists "pgcrypto";
 
 create type user_role as enum ('employee', 'partner', 'admin');
@@ -14,13 +9,8 @@ create table users (
   email         text not null unique,
   password_hash text not null,
   role          user_role not null,
-  status        user_status not null default 'active',
+  user_status   user_status not null default 'active',
   created_at    timestamptz not null default now()
-);
-
-create table employees (
-  user_id       uuid primary key references users (id) on delete cascade,
-  employer_name text not null
 );
 
 create table partners (
@@ -29,9 +19,17 @@ create table partners (
   company_tag         text,
   company_description  text not null,
   company_location     text not null,
-  siren               char(9) not null,
+  siren               char(9) not null unique,
   objet_social        text not null,
-  status              partner_status not null default 'pending'
+  partners_status     partner_status not null default 'pending'
+);
+
+create table employees (
+  user_id         uuid primary key references users (id) on delete cascade,
+  first_name      text not null,
+  last_name       text not null,
+  partner_id      uuid not null references partners (user_id) on delete cascade,
+  employee_status partner_status not null default 'pending'
 );
 
 create table partner_validations (
@@ -43,7 +41,6 @@ create table partner_validations (
   decided_at timestamptz not null default now()
 );
 
--- Table attendue par connect-pg-simple (express-session).
 create table session (
   sid    varchar not null collate "default" primary key,
   sess   json not null,

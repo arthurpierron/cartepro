@@ -7,6 +7,7 @@ import { sendError } from "./lib/http-error";
 import { authRouter } from "./routes/auth.routes";
 import { categoriesRouter } from "./routes/categories.routes";
 import { employeeRouter } from "./routes/employee.routes";
+import { partnerRouter } from "./routes/partner.routes";
 
 const pkg = require("../package.json") as { version: string };
 
@@ -33,6 +34,7 @@ app.get("/health", async (_req, res) => {
 app.use("/api/v1/auth", authRouter);
 app.use("/api/v1/employees", employeeRouter);
 app.use("/api/v1/categories", categoriesRouter);
+app.use("/api/v1/partner", partnerRouter);
 
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     sendError(err, res);

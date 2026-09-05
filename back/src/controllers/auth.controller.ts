@@ -3,6 +3,7 @@ import { verifyPassword } from "../services/password";
 import {
     findUserByEmail,
     findUserById,
+    PartnerNotFoundError,
     registerEmployee,
     registerPartner,
 } from "../services/auth.service";
@@ -10,8 +11,16 @@ import {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SIREN_RE = /^\d{9}$/;
 
+function pgErrorCode(err: unknown): string | undefined {
+    return typeof err === "object" && err !== null && "code" in err ? (err as { code: string }).code : undefined;
+}
+
 function isUniqueViolation(err: unknown): boolean {
-    return typeof err === "object" && err !== null && "code" in err && err.code === "23505";
+    return pgErrorCode(err) === "23505";
+}
+
+function isForeignKeyViolation(err: unknown): boolean {
+    return pgErrorCode(err) === "23503";
 }
 
 export async function register(req: Request, res: Response) {
@@ -27,10 +36,22 @@ export async function register(req: Request, res: Response) {
 
     try {
         if (role === "employee") {
-            if (typeof body.employerName !== "string" || body.employerName.trim() === "") {
-                return res.status(400).json({ error: "employerName est requis" });
+            const required = ["firstName", "lastName"];
+            for (const field of required) {
+                if (typeof body[field] !== "string" || body[field].trim() === "") {
+                    return res.status(400).json({ error: `${field} est requis` });
+                }
             }
-            const user = await registerEmployee({ email, password, employerName: body.employerName });
+            if (typeof body.partnerSiren !== "string" || !SIREN_RE.test(body.partnerSiren)) {
+                return res.status(400).json({ error: "partnerSiren doit contenir exactement 9 chiffres" });
+            }
+            const user = await registerEmployee({
+                email,
+                password,
+                firstName: body.firstName,
+                lastName: body.lastName,
+                partnerSiren: body.partnerSiren,
+            });
             return res.status(201).json(user);
         }
 
@@ -61,6 +82,9 @@ export async function register(req: Request, res: Response) {
     } catch (err) {
         if (isUniqueViolation(err)) {
             return res.status(409).json({ error: "Un compte existe déjà avec cet email" });
+        }
+        if (err instanceof PartnerNotFoundError || isForeignKeyViolation(err)) {
+            return res.status(400).json({ error: "Aucun partenaire trouvé pour ce SIREN" });
         }
         throw err;
     }

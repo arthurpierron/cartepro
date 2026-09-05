@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { findPartnerBySiren } from "../services/auth.service";
 import {
     EmployeeNotFoundError,
+    getPartnerProfile,
     listPartnerEmployees,
     setEmployeeApproval,
 } from "../services/partner.service";
@@ -20,6 +21,14 @@ export async function lookupBySiren(req: Request, res: Response) {
         return res.status(404).json({ error: "Aucun partenaire trouvé pour ce SIREN" });
     }
     res.json(partner);
+}
+
+export async function getMe(req: Request, res: Response) {
+    const profile = await getPartnerProfile(req.session.userId!);
+    if (!profile) {
+        return res.status(404).json({ error: "Fiche partenaire introuvable" });
+    }
+    res.json(profile);
 }
 
 export async function listEmployees(req: Request, res: Response) {

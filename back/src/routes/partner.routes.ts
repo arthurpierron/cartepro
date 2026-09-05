@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
     approveEmployee,
+    getMe,
     listEmployees,
     lookupBySiren,
     rejectEmployee,
@@ -11,6 +12,7 @@ export const partnerRouter = Router();
 
 partnerRouter.get("/lookup", lookupBySiren);
 
+partnerRouter.get("/me", ...authenticated("partner"), getMe);
 partnerRouter.get("/employees", ...authenticated("partner"), listEmployees);
 partnerRouter.post("/employees/:id/approve", ...authenticated("partner"), approveEmployee);
 partnerRouter.post("/employees/:id/reject", ...authenticated("partner"), rejectEmployee);

@@ -89,14 +89,21 @@ interface MakePartnerOptions extends MakeUserOptions {
     siren?: string;
     objetSocial?: string;
     partnerStatus?: "pending" | "approved" | "rejected";
+    categoryId?: string;
+    iban?: string;
+    agreedAt?: string;
+    renewalAt?: string;
+    dossierRef?: string;
+    region?: string;
 }
 
 export async function makePartner(options: MakePartnerOptions = {}): Promise<TestUser> {
     const user = await makeUser({ ...options, role: "partner" });
     await db.query(
         `insert into partners
-           (user_id, company_name, company_description, company_location, siren, objet_social, partners_status)
-         values ($1, $2, $3, $4, $5, $6, $7)`,
+           (user_id, company_name, company_description, company_location, siren, objet_social,
+            partners_status, category_id, iban, agreed_at, renewal_at, dossier_ref, region)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
         [
             user.id,
             options.companyName ?? "ACME Corp",
@@ -105,6 +112,12 @@ export async function makePartner(options: MakePartnerOptions = {}): Promise<Tes
             options.siren ?? String(100000000 + Math.floor(Math.random() * 899999999)),
             options.objetSocial ?? "Commerce de détail divers.",
             options.partnerStatus ?? "pending",
+            options.categoryId ?? null,
+            options.iban ?? null,
+            options.agreedAt ?? null,
+            options.renewalAt ?? null,
+            options.dossierRef ?? null,
+            options.region ?? null,
         ],
     );
     return user;

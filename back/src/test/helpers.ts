@@ -14,6 +14,7 @@ const DATA_TABLES = [
     "companies",
     "categories",
     "audit_log",
+    "partner_documents",
     "session",
 ];
 

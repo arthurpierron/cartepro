@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { AuthProvider } from './contexts/AuthContext'
 import { AuthRedirect } from './components/AuthRedirect'
 import { Header } from './components/header'
+import { Footer } from './components/footer'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Admin from './pages/Admin'
@@ -20,7 +21,7 @@ function App() {
           <AuthRedirect />
             <div className="w-full max-h-full relative font-sans text-slate">
               <Header />
-              <div className="h-screen flex justify-center pt-28">
+              <div className="h-screen flex justify-center pt-28 pb-16">
                 <Routes>
                   <Route path="/" element={<Home />} />
                   <Route path="/login" element={<Login />} />
@@ -34,6 +35,7 @@ function App() {
                   <Route path="/employee" element={<Employee />} />
                 </Routes>
               </div>
+              <Footer />
             </div>
         </BrowserRouter>
     </AuthProvider>

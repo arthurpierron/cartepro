@@ -73,7 +73,7 @@ function Login() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="marie@tickettout.com"
+              placeholder="jean.dupont@example.com"
             />
 
           <div>

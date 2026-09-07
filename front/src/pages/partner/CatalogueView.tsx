@@ -88,7 +88,7 @@ export function CatalogueView() {
       )}
 
       <InfoBanner>
-        Le catalogue est fourni à titre indicatif : seul un partenaire agréé peut accepter un paiement TicketTout.
+        Le catalogue est fourni à titre indicatif : seul un partenaire agréé peut accepter un paiement CartePro.
       </InfoBanner>
     </>
   )

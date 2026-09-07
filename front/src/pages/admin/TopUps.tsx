@@ -86,7 +86,7 @@ export function AbondementsView() {
         <div className="flex flex-col gap-1.5">
           <span className="font-sans text-[1.75rem] font-bold text-blue-deep">Abondement employeur</span>
           <span className="font-serif text-[1.0625rem] text-slate">
-            Créditer les TicketTout des salariés d'un employeur pour la campagne en cours.
+            Créditer les crédits des salariés d'un employeur pour la campagne en cours.
           </span>
         </div>
         <span className="font-sans text-[0.8125rem] font-medium tracking-[0.06em] text-copper uppercase">

@@ -1,35 +1,75 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Badge } from '../../components/badge'
+import type { BadgeVariant } from '../../components/badge'
 import { Button } from '../../components/button'
 import { Chip } from '../../components/chip'
 import { ConfirmDialog } from '../../components/confirmdialog'
 import { InfoBanner } from '../../components/infobanner'
 import { Input } from '../../components/input'
 import { ViewHeader } from '../../components/viewheader'
-import { AGREMENT, ETABLISSEMENT, ROLES_HABILITATION, UTILISATEURS_HABILITES } from './mockData'
-import type { Etablissement, UtilisateurHabilite } from './types'
+import { ROLES_HABILITATION, UTILISATEURS_HABILITES } from './mockData'
+import type { Agrement, Etablissement, StatutAgrement, UtilisateurHabilite } from './types'
+import { fetchPartnerProfile } from '../../api/partner'
+import { ApiError } from '../../api/client'
 
-const CHAMPS: { key: keyof Omit<Etablissement, 'siret'>; label: string; type?: string }[] = [
+const CHAMPS: { key: keyof Omit<Etablissement, 'siren'>; label: string; type?: string }[] = [
   { key: 'raisonSociale', label: 'Raison sociale' },
   { key: 'adresse', label: "Adresse de l'établissement" },
   { key: 'secteur', label: 'Secteur référencé' },
   { key: 'courriel', label: 'Courriel de contact', type: 'email' },
 ]
 
+const AGREMENT_BADGE: Record<StatutAgrement, BadgeVariant> = {
+  Agréé: 'success',
+  'En attente': 'warning',
+  Refusé: 'danger',
+}
+
+type LoadingState =
+  | { status: 'loading' }
+  | { status: 'ready'; etablissement: Etablissement; agrement: Agrement }
+  | { status: 'error'; message: string }
+
 export function Account() {
-  const [enregistre, setEnregistre] = useState(ETABLISSEMENT)
-  const [brouillon, setBrouillon] = useState(ETABLISSEMENT)
+  const [loadingState, setLoadingState] = useState<LoadingState>({ status: 'loading' })
+  const [brouillon, setBrouillon] = useState<Etablissement | null>(null)
   const [confirmationOuverte, setConfirmationOuverte] = useState(false)
   const [utilisateurs, setUtilisateurs] = useState(UTILISATEURS_HABILITES)
   const [ajoutOuvert, setAjoutOuvert] = useState(false)
   const [nouveauNom, setNouveauNom] = useState('')
   const [nouveauRole, setNouveauRole] = useState(ROLES_HABILITATION[0])
 
-  const modifie = CHAMPS.some(({ key }) => brouillon[key] !== enregistre[key])
-  const ibanModifie = brouillon.iban !== enregistre.iban
+  useEffect(() => {
+    fetchPartnerProfile()
+      .then(({ etablissement, agrement }) => {
+        setLoadingState({ status: 'ready', etablissement, agrement })
+        setBrouillon(etablissement)
+      })
+      .catch((err: unknown) => {
+        const message = err instanceof ApiError ? err.message : "La fiche établissement n'a pas pu être chargée."
+        setLoadingState({ status: 'error', message })
+      })
+  }, [])
+
+  if (loadingState.status === 'loading') {
+    return <div className="font-spectral p-8 text-center text-base text-slate">Chargement de la fiche établissement…</div>
+  }
+
+  if (loadingState.status === 'error') {
+    return (
+      <div className="font-spectral border border-danger bg-danger-light p-8 text-center text-base text-danger">
+        {loadingState.message}
+      </div>
+    )
+  }
+
+  const { etablissement: enregistre, agrement } = loadingState
+  const draft = brouillon ?? enregistre
+  const modifie = CHAMPS.some(({ key }) => draft[key] !== enregistre[key])
+  const ibanModifie = draft.iban !== enregistre.iban
 
   function enregistrerModifications() {
-    setEnregistre(brouillon)
+    setLoadingState((prev) => (prev.status === 'ready' && brouillon ? { ...prev, etablissement: brouillon } : prev))
     setConfirmationOuverte(false)
   }
 
@@ -59,14 +99,14 @@ export function Account() {
           }}
         >
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-            <Input label="SIRET" value={enregistre.siret} readOnly disabled helperText="Non modifiable en ligne." />
+            <Input label="SIREN" value={enregistre.siren} readOnly disabled helperText="Non modifiable en ligne." />
             {CHAMPS.map(({ key, label, type }) => (
               <Input
                 key={key}
                 label={label}
                 type={type}
-                value={brouillon[key]}
-                onChange={(e) => setBrouillon((prev) => ({ ...prev, [key]: e.target.value }))}
+                value={draft[key]}
+                onChange={(e) => setBrouillon({ ...draft, [key]: e.target.value })}
                 helperText={key === 'iban' && ibanModifie ? 'Sera vérifié par l’administration avant prise d’effet.' : undefined}
               />
             ))}
@@ -84,13 +124,13 @@ export function Account() {
             <span className="font-marianne text-[0.8125rem] font-medium tracking-[0.06em] text-slate uppercase">
               Statut du compte
             </span>
-            <Badge variant="success" className="self-start">
-              {AGREMENT.etat}
+            <Badge variant={AGREMENT_BADGE[agrement.etat]} className="self-start">
+              {agrement.etat}
             </Badge>
             <div className="font-spectral flex flex-col gap-1 text-[0.9375rem] text-slate">
-              <span>Agrément délivré le {AGREMENT.delivreLe}</span>
-              <span>Renouvellement le {AGREMENT.renouvellementLe}</span>
-              <span>Référence dossier : {AGREMENT.referenceDossier}</span>
+              <span>Agrément délivré le {agrement.delivreLe ?? '—'}</span>
+              <span>Renouvellement le {agrement.renouvellementLe ?? '—'}</span>
+              <span>Référence dossier : {agrement.referenceDossier ?? '—'}</span>
             </div>
           </div>
 
@@ -128,7 +168,7 @@ export function Account() {
           </div>
           <div className="flex flex-col gap-0.5">
             <span className="text-[0.8125rem] text-slate">Nouveau</span>
-            <span className="font-medium text-blue-deep tabular-nums">{brouillon.iban}</span>
+            <span className="font-medium text-blue-deep tabular-nums">{draft.iban}</span>
           </div>
         </div>
       </ConfirmDialog>
@@ -164,4 +204,4 @@ export function Account() {
       </ConfirmDialog>
     </div>
   )
-};
+}

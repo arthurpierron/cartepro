@@ -37,11 +37,20 @@ export interface StatsPeriode {
 
 export interface Etablissement {
   raisonSociale: string
-  siret: string
+  siren: string
   adresse: string
   secteur: string
   iban: string
   courriel: string
+}
+
+export type StatutAgrement = 'Agréé' | 'En attente' | 'Refusé'
+
+export interface Agrement {
+  etat: StatutAgrement
+  delivreLe: string | null
+  renouvellementLe: string | null
+  referenceDossier: string | null
 }
 
 export interface UtilisateurHabilite {

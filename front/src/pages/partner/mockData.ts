@@ -1,13 +1,4 @@
-import type { Etablissement, Periode, PartnerView, StatsPeriode, Transaction, UtilisateurHabilite } from './types'
-
-export const ETABLISSEMENT: Etablissement = {
-  raisonSociale: 'KostumParty',
-  siret: '521 887 034 00012',
-  adresse: '18 rue de la Roquette, 75011 Paris',
-  secteur: 'Déguisements et fêtes',
-  iban: 'FR76 3000 2017 0000 1234 5678 901',
-  courriel: 'contact@kostumparty.fr',
-}
+import type { Periode, PartnerView, StatsPeriode, Transaction, UtilisateurHabilite } from './types'
 
 export const UTILISATEURS_HABILITES: UtilisateurHabilite[] = [
   { id: 'u-1', nom: 'S. Nguyen', role: 'Gérant' },
@@ -15,13 +6,6 @@ export const UTILISATEURS_HABILITES: UtilisateurHabilite[] = [
 ]
 
 export const ROLES_HABILITATION = ['Gérant', 'Caisse', 'Comptabilité']
-
-export const AGREMENT = {
-  etat: 'Agréé',
-  delivreLe: '14/03/2025',
-  renouvellementLe: '14/03/2027',
-  referenceDossier: 'PA-2025-04412',
-}
 
 export const TRANSACTIONS: Transaction[] = [
   { reference: 'TX-20826-0412', date: '28/08/2026', salarie: 'M. Bertaud — Solaris SA', montant: 12.4, etat: 'Validée' },

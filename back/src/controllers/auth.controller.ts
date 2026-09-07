@@ -1,20 +1,40 @@
 import type { NextFunction, Request, Response } from "express";
 import { verifyPassword } from "../services/password";
 import {
+    CompanyNotFoundError,
     findUserByEmail,
     findUserById,
     registerEmployee,
     registerPartner,
+    type PublicUser,
 } from "../services/auth.service";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SIREN_RE = /^\d{9}$/;
 
-function isUniqueViolation(err: unknown): boolean {
-    return typeof err === "object" && err !== null && "code" in err && err.code === "23505";
+function pgErrorCode(err: unknown): string | undefined {
+    return typeof err === "object" && err !== null && "code" in err ? (err as { code: string }).code : undefined;
 }
 
-export async function register(req: Request, res: Response) {
+function isUniqueViolation(err: unknown): boolean {
+    return pgErrorCode(err) === "23505";
+}
+
+function isForeignKeyViolation(err: unknown): boolean {
+    return pgErrorCode(err) === "23503";
+}
+
+/** Ouvre la session pour un utilisateur qui vient de s'inscrire, comme le fait login. */
+function establishSession(req: Request, res: Response, next: NextFunction, user: PublicUser) {
+    req.session.regenerate((err) => {
+        if (err) return next(err);
+        req.session.userId = user.id;
+        req.session.role = user.role;
+        res.status(201).json(user);
+    });
+}
+
+export async function register(req: Request, res: Response, next: NextFunction) {
     const body = req.body ?? {};
     const { email, password, role } = body;
 
@@ -27,15 +47,27 @@ export async function register(req: Request, res: Response) {
 
     try {
         if (role === "employee") {
-            if (typeof body.employerName !== "string" || body.employerName.trim() === "") {
-                return res.status(400).json({ error: "employerName est requis" });
+            const required = ["firstName", "lastName"];
+            for (const field of required) {
+                if (typeof body[field] !== "string" || body[field].trim() === "") {
+                    return res.status(400).json({ error: `${field} est requis` });
+                }
             }
-            const user = await registerEmployee({ email, password, employerName: body.employerName });
-            return res.status(201).json(user);
+            if (typeof body.companySiren !== "string" || !SIREN_RE.test(body.companySiren)) {
+                return res.status(400).json({ error: "companySiren doit contenir exactement 9 chiffres" });
+            }
+            const user = await registerEmployee({
+                email,
+                password,
+                firstName: body.firstName,
+                lastName: body.lastName,
+                companySiren: body.companySiren,
+            });
+            return establishSession(req, res, next, user);
         }
 
         if (role === "partner") {
-            const required = ["companyName", "companyDescription", "companyLocation", "siren", "objetSocial"];
+            const required = ["companyName", "companyDescription", "companyLocation", "siren", "socialPurpose"];
             for (const field of required) {
                 if (typeof body[field] !== "string" || body[field].trim() === "") {
                     return res.status(400).json({ error: `${field} est requis` });
@@ -52,15 +84,18 @@ export async function register(req: Request, res: Response) {
                 companyDescription: body.companyDescription,
                 companyLocation: body.companyLocation,
                 siren: body.siren,
-                objetSocial: body.objetSocial,
+                socialPurpose: body.socialPurpose,
             });
-            return res.status(201).json(user);
+            return establishSession(req, res, next, user);
         }
 
         return res.status(400).json({ error: "role doit être 'employee' ou 'partner'" });
     } catch (err) {
         if (isUniqueViolation(err)) {
             return res.status(409).json({ error: "Un compte existe déjà avec cet email" });
+        }
+        if (err instanceof CompanyNotFoundError || isForeignKeyViolation(err)) {
+            return res.status(400).json({ error: "Aucune entreprise trouvée pour ce SIREN" });
         }
         throw err;
     }

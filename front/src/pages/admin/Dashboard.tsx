@@ -47,7 +47,7 @@ export function DashboardView() {
       />
       <div className="grid grid-cols-1 gap-px border border-line bg-line sm:grid-cols-2 md:grid-cols-4">
         <KpiCard label="Crédits donnés" value="184,2 M€" caption="Cumul 2026" monetary />
-        <KpiCard label="Crédits consommés" value="71,4 %" caption="Crédits consommés" />
+        <KpiCard label="Crédits consommés" value="184,2 M€" caption="Crédits consommés" monetary />
         <KpiCard label="Partenaires agréés" value="12 841" caption="+ 312 ce mois" />
         <KpiCard label="Salariés créés" value="406 730" caption="+ 1 234 ce mois" />
       </div>

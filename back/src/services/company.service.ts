@@ -1,3 +1,6 @@
+// Fiches entreprise créées par un admin. companies n'a pas de compte
+// associé (pas de login) — c'est juste la cible de employees.employer_id.
+
 import { db } from "../config/database";
 
 export interface Company {

@@ -1,3 +1,6 @@
+// Profil du partenaire connecté (GET /partner/me). Pas de gestion des
+// salariés ici — l'approbation du rattachement est désormais côté admin.
+
 import { db } from "../config/database";
 import type { ApprovalStatus } from "./auth.service";
 
@@ -18,8 +21,6 @@ export interface PartnerMeProfile {
     agrement: PartnerAgreement;
 }
 
-// pg parse les colonnes `date` en composants locaux (new Date(y, m, d)), pas en UTC :
-// passer par toISOString() décale d'un jour dès que le fuseau local est positif (CEST...).
 function toIsoDate(value: unknown): string | null {
     if (!value) return null;
     const date = value instanceof Date ? value : new Date(value as string);
@@ -29,7 +30,6 @@ function toIsoDate(value: unknown): string | null {
     return `${y}-${m}-${d}`;
 }
 
-/** Profil de l'établissement connecté (`GET /partner/me`, décision d). */
 export async function getPartnerProfile(userId: string): Promise<PartnerMeProfile | null> {
     const { rows } = await db.query(
         `select p.company_name, p.siren, p.company_location, c.name as secteur,

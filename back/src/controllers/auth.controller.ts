@@ -15,6 +15,12 @@ function pgErrorCode(err: unknown): string | undefined {
     return typeof err === "object" && err !== null && "code" in err ? (err as { code: string }).code : undefined;
 }
 
+function pgConstraint(err: unknown): string | undefined {
+    return typeof err === "object" && err !== null && "constraint" in err
+        ? (err as { constraint: string }).constraint
+        : undefined;
+}
+
 function isUniqueViolation(err: unknown): boolean {
     return pgErrorCode(err) === "23505";
 }
@@ -52,7 +58,7 @@ export async function register(req: Request, res: Response) {
                 lastName: body.lastName,
                 companySiren: body.companySiren,
             });
-            return res.status(201).json(user);
+            return res.status(201).json(await findUserById(user.id));
         }
 
         if (role === "partner") {
@@ -75,12 +81,15 @@ export async function register(req: Request, res: Response) {
                 siren: body.siren,
                 socialPurpose: body.socialPurpose,
             });
-            return res.status(201).json(user);
+            return res.status(201).json(await findUserById(user.id));
         }
 
         return res.status(400).json({ error: "role doit être 'employee' ou 'partner'" });
     } catch (err) {
         if (isUniqueViolation(err)) {
+            if (pgConstraint(err) === "partners_siren_key") {
+                return res.status(409).json({ error: "Un partenaire existe déjà avec ce SIREN" });
+            }
             return res.status(409).json({ error: "Un compte existe déjà avec cet email" });
         }
         if (err instanceof CompanyNotFoundError || isForeignKeyViolation(err)) {

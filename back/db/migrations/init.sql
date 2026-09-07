@@ -1,3 +1,7 @@
+-- Schéma cœur : users (+ status), companies, partners, employees,
+-- partner_validations, transactions, session.
+-- categories arrive dans une migration ultérieure (20260904_companies_categories.sql).
+
 create extension if not exists "pgcrypto";
 
 create type user_role as enum ('employee', 'partner', 'admin');
@@ -12,11 +16,6 @@ create table users (
   role          user_role not null,
   user_status   user_status not null default 'active',
   created_at    timestamptz not null default now()
-);
-
-create table admins (
-  user_id        uuid primary key references users (id) on delete cascade,
-  ministers_pick boolean not null default false
 );
 
 create table companies (
@@ -44,12 +43,6 @@ create table employees (
   last_name       text not null,
   employer_id     uuid not null references companies (company_id) on delete cascade,
   employee_status partner_status not null default 'pending'
-);
-
-create table ministers_pick (
-  partner_id           uuid primary key references partners (user_id) on delete cascade,
-  minister_description text not null,
-  created_at           timestamptz not null default now()
 );
 
 create table partner_validations (

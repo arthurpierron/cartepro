@@ -65,7 +65,7 @@ export function EncaisserView() {
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[1fr_21.25rem]">
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-end justify-between gap-4">
-            <span className="font-marianne text-[1.75rem] font-bold text-blue-deep">Transactions reçues</span>
+            <span className="font-sans text-[1.75rem] font-bold text-blue-deep">Transactions reçues</span>
             <Button variant="secondary" size="sm" onClick={exporterPeriode}>
               Exporter la période
             </Button>
@@ -74,7 +74,7 @@ export function EncaisserView() {
         </div>
 
         <aside className="flex flex-col gap-5 border border-line bg-white p-6">
-          <span className="font-marianne text-xl font-bold text-blue-deep">Encaisser un paiement</span>
+          <span className="font-sans text-xl font-bold text-blue-deep">Encaisser un paiement</span>
 
           <Input
             label="Montant"
@@ -97,7 +97,7 @@ export function EncaisserView() {
             <Button variant="secondary" fullWidth onClick={() => setCode(genererCodeSalarie())}>
               Scanner le QR code
             </Button>
-            <span className="font-spectral text-[0.9375rem] leading-[1.5] text-slate">
+            <span className="font-serif text-[0.9375rem] leading-[1.5] text-slate">
               Ou saisir les 8 caractères affichés sur l'écran du salarié.
             </span>
           </div>
@@ -106,7 +106,7 @@ export function EncaisserView() {
             <Button variant="primary" fullWidth disabled={!montantValide || !codeValide} onClick={() => setConfirmationOuverte(true)}>
               Valider la transaction
             </Button>
-            <span className="font-marianne text-center text-[0.8125rem] text-slate">
+            <span className="font-sans text-center text-[0.8125rem] text-slate">
               Le salarié confirme sur son téléphone avant débit effectif.
             </span>
           </div>
@@ -127,7 +127,7 @@ export function EncaisserView() {
         onConfirm={enregistrerTransaction}
         onCancel={() => setConfirmationOuverte(false)}
       >
-        <div className="font-marianne flex flex-col gap-2 border border-line bg-paper p-4 text-[0.9375rem]">
+        <div className="font-sans flex flex-col gap-2 border border-line bg-paper p-4 text-[0.9375rem]">
           <div className="flex items-baseline justify-between gap-4">
             <span className="text-slate">Montant</span>
             <Amount className="justify-end">

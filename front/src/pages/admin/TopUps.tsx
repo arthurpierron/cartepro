@@ -61,12 +61,12 @@ export function AbondementsView() {
   const totalACrediter = beneficiaires.length * montant
 
   if (loadingState.status === 'loading') {
-    return <div className="font-spectral p-8 text-center text-base text-slate">Chargement des salariés…</div>
+    return <div className="font-serif p-8 text-center text-base text-slate">Chargement des salariés…</div>
   }
 
   if (loadingState.status === 'error') {
     return (
-      <div className="font-spectral border border-danger bg-danger-light p-8 text-center text-base text-danger">
+      <div className="font-serif border border-danger bg-danger-light p-8 text-center text-base text-danger">
         {loadingState.message}
       </div>
     )
@@ -74,7 +74,7 @@ export function AbondementsView() {
 
   if (employeurs.length === 0) {
     return (
-      <div className="font-spectral border border-line bg-white p-8 text-center text-base text-slate">
+      <div className="font-serif border border-line bg-white p-8 text-center text-base text-slate">
         Aucun salarié rattaché pour le moment : un employeur n'apparaît ici qu'une fois son premier rattachement validé.
       </div>
     )
@@ -84,12 +84,12 @@ export function AbondementsView() {
     <>
       <div className="flex flex-wrap items-start justify-between gap-6">
         <div className="flex flex-col gap-1.5">
-          <span className="font-marianne text-[1.75rem] font-bold text-blue-deep">Abondement employeur</span>
-          <span className="font-spectral text-[1.0625rem] text-slate">
+          <span className="font-sans text-[1.75rem] font-bold text-blue-deep">Abondement employeur</span>
+          <span className="font-serif text-[1.0625rem] text-slate">
             Créditer les TicketTout des salariés d'un employeur pour la campagne en cours.
           </span>
         </div>
-        <span className="font-marianne text-[0.8125rem] font-medium tracking-[0.06em] text-copper uppercase">
+        <span className="font-sans text-[0.8125rem] font-medium tracking-[0.06em] text-copper uppercase">
           Campagne septembre 2026
         </span>
       </div>
@@ -97,20 +97,20 @@ export function AbondementsView() {
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[1fr_20rem]">
         <div className="flex flex-col gap-7">
           <div className="flex flex-col gap-2">
-            <span className="font-marianne text-base font-bold text-blue-deep">Employeur</span>
+            <span className="font-sans text-base font-bold text-blue-deep">Employeur</span>
             <div className="flex items-center justify-between gap-4 border border-line bg-white px-[1rem] py-[0.8125rem]">
-              <span className="font-marianne text-[1.0625rem] text-ink">{employeur?.nom}</span>
+              <span className="font-sans text-[1.0625rem] text-ink">{employeur?.nom}</span>
               <Button variant="tertiary" onClick={() => setChoixEmployeurOuvert(true)}>
                 Modifier
               </Button>
             </div>
-            <span className="font-spectral text-[0.9375rem] text-slate">
+            <span className="font-serif text-[0.9375rem] text-slate">
               {beneficiaires.length} salarié(s) rattaché(s) et validé(s).
             </span>
           </div>
 
           <div className="flex flex-col gap-3">
-            <span className="font-marianne text-base font-bold text-blue-deep">Montant par salarié</span>
+            <span className="font-sans text-base font-bold text-blue-deep">Montant par salarié</span>
             <div className="flex flex-wrap gap-3">
               {AMOUNT_TIERS.map((tier) => (
                 <Chip key={tier} active={tier === montant} onClick={() => setMontant(tier)} size="md">
@@ -132,8 +132,8 @@ export function AbondementsView() {
 
           <div className="flex flex-col gap-4">
             <div className="flex items-baseline justify-between gap-4">
-              <span className="font-marianne text-base font-bold text-blue-deep">Bénéficiaires</span>
-              <span className="font-marianne text-sm text-slate">{beneficiaires.length} salariés</span>
+              <span className="font-sans text-base font-bold text-blue-deep">Bénéficiaires</span>
+              <span className="font-sans text-sm text-slate">{beneficiaires.length} salariés</span>
             </div>
             <DataTable columns={beneficiaireColumns(montant)} data={beneficiaires} rowKey={(b) => b.id} />
           </div>
@@ -141,10 +141,10 @@ export function AbondementsView() {
 
         <aside className="flex flex-col gap-6">
           <div className="flex flex-col gap-3">
-            <span className="font-marianne text-[0.8125rem] font-medium tracking-[0.06em] text-slate uppercase">
+            <span className="font-sans text-[0.8125rem] font-medium tracking-[0.06em] text-slate uppercase">
               Récapitulatif
             </span>
-            <div className="font-marianne flex flex-col gap-2 text-[0.9375rem]">
+            <div className="font-sans flex flex-col gap-2 text-[0.9375rem]">
               <div className="flex justify-between gap-4">
                 <span className="text-slate">Bénéficiaires retenus</span>
                 <span className="font-medium text-blue-deep tabular-nums">{beneficiaires.length}</span>
@@ -159,9 +159,9 @@ export function AbondementsView() {
           </div>
 
           <div className="flex flex-col gap-1 border-t border-line pt-4">
-            <span className="font-marianne text-sm text-slate">Total à créditer</span>
+            <span className="font-sans text-sm text-slate">Total à créditer</span>
             <Amount>
-              <span className="font-marianne text-[1.75rem] font-bold text-blue-deep tabular-nums">
+              <span className="font-sans text-[1.75rem] font-bold text-blue-deep tabular-nums">
                 {formatEuros(totalACrediter)}
               </span>
             </Amount>
@@ -176,7 +176,7 @@ export function AbondementsView() {
             <Button variant="primary" fullWidth disabled>
               Exécuter l'abondement
             </Button>
-            <span className="font-marianne text-center text-[0.8125rem] text-slate">
+            <span className="font-sans text-center text-[0.8125rem] text-slate">
               Pas encore disponible — nécessite la route de crédit des transactions.
             </span>
           </div>

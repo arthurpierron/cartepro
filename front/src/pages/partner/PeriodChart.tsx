@@ -18,8 +18,8 @@ export function PeriodChart({ tranches, granularite }: { tranches: Tranche[]; gr
   return (
     <div className="flex flex-col gap-4 border border-line bg-white p-[1.375rem]">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <span className="font-marianne text-xl font-bold text-blue-deep">Montant reçu par {granularite}</span>
-        <span className="font-marianne border border-warning px-1.5 py-0.5 text-[0.8125rem] font-bold tracking-[0.05em] text-warning uppercase">
+        <span className="font-sans text-xl font-bold text-blue-deep">Montant reçu par {granularite}</span>
+        <span className="font-sans border border-warning px-1.5 py-0.5 text-[0.8125rem] font-bold tracking-[0.05em] text-warning uppercase">
           Simulation
         </span>
       </div>
@@ -29,7 +29,7 @@ export function PeriodChart({ tranches, granularite }: { tranches: Tranche[]; gr
         role="img"
         aria-label={`Montant reçu par ${granularite}. Maximum : ${formatEuros(maxMontant)}. Valeurs détaillées dans le tableau voisin.`}
       >
-        <div className="font-marianne flex h-[13.75rem] w-[3.25rem] shrink-0 flex-col justify-between text-right text-[0.6875rem] text-slate tabular-nums">
+        <div className="font-sans flex h-[13.75rem] w-[3.25rem] shrink-0 flex-col justify-between text-right text-[0.6875rem] text-slate tabular-nums">
           {graduations.map((valeur) => (
             <span key={valeur} className="leading-none">
               {formatNombre(valeur)}
@@ -52,7 +52,7 @@ export function PeriodChart({ tranches, granularite }: { tranches: Tranche[]; gr
                 <div key={tranche.libelle} className="group relative flex h-full flex-1 flex-col justify-end items-center">
                   {plusHaute && (
                     <span
-                      className="font-marianne absolute left-1/2 -translate-x-1/2 text-[0.8125rem] font-bold whitespace-nowrap text-copper tabular-nums"
+                      className="font-sans absolute left-1/2 -translate-x-1/2 text-[0.8125rem] font-bold whitespace-nowrap text-copper tabular-nums"
                       style={{ bottom: `calc(${hauteur}% + 0.25rem)` }}
                     >
                       {formatEuros(tranche.montant)}
@@ -67,13 +67,13 @@ export function PeriodChart({ tranches, granularite }: { tranches: Tranche[]; gr
                   />
 
                   <div className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden -translate-x-1/2 flex-col gap-1 border border-line bg-white p-3 whitespace-nowrap shadow-sm group-hover:flex">
-                    <span className="font-marianne text-[0.8125rem] font-medium text-ink">{tranche.periode}</span>
+                    <span className="font-sans text-[0.8125rem] font-medium text-ink">{tranche.periode}</span>
                     <Amount>
-                      <span className="font-marianne text-[0.9375rem] font-bold text-blue-deep tabular-nums">
+                      <span className="font-sans text-[0.9375rem] font-bold text-blue-deep tabular-nums">
                         {formatEuros(tranche.montant)}
                       </span>
                     </Amount>
-                    <span className="font-marianne text-[0.8125rem] text-slate">
+                    <span className="font-sans text-[0.8125rem] text-slate">
                       {formatNombre(tranche.nb)} transactions
                     </span>
                   </div>
@@ -86,7 +86,7 @@ export function PeriodChart({ tranches, granularite }: { tranches: Tranche[]; gr
             {tranches.map((tranche) => (
               <span
                 key={tranche.libelle}
-                className="font-marianne flex-1 text-center text-[0.8125rem] text-slate"
+                className="font-sans flex-1 text-center text-[0.8125rem] text-slate"
               >
                 {tranche.libelle}
               </span>
@@ -95,7 +95,7 @@ export function PeriodChart({ tranches, granularite }: { tranches: Tranche[]; gr
         </div>
       </div>
 
-      <span className="font-spectral text-sm leading-[1.5] text-slate">
+      <span className="font-serif text-sm leading-[1.5] text-slate">
         Montant en €. La {granularite} la plus élevée est en cuivre et porte sa valeur. Les autres valeurs sont
         disponibles au survol et dans le tableau ci-contre.
       </span>

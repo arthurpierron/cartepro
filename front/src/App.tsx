@@ -18,7 +18,7 @@ function App() {
     <AuthProvider>
         <BrowserRouter>
           <AuthRedirect />
-            <div className="w-full max-h-full relative font-marianne text-slate">
+            <div className="w-full max-h-full relative font-sans text-slate">
               <Header />
               <div className="h-screen flex justify-center pt-28">
                 <Routes>

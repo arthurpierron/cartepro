@@ -62,7 +62,7 @@ export function Checkbox({ label, id, helperText, error, className, disabled, ..
           </svg>
         </span>
 
-        <span className={['font-marianne text-[1.0625rem]', hasError ? 'text-danger' : 'text-ink'].join(' ')}>
+        <span className={['font-sans text-[1.0625rem]', hasError ? 'text-danger' : 'text-ink'].join(' ')}>
           {label}
         </span>
       </label>
@@ -71,7 +71,7 @@ export function Checkbox({ label, id, helperText, error, className, disabled, ..
         <span
           id={messageId}
           role={hasError ? 'alert' : undefined}
-          className={['font-spectral text-[0.9375rem]', hasError ? 'text-danger' : 'text-slate'].join(' ')}
+          className={['font-serif text-[0.9375rem]', hasError ? 'text-danger' : 'text-slate'].join(' ')}
         >
           {message}
         </span>

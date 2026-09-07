@@ -71,14 +71,14 @@ export function Pay() {
 
       {etat.state === 'loading' && (
         <div className="flex h-55 w-55 items-center justify-center border border-line bg-paper">
-          <span className="font-spectral text-base text-slate">Génération…</span>
+          <span className="font-serif text-base text-slate">Génération…</span>
         </div>
       )}
 
       {etat.state === 'error' && (
         <div className="flex flex-col items-center gap-4">
           <div className="flex h-55 w-55 items-center justify-center border border-danger bg-danger-light p-6">
-            <span className="font-spectral text-base text-danger">{etat.message}</span>
+            <span className="font-serif text-base text-danger">{etat.message}</span>
           </div>
           <Button variant="secondary" onClick={generateQr}>
             Réessayer
@@ -100,12 +100,12 @@ export function Pay() {
             <div className="h-1 w-full bg-line">
               <div className="h-full bg-blue-primary transition-[width]" style={{ width: `${progression}%` }} />
             </div>
-            <span className="font-marianne text-sm text-slate tabular-nums">
+            <span className="font-sans text-sm text-slate tabular-nums">
               Valide encore {formatCompteARebours(secondesRestantes)}
             </span>
           </div>
 
-          <span className="font-spectral">
+          <span className="font-serif">
             Présentez ce code à l'appareil du partenaire. Il se renouvelle automatiquement à expiration.
           </span>
 

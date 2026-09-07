@@ -11,16 +11,16 @@ export interface KpiCardProps {
 
 export function KpiCard({ label, value, caption, valueClassName, monetary }: KpiCardProps) {
   const valueEl = (
-    <span className={['font-marianne text-[1.75rem] font-bold tabular-nums', valueClassName ?? 'text-blue-deep'].join(' ')}>
+    <span className={['font-sans text-[1.75rem] font-bold tabular-nums', valueClassName ?? 'text-blue-deep'].join(' ')}>
       {value}
     </span>
   )
 
   return (
     <div className="flex flex-col gap-[0.3125rem] bg-white p-5">
-      <span className="font-marianne text-[0.8125rem] font-medium tracking-[0.06em] text-slate uppercase">{label}</span>
+      <span className="font-sans text-[0.8125rem] font-medium tracking-[0.06em] text-slate uppercase">{label}</span>
       {monetary ? <Amount>{valueEl}</Amount> : valueEl}
-      <span className="font-spectral text-sm text-slate">{caption}</span>
+      <span className="font-serif text-sm text-slate">{caption}</span>
     </div>
   )
 }

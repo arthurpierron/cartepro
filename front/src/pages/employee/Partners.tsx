@@ -43,12 +43,12 @@ export function Partners() {
   }, [catalog, sector, search])
 
   if (loadingState.status === 'loading') {
-    return <div className="font-spectral p-8 text-center text-base text-slate">Chargement des partenaires…</div>
+    return <div className="font-serif p-8 text-center text-base text-slate">Chargement des partenaires…</div>
   }
 
   if (loadingState.status === 'error') {
     return (
-      <div className="font-spectral border border-danger bg-danger-light p-8 text-center text-base text-danger">
+      <div className="font-serif border border-danger bg-danger-light p-8 text-center text-base text-danger">
         {loadingState.message}
       </div>
     )
@@ -80,7 +80,7 @@ export function Partners() {
       {results.length > 0 ? (
         <DataTable columns={CATALOGUE_COLUMNS} data={results} rowKey={(p) => p.nom} />
       ) : (
-        <div className="font-spectral border border-line p-8 text-center text-base text-slate">
+        <div className="font-serif border border-line p-8 text-center text-base text-slate">
           Aucun partenaire ne correspond à cette recherche.
         </div>
       )}

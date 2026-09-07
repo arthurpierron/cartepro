@@ -123,7 +123,7 @@ export function Applications() {
             rowKey={(d) => d.siret}
           />
         ) : (
-          <div className="border border-line bg-white p-8 text-center font-spectral text-base text-slate">
+          <div className="border border-line bg-white p-8 text-center font-serif text-base text-slate">
             Aucun dossier dans cette catégorie.
           </div>
         )}
@@ -148,17 +148,17 @@ export function Applications() {
         />
 
         {actionError && (
-          <div className="font-spectral border border-danger bg-danger-light p-4 text-sm text-danger">{actionError}</div>
+          <div className="font-serif border border-danger bg-danger-light p-4 text-sm text-danger">{actionError}</div>
         )}
 
         {loadingState.status === 'loading' && (
-          <div className="border border-line bg-white p-8 text-center font-spectral text-base text-slate">
+          <div className="border border-line bg-white p-8 text-center font-serif text-base text-slate">
             Chargement des demandes…
           </div>
         )}
 
         {loadingState.status === 'error' && (
-          <div className="border border-danger bg-danger-light p-8 text-center font-spectral text-base text-danger">
+          <div className="border border-danger bg-danger-light p-8 text-center font-serif text-base text-danger">
             {loadingState.message}
           </div>
         )}
@@ -171,7 +171,7 @@ export function Applications() {
               rowKey={(d) => d.id}
             />
           ) : (
-            <div className="border border-line bg-white p-8 text-center font-spectral text-base text-slate">
+            <div className="border border-line bg-white p-8 text-center font-serif text-base text-slate">
               Aucune demande dans cette catégorie.
             </div>
           ))}

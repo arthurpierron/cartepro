@@ -12,7 +12,7 @@ const COLOR_CLASSES: Record<string, string> = {
 
 export function InfoBanner({ color, children }: InfoBannerProps) {
   return (
-    <div className={`font-spectral border-l-4 ${COLOR_CLASSES[color || 'info']} px-5.5 py-4.5 text-base leading-[1.55]`}>
+    <div className={`font-serif border-l-4 ${COLOR_CLASSES[color || 'info']} px-5.5 py-4.5 text-base leading-[1.55]`}>
       {children}
     </div>
   )

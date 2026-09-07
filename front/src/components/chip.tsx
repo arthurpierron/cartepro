@@ -22,7 +22,7 @@ export function Chip({ active, onClick, children, size = 'sm', className }: Chip
       aria-pressed={active}
       onClick={onClick}
       className={[
-        'font-marianne cursor-pointer border',
+        'font-sans cursor-pointer border',
         'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper',
         SIZE_CLASSES[size],
         active ? 'border-copper bg-copper-light font-medium text-blue-deep' : 'border-line bg-white font-normal text-slate',

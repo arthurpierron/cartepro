@@ -29,7 +29,7 @@ const ETAT_CLASSES: Record<TransactionRow['etat'], string> = {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-6 border border-line bg-white p-8">
-      <h2 className="font-marianne text-[1.1875rem] font-bold text-blue-deep">{title}</h2>
+      <h2 className="font-sans text-[1.1875rem] font-bold text-blue-deep">{title}</h2>
       {children}
     </section>
   )
@@ -66,11 +66,11 @@ function Home() {
     <div className="min-h-screen bg-paper">
       <div className="mx-auto flex max-w-[56.25rem] flex-col gap-16 px-12 py-16">
         <header className="flex flex-col gap-3">
-          <span className="font-marianne text-[0.8125rem] tracking-[0.1em] text-copper">SECTION 06</span>
-          <h1 className="font-marianne text-[2.5rem] font-bold leading-[1.1] tracking-[-0.02em] text-blue-deep">
+          <span className="font-sans text-[0.8125rem] tracking-[0.1em] text-copper">SECTION 06</span>
+          <h1 className="font-sans text-[2.5rem] font-bold leading-[1.1] tracking-[-0.02em] text-blue-deep">
             Composants
           </h1>
-          <p className="font-marianne max-w-[37.5rem] text-base text-slate">
+          <p className="font-sans max-w-[37.5rem] text-base text-slate">
             Aperçu des composants d'interface de TicketTout, construits d'après la charte graphique.
           </p>
         </header>

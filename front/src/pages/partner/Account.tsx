@@ -52,12 +52,12 @@ export function Account() {
   }, [])
 
   if (loadingState.status === 'loading') {
-    return <div className="font-spectral p-8 text-center text-base text-slate">Chargement de la fiche établissement…</div>
+    return <div className="font-serif p-8 text-center text-base text-slate">Chargement de la fiche établissement…</div>
   }
 
   if (loadingState.status === 'error') {
     return (
-      <div className="font-spectral border border-danger bg-danger-light p-8 text-center text-base text-danger">
+      <div className="font-serif border border-danger bg-danger-light p-8 text-center text-base text-danger">
         {loadingState.message}
       </div>
     )
@@ -121,13 +121,13 @@ export function Account() {
 
         <aside className="flex flex-col gap-6">
           <div className="flex flex-col gap-3 border border-line bg-white p-5.5">
-            <span className="font-marianne text-[0.8125rem] font-medium tracking-[0.06em] text-slate uppercase">
+            <span className="font-sans text-[0.8125rem] font-medium tracking-[0.06em] text-slate uppercase">
               Statut du compte
             </span>
             <Badge variant={AGREMENT_BADGE[agrement.etat]} className="self-start">
               {agrement.etat}
             </Badge>
-            <div className="font-spectral flex flex-col gap-1 text-[0.9375rem] text-slate">
+            <div className="font-serif flex flex-col gap-1 text-[0.9375rem] text-slate">
               <span>Agrément délivré le {agrement.delivreLe ?? '—'}</span>
               <span>Renouvellement le {agrement.renouvellementLe ?? '—'}</span>
               <span>Référence dossier : {agrement.referenceDossier ?? '—'}</span>
@@ -135,13 +135,13 @@ export function Account() {
           </div>
 
           <div className="flex flex-col gap-3 border border-line bg-white p-5.5">
-            <span className="font-marianne text-[0.8125rem] font-medium tracking-[0.06em] text-slate uppercase">
+            <span className="font-sans text-[0.8125rem] font-medium tracking-[0.06em] text-slate uppercase">
               Utilisateurs habilités
             </span>
             {utilisateurs.map((u) => (
               <div key={u.id} className="flex items-baseline justify-between gap-3 border-t border-line pt-3">
-                <span className="font-marianne text-[0.9375rem] text-ink">{u.nom}</span>
-                <span className="font-marianne text-[0.8125rem] text-slate">{u.role}</span>
+                <span className="font-sans text-[0.9375rem] text-ink">{u.nom}</span>
+                <span className="font-sans text-[0.8125rem] text-slate">{u.role}</span>
               </div>
             ))}
             <Button variant="secondary" size="sm" onClick={() => setAjoutOuvert(true)}>
@@ -161,7 +161,7 @@ export function Account() {
         onConfirm={enregistrerModifications}
         onCancel={() => setConfirmationOuverte(false)}
       >
-        <div className="font-marianne flex flex-col gap-2 border border-line bg-paper p-4 text-[0.9375rem]">
+        <div className="font-sans flex flex-col gap-2 border border-line bg-paper p-4 text-[0.9375rem]">
           <div className="flex flex-col gap-0.5">
             <span className="text-[0.8125rem] text-slate">Actuel</span>
             <span className="text-ink line-through tabular-nums">{enregistre.iban}</span>
@@ -191,7 +191,7 @@ export function Account() {
             onChange={(e) => setNouveauNom(e.target.value)}
           />
           <fieldset className="flex flex-col gap-2 border-0 p-0">
-            <legend className="font-marianne text-sm font-medium tracking-[0.06em] text-slate uppercase">Rôle</legend>
+            <legend className="font-sans text-sm font-medium tracking-[0.06em] text-slate uppercase">Rôle</legend>
             <div className="flex flex-wrap gap-2 pt-1">
               {ROLES_HABILITATION.map((role) => (
                 <Chip key={role} active={role === nouveauRole} onClick={() => setNouveauRole(role)}>

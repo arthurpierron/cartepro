@@ -22,7 +22,7 @@ export function Input({ label, id, helperText, error, hideLabel, className, ...p
         <label
           htmlFor={inputId}
           className={[
-            'font-marianne text-sm font-medium tracking-[0.06em] uppercase',
+            'font-sans text-sm font-medium tracking-[0.06em] uppercase',
             hasError ? 'text-danger' : 'text-slate',
             hideLabel && 'sr-only',
         ]
@@ -36,7 +36,7 @@ export function Input({ label, id, helperText, error, hideLabel, className, ...p
         aria-invalid={hasError || undefined}
         aria-describedby={message ? messageId : undefined}
         className={[
-          'font-marianne w-full min-h-[3rem] bg-white text-[1.0625rem] text-ink',
+          'font-sans w-full min-h-[3rem] bg-white text-[1.0625rem] text-ink',
           'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper',
           'disabled:cursor-not-allowed disabled:border-disabled-text disabled:bg-disabled-bg disabled:text-disabled-text',
           hasError
@@ -49,7 +49,7 @@ export function Input({ label, id, helperText, error, hideLabel, className, ...p
         <span
           id={messageId}
           role={hasError ? 'alert' : undefined}
-          className={['font-spectral text-[0.9375rem]', hasError ? 'text-danger' : 'text-slate'].join(' ')}
+          className={['font-serif text-[0.9375rem]', hasError ? 'text-danger' : 'text-slate'].join(' ')}
         >
           {message}
         </span>

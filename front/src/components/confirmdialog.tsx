@@ -50,10 +50,10 @@ export function ConfirmDialog({
         className="flex w-full max-w-md flex-col gap-4 border border-line bg-white p-6"
         onClick={(e) => e.stopPropagation()}
       >
-        <span id="confirm-dialog-title" className="font-marianne text-xl font-bold text-blue-deep">
+        <span id="confirm-dialog-title" className="font-sans text-xl font-bold text-blue-deep">
           {title}
         </span>
-        {description && <div className="font-spectral text-base text-slate">{description}</div>}
+        {description && <div className="font-serif text-base text-slate">{description}</div>}
         {children}
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="secondary" onClick={onCancel}>

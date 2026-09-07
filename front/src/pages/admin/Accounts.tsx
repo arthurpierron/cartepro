@@ -103,17 +103,17 @@ export function ComptesView({
       />
 
       {actionError && (
-        <div className="font-spectral border border-danger bg-danger-light p-4 text-sm text-danger">
+        <div className="font-serif border border-danger bg-danger-light p-4 text-sm text-danger">
           {actionError}
         </div>
       )}
 
       {loadingState.status === 'loading' && (
-        <div className="font-spectral p-8 text-center text-base text-slate">Chargement des comptes…</div>
+        <div className="font-serif p-8 text-center text-base text-slate">Chargement des comptes…</div>
       )}
 
       {loadingState.status === 'error' && (
-        <div className="font-spectral border border-danger bg-danger-light p-8 text-center text-base text-danger">
+        <div className="font-serif border border-danger bg-danger-light p-8 text-center text-base text-danger">
           {loadingState.message}
         </div>
       )}

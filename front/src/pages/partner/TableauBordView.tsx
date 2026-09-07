@@ -60,7 +60,7 @@ export function TableauBordView() {
       <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-2">
         <PeriodChart tranches={stats.tranches} granularite={stats.granularite} />
         <div className="flex flex-col gap-4">
-          <span className="font-marianne text-xl font-bold text-blue-deep">Détail par {stats.granularite}</span>
+          <span className="font-sans text-xl font-bold text-blue-deep">Détail par {stats.granularite}</span>
           <DataTable columns={trancheColumns(maxMontant)} data={stats.tranches} rowKey={(t) => t.libelle} />
         </div>
       </div>

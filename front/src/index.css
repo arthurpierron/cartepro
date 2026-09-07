@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  --font-marianne: "Marianne", "Archivo", "Helvetica", sans-serif;
-  --font-spectral: "Spectral", Georgia, serif;
+  --font-sans: 'Inter', sans-serif;
+  --font-serif: 'Fraunces', serif;
 
   --color-blue-primary: #0F4A52;
   --color-blue-deep: #093238;

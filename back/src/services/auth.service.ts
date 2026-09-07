@@ -1,3 +1,7 @@
+// Comptes et profils (employee/partner). registerPartner crée/réutilise
+// toujours sa propre fiche companies : un partner est aussi un employeur
+// potentiel, pour que ses salariés puissent s'y rattacher par SIREN.
+
 import { db } from "../config/database";
 import { hashPassword } from "./password";
 
@@ -15,7 +19,6 @@ export interface PublicUser {
 export interface EmployeeProfile {
     firstName: string;
     lastName: string;
-    /** Rattachement à l'entreprise, décidé par un admin — pas le statut du compte. */
     status: ApprovalStatus;
     company: { id: string; companyName: string };
 }
@@ -36,7 +39,6 @@ export interface RegisterEmployeeInput {
     password: string;
     firstName: string;
     lastName: string;
-    /** SIREN de l'entreprise (companies) — résolu vers son UUID en interne. */
     companySiren: string;
 }
 
@@ -151,10 +153,6 @@ export async function registerPartner(input: RegisterPartnerInput): Promise<Publ
     try {
         await client.query("begin");
 
-        // Un partner est toujours aussi un employeur possible : on crée (ou
-        // réutilise, si un admin l'a déjà enregistrée) la fiche companies
-        // correspondante, pour que ses propres salariés puissent s'inscrire
-        // avec ce SIREN.
         const companyUpsert = await client.query(
             `insert into companies (siren, company_name)
              values ($1, $2)

@@ -1,3 +1,6 @@
+// Inscription, connexion, session. Un salarié non approuvé par l'admin ne
+// peut pas se connecter (cf. login) même si son compte est actif.
+
 import type { NextFunction, Request, Response } from "express";
 import { verifyPassword } from "../services/password";
 import {
@@ -113,6 +116,15 @@ export async function login(req: Request, res: Response, next: NextFunction) {
 
     if (user.status !== "active") {
         return res.status(403).json({ error: "Compte suspendu" });
+    }
+
+    if (user.role === "employee") {
+        const profile = await findUserById(user.id);
+        if (profile?.employee && profile.employee.status !== "approved") {
+            return res.status(403).json({
+                error: "Votre rattachement à l'entreprise n'a pas encore été validé par un administrateur",
+            });
+        }
     }
 
     req.session.regenerate((err) => {

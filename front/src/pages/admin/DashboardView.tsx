@@ -1,7 +1,9 @@
 import { Button } from '../../components/button'
 import { DataTable } from '../../components/datatable'
 import { Amount } from '../../components/amount'
-import { EtatLabel, KpiCard, ViewHeader } from './adminUi'
+import { EtatLabel } from '../../components/etatlabel'
+import { KpiCard } from '../../components/kpicard'
+import { ViewHeader } from '../../components/viewheader'
 import { DOSSIER_COLUMNS } from './columns'
 import { ABONDEMENTS_EN_COURS, DOSSIERS } from './mockData'
 import { STATUT_ABONDEMENT_COLOR } from './types'
@@ -10,7 +12,8 @@ export function DashboardView({ onGererAbondements }: { onGererAbondements: () =
   return (
     <>
       <ViewHeader title="Tableau de bord national" />
-      <div className="grid grid-cols-2 gap-px border border-line bg-line md:grid-cols-4">
+      {/* Une seule colonne sous 640 px : à deux, un montant + la mention « Simulation » déborde. */}
+      <div className="grid grid-cols-1 gap-px border border-line bg-line sm:grid-cols-2 md:grid-cols-4">
         <KpiCard label="Crédits émis" value="184,2 M€" caption="Cumul 2026" monetary />
         <KpiCard label="Taux d'usage" value="71,4 %" caption="Crédits consommés" />
         <KpiCard label="Partenaires agréés" value="12 841" caption="+ 312 ce mois" />

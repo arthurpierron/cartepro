@@ -1,12 +1,9 @@
 name: CI
 
-# Pour l'instant ce workflow ne fait que le miroir vers le dépôt école.
-# Les jobs build / test / etc seront ajoutés quand la stack sera choisie
-
-
 on:
   push:
     branches: [main]
+  pull_request:
 
 permissions:
   contents: read
@@ -15,15 +12,79 @@ env:
   MIRROR_REPO: git@github.com:EpitechPGE3-2026/G-SVR-500-LIL-5-1-survivor-3.git
 
 jobs:
-  # `if` : ne rien faire quand ce dépôt a été mirroré chez l'école.
+  back:
+    name: back — migrations + tests
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: cartepro
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/cartepro
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/cartepro_test
+      SESSION_SECRET: ci-secret
+      QR_SECRET: ci-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: back/package-lock.json
+      - run: npm ci
+        working-directory: back
+      - name: migrations (smoke)
+        run: npm run db:migrate
+        working-directory: back
+      - name: tests
+        run: npm test
+        working-directory: back
+
+  front:
+    name: front — build + artefact
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: front/package-lock.json
+      - run: npm ci
+        working-directory: front
+      - name: lint
+        run: npm run lint
+        working-directory: front
+        continue-on-error: true
+      - name: build
+        run: npm run build
+        working-directory: front
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ticket-tout-front
+          path: front/dist
+          if-no-files-found: error
+
   mirror:
-    if: github.repository != 'EpitechPGE3-2026/G-SVR-500-LIL-5-1-survivor-3'
+    needs: [back, front]
+    if: >-
+      github.event_name == 'push' &&
+      github.repository != 'EpitechPGE3-2026/G-SVR-500-LIL-5-1-survivor-3'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
       - name: Push to school repo
         uses: pixta-dev/repository-mirroring-action@v1
         with:

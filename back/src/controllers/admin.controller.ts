@@ -1,8 +1,15 @@
-import type { Request, Response } from "express";
+import type { NextFunction, Request, Response } from "express";
+import { pageParams, paginate } from "../lib/pagination";
+import { badRequest, conflict, notFound, unprocessable } from "../lib/http-error";
 import {
+    AlreadyInStatusError,
     EmployeeNotFoundError,
     listEmployees as listEmployeesForReview,
+    listUsers,
     setEmployeeApproval,
+    setUserStatus,
+    UserNotFoundError,
+    type AdminAccountStatus,
 } from "../services/admin.service";
 import { createCompany } from "../services/company.service";
 
@@ -14,57 +21,124 @@ function pgErrorCode(err: unknown): string | undefined {
     return typeof err === "object" && err !== null && "code" in err ? (err as { code: string }).code : undefined;
 }
 
-export async function postCompany(req: Request, res: Response) {
+export async function postCompany(req: Request, res: Response, next: NextFunction) {
     const body = req.body ?? {};
     if (typeof body.siren !== "string" || !SIREN_RE.test(body.siren)) {
-        return res.status(400).json({ error: "siren doit contenir exactement 9 chiffres" });
+        return next(badRequest("siren doit contenir exactement 9 chiffres"));
     }
     if (typeof body.companyName !== "string" || body.companyName.trim() === "") {
-        return res.status(400).json({ error: "companyName est requis" });
+        return next(badRequest("companyName est requis"));
     }
     try {
         const company = await createCompany(body.siren, body.companyName);
         res.status(201).json(company);
     } catch (err) {
         if (pgErrorCode(err) === "23505") {
-            return res.status(409).json({ error: "Une entreprise existe déjà avec ce SIREN" });
+            return next(conflict("Une entreprise existe déjà avec ce SIREN"));
         }
-        throw err;
+        next(err);
     }
 }
 
-export async function listEmployees(req: Request, res: Response) {
+export async function listEmployees(req: Request, res: Response, next: NextFunction) {
     const status = req.query.status;
     if (status !== undefined && !VALID_STATUSES.includes(status as string)) {
-        return res.status(400).json({ error: "status doit être pending, approved ou rejected" });
+        return next(badRequest("status doit être pending, approved ou rejected"));
     }
     const companyId = req.query.companyId;
     if (companyId !== undefined && (typeof companyId !== "string" || !UUID_RE.test(companyId))) {
-        return res.status(400).json({ error: "companyId doit être un identifiant valide" });
+        return next(badRequest("companyId doit être un identifiant valide"));
     }
-    const filter: { status?: "pending" | "approved" | "rejected"; companyId?: string } = {};
-    if (status !== undefined) filter.status = status as "pending" | "approved" | "rejected";
-    if (companyId !== undefined) filter.companyId = companyId as string;
-    const employees = await listEmployeesForReview(filter);
-    res.json(employees);
+    try {
+        const filter: { status?: "pending" | "approved" | "rejected"; companyId?: string } = {};
+        if (status !== undefined) filter.status = status as "pending" | "approved" | "rejected";
+        if (companyId !== undefined) filter.companyId = companyId as string;
+        const employees = await listEmployeesForReview(filter);
+        res.json(employees);
+    } catch (err) {
+        next(err);
+    }
 }
 
-async function decide(req: Request, res: Response, decision: "approved" | "rejected") {
+async function decideEmployee(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+    decision: "approved" | "rejected",
+) {
     try {
-        await setEmployeeApproval(req.params.id as string, decision);
+        const motif = typeof req.body?.motif === "string" ? req.body.motif : undefined;
+        await setEmployeeApproval(req.params.id as string, decision, req.session.userId!, motif);
         res.status(204).end();
     } catch (err) {
         if (err instanceof EmployeeNotFoundError) {
-            return res.status(404).json({ error: "Aucun salarié trouvé" });
+            return next(notFound("Aucun salarié trouvé"));
         }
-        throw err;
+        next(err);
     }
 }
 
-export function approveEmployee(req: Request, res: Response) {
-    return decide(req, res, "approved");
+export function approveEmployee(req: Request, res: Response, next: NextFunction) {
+    return decideEmployee(req, res, next, "approved");
 }
 
-export function rejectEmployee(req: Request, res: Response) {
-    return decide(req, res, "rejected");
+export function rejectEmployee(req: Request, res: Response, next: NextFunction) {
+    return decideEmployee(req, res, next, "rejected");
+}
+
+export async function getUsers(req: Request, res: Response, next: NextFunction) {
+    try {
+        const role = req.query.role;
+        if (role !== undefined && role !== "employee" && role !== "partner") {
+            throw badRequest("role doit être employee ou partner");
+        }
+        const status = req.query.status;
+        if (status !== undefined && status !== "active" && status !== "suspended") {
+            throw badRequest("status doit être active ou suspended");
+        }
+
+        const params = pageParams(req.query);
+        const { data, total, counts } = await listUsers(
+            {
+                ...(typeof req.query.q === "string" ? { q: req.query.q } : {}),
+                ...(role !== undefined ? { role } : {}),
+                ...(status !== undefined ? { status } : {}),
+            },
+            params,
+        );
+        res.json({ ...paginate(data, total, params), counts });
+    } catch (err) {
+        next(err);
+    }
+}
+
+async function changeStatus(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+    status: AdminAccountStatus,
+) {
+    try {
+        const motif = typeof req.body?.motif === "string" ? req.body.motif : undefined;
+        if (status === "suspended" && (!motif || motif.trim() === "")) {
+            throw unprocessable("motif est requis");
+        }
+
+        const result = await setUserStatus(req.params.id as string, status, req.session.userId!, motif);
+        res.json(result);
+    } catch (err) {
+        if (err instanceof UserNotFoundError) return next(notFound("Utilisateur introuvable"));
+        if (err instanceof AlreadyInStatusError) {
+            return next(conflict(status === "suspended" ? "Compte déjà suspendu" : "Compte déjà actif"));
+        }
+        next(err);
+    }
+}
+
+export function suspendUser(req: Request, res: Response, next: NextFunction) {
+    return changeStatus(req, res, next, "suspended");
+}
+
+export function reactivateUser(req: Request, res: Response, next: NextFunction) {
+    return changeStatus(req, res, next, "active");
 }

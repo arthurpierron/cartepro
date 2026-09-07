@@ -7,6 +7,7 @@
     "dev": "tsx watch src/server.ts",
     "db:migrate": "node scripts/migrate.mjs",
     "create-admin": "node scripts/create-admin.mjs",
+    "seed:categories": "node scripts/seed-categories.mjs",
     "pretest": "node scripts/setup-test-db.mjs",
     "test": "NODE_ENV=test tsx --test --test-concurrency=1 $(find src -name '*.test.ts' | sort)"
   },

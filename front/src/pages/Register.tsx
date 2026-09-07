@@ -5,18 +5,23 @@ import type { Partner } from "../types/partner";
 import { registerEmployee, registerPartner } from "../api/auth";
 import { Input } from "../components/input";
 import { Button } from "../components/button";
+import { ViewHeader } from "../components/viewheader";
+import { InfoBanner } from "../components/infobanner";
 
 export type RegisterType = 'employee' | 'partner';
 type RegisterData = Employee | Partner;
 
 function Register({ type }: { type: RegisterType }) {
+  const [showPassword, setShowPassword] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+
 	const [registerData, setRegisterData] = useState<RegisterData>(
 		type === 'employee' ? {
 			email: '',
 			password: '',
 			firstName: '',
 			lastName: '',
-			siren: ''
+			companySiren: ''
 		} : {
 			email: '',
 			password: '',
@@ -30,13 +35,13 @@ function Register({ type }: { type: RegisterType }) {
 
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
-		console.log(registerData);
 		if (type === 'employee') {
 			try {
 				const data = await registerEmployee(registerData as Employee);
 				console.log('Employee registered successfully:', data);
 			} catch (error) {
 				console.error('Error registering employee:', error);
+				setError(error instanceof Error ? error.message : 'An unknown error occurred');
 			}
 		} else {
 			try {
@@ -44,38 +49,60 @@ function Register({ type }: { type: RegisterType }) {
 				console.log('Partner registered successfully:', data);
 			} catch (error) {
 				console.error('Error registering partner:', error);
+				setError(error instanceof Error ? error.message : 'An unknown error occurred');
 			}
 		}
 	};
 
 	return (
-		<main className="w-full min-h-full p-10">
-			<div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
+		<div className="w-full overflow-y-auto p-10 flex flex-col gap-6">
+			<ViewHeader
+				title={type === 'employee' ? "Inscription d'un employé" : "Inscription d'un partenaire"}
+				subtitle={type === 'employee' ? "Veuillez remplir les informations pour créer un compte employé." : "Veuillez remplir les informations pour créer un compte partenaire."}
+			/>
+			{error && (
+				<InfoBanner color="danger">
+					{error}
+				</InfoBanner>
+			)}
+			<main className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
 				<Input
 					label="Courriel"
 					id="email"
 					name="email"
 					type="email"
-					placeholder="Courriel"
+					placeholder="jean.dupont@example.com"
 					value={registerData.email}
 					onChange={(e) => setRegisterData({...registerData, email: e.target.value})}
 				/>
-				<Input
-					label="Mot de passe"
-					id="password"
-					name="password"
-					type="password"
-					placeholder="Mot de passe"
-					value={registerData.password}
-					onChange={(e) => setRegisterData({...registerData, password: e.target.value})}
-				/>
+				<div className="flex flex-col gap-2">
+					<Input
+						label="Mot de passe"
+						id="password"
+						name="password"
+						type={showPassword ? "text" : "password"}
+						placeholder="Mot de passe"
+						value={registerData.password}
+						onChange={(e) => setRegisterData({...registerData, password: e.target.value})}
+					/>
+					<Button
+						onClick={() => setShowPassword(!showPassword)}
+						variant="tertiary"
+						size="sm"
+						className="self-start"
+					>
+						{showPassword
+							? "Masquer le mot de passe"
+							: "Afficher le mot de passe"}
+					</Button>
+				</div>
 				{type === 'employee' && (<>
 					<Input
 						label="Prénom"
 						id="first-name"
 						name="first-name"
 						type="text"
-						placeholder="Prénom"
+						placeholder="Jean"
 						value={(registerData as Employee).firstName}
 						onChange={(e) => setRegisterData({...registerData, firstName: e.target.value})}
 					/>
@@ -84,7 +111,7 @@ function Register({ type }: { type: RegisterType }) {
 						id="last-name"
 						name="last-name"
 						type="text"
-						placeholder="Nom de famille"
+						placeholder="Dupont"
 						value={(registerData as Employee).lastName}
 						onChange={(e) => setRegisterData({...registerData, lastName: e.target.value})}
 					/>
@@ -95,7 +122,7 @@ function Register({ type }: { type: RegisterType }) {
 						id="company-name"
 						name="company-name"
 						type="text"
-						placeholder="Nom de l'entreprise"
+						placeholder="Entreprise Dupont"
 						value={(registerData as Partner).companyName}
 						onChange={(e) => setRegisterData({...registerData, companyName: e.target.value})}
 					/>
@@ -104,7 +131,7 @@ function Register({ type }: { type: RegisterType }) {
 						id="company-description"
 						name="company-description"
 						type="text"
-						placeholder="Description de l'entreprise"
+						placeholder="Entreprise spécialisée dans la vente de produits électroniques."
 						value={(registerData as Partner).companyDescription}
 						onChange={(e) => setRegisterData({...registerData, companyDescription: e.target.value})}
 					/>
@@ -115,7 +142,7 @@ function Register({ type }: { type: RegisterType }) {
 						id="social-reason"
 						name="social-reason"
 						type="text"
-						placeholder=""
+						placeholder="Entreprise Dupont SARL"
 						value={(registerData as Partner).socialPurpose}
 						onChange={(e) => setRegisterData({...registerData, socialPurpose: e.target.value})}
 					/>
@@ -125,9 +152,9 @@ function Register({ type }: { type: RegisterType }) {
 					id="siren"
 					name="siren"
 					type="text"
-					placeholder=""
-					value={registerData.siren}
-					onChange={(e) => setRegisterData({...registerData, siren: e.target.value})}
+					placeholder="000000000"
+					value={type === 'partner' ? (registerData as Partner).siren : (registerData as Employee).companySiren}
+					onChange={(e) => type === 'partner' ? setRegisterData({...registerData, siren: e.target.value}) : setRegisterData({...registerData, companySiren: e.target.value})}
 				/>
 				{type === 'partner' && (
 					<Input
@@ -135,21 +162,23 @@ function Register({ type }: { type: RegisterType }) {
 						id="address"
 						name="address"
 						type="text"
-						placeholder=""
+						placeholder="Paris, France"
 						value={(registerData as Partner).companyLocation}
 						onChange={(e) => setRegisterData({...registerData, companyLocation: e.target.value})}
 					/>
 				)}
-			</div>
-			<div className="min-h-full grow place-self-end">
-				<Button
-					variant='primary'
-					onClick={handleSubmit}
-				>
-					Transmettre la demande
-				</Button>
-				</div>
-		</main>
+			</main>
+			<Button
+				variant='primary'
+				onClick={handleSubmit}
+				className="self-end"
+			>
+				Transmettre la demande
+			</Button>
+			<InfoBanner>
+				Un mail vous sera envoyé pour confirmer la création du compte. Vous pourrez ensuite vous connecter avec vos identifiants.
+			</InfoBanner>
+		</div>
 	);
 }
 

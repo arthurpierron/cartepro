@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import type { Employee } from "../types/employee";
 import type { Partner } from "../types/partner";
 import { registerEmployee, registerPartner } from "../api/auth";
+import { useAuth } from "../contexts/AuthContext";
 import { Input } from "../components/input";
 import { Button } from "../components/button";
 import { ViewHeader } from "../components/viewheader";
@@ -12,6 +14,8 @@ export type RegisterType = 'employee' | 'partner';
 type RegisterData = Employee | Partner;
 
 function Register({ type }: { type: RegisterType }) {
+  const navigate = useNavigate();
+  const { authenticate } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
@@ -35,22 +39,18 @@ function Register({ type }: { type: RegisterType }) {
 
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
-		if (type === 'employee') {
-			try {
-				const data = await registerEmployee(registerData as Employee);
-				console.log('Employee registered successfully:', data);
-			} catch (error) {
-				console.error('Error registering employee:', error);
-				setError(error instanceof Error ? error.message : 'An unknown error occurred');
-			}
-		} else {
-			try {
-				const data = await registerPartner(registerData as Partner);
-				console.log('Partner registered successfully:', data);
-			} catch (error) {
-				console.error('Error registering partner:', error);
-				setError(error instanceof Error ? error.message : 'An unknown error occurred');
-			}
+		setError(null);
+		try {
+			const data = type === 'employee'
+				? await registerEmployee(registerData as Employee)
+				: await registerPartner(registerData as Partner);
+
+			// Le back ouvre déjà la session à l'inscription : pas besoin de rappeler /login.
+			authenticate(data);
+			navigate(data.role === 'partner' ? '/partner' : '/employee');
+		} catch (error) {
+			console.error('Error registering:', error);
+			setError(error instanceof Error ? error.message : 'An unknown error occurred');
 		}
 	};
 

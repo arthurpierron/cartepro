@@ -4,27 +4,29 @@
   --font-marianne: "Marianne", "Archivo", "Helvetica", sans-serif;
   --font-spectral: "Spectral", Georgia, serif;
 
-  --color-blue-primary: #1B3A6B;
-  --color-blue-deep: #12264A;
-  --color-blue-light: #E7EDF6;
+  --color-blue-primary: #0F4A52;
+  --color-blue-deep: #093238;
+  --color-blue-light: #E0EDEE;
 
-  --color-copper: #8E4A17;
-  --color-copper-light: #F3E7DC;
-  --color-copper-deep: #763B10;
+  --color-copper: #A5402F;
+  --color-copper-light: #F7E6E2;
+  --color-copper-deep: #873126;
 
-  --color-ink: #1A1A18;
-  --color-slate: #5C6068;
-  --color-line: #D9D6D0;
-  --color-paper: #F8F6F2;
+  --color-ink: #181B1B;
+  --color-slate: #556063;
+  --color-line: #D5D9D9;
+  --color-paper: #F6F8F8;
   --color-white: #FFFFFF;
-  --color-disabled-bg: #EDEBE7;
-  --color-disabled-text: #8B8B86;
+  --color-disabled-bg: #E9ECEC;
+  --color-disabled-text: #858C8D;
 
   --color-success: #1E6B4E;
-  --color-warning: #9A5B00;
+  --color-success-light: #E2EEE9;
+  --color-warning: #8F5800;
+  --color-warning-light: #F6ECDB;
   --color-danger: #A32020;
   --color-danger-light: #F7E9E9;
-  --color-info: #1B3A6B;
+  --color-info: #0F4A52;
 }
 
 @font-face {

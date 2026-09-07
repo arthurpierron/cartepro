@@ -6,13 +6,9 @@ import { DashboardView } from './admin/Dashboard'
 import { Applications } from './admin/Applications'
 import { ComptesView } from './admin/Accounts'
 import { AbondementsView } from './admin/TopUps'
-import type { Employeur } from '../lib/catalog'
 
 function Admin() {
   const [view, setView] = useState<AdminView>('dashboard')
-  // Créé dans Gestion des comptes, utilisé dans Abondements employeurs : partagé ici plutôt
-  // que local à une vue, sinon un employeur fraîchement créé serait invisible dans l'autre onglet.
-  const [employeursCrees, setEmployeursCrees] = useState<Employeur[]>([])
 
   return (
     <div className="w-full">
@@ -23,14 +19,8 @@ function Admin() {
       <main className="flex flex-col gap-7 p-7">
         {view === 'dashboard' && <DashboardView />}
         {view === 'applications' && <Applications />}
-        {view === 'accounts' && (
-          <ComptesView
-            onConsulter={() => setView('topUps')}
-            employeursCrees={employeursCrees}
-            onCreerEmployeur={(employeur) => setEmployeursCrees((prev) => [...prev, employeur])}
-          />
-        )}
-        {view === 'topUps' && <AbondementsView employeursCrees={employeursCrees} />}
+        {view === 'accounts' && <ComptesView onConsulter={() => setView('topUps')} />}
+        {view === 'topUps' && <AbondementsView />}
       </main>
     </div>
   )

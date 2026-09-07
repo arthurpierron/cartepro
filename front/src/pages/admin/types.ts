@@ -62,9 +62,11 @@ export interface AbondementEnCours {
 }
 
 export interface Beneficiaire {
+  id: string
   nom: string
-  matricule: string
-  solde: number
+  email: string
+  employeurId: string
+  employeurNom: string
 }
 
 export interface DemandeRattachementEmployeur {

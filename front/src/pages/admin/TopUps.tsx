@@ -1,29 +1,84 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Button } from '../../components/button'
 import { Input } from '../../components/input'
 import { DataTable } from '../../components/datatable'
-import { Toggle } from '../../components/toggle'
 import { Amount } from '../../components/amount'
 import { SearchPicker } from '../../components/searchpicker'
 import { Chip } from '../../components/chip'
 import { InfoBanner } from '../../components/infobanner'
 import { beneficiaireColumns } from './columns'
 import { formatEuros } from '../../lib/format'
-import { AMOUNT_TIERS, BENEFICIAIRES, EMPLOYEURS_HORS_RESEAU, TAUX_CONTRATS_EXCLUS } from './mockData'
-import { CATALOGUE } from '../../lib/catalog'
-import type { Employeur } from '../../lib/catalog'
+import { AMOUNT_TIERS } from './mockData'
+import { fetchApprovedEmployees } from '../../api/admin'
+import { ApiError } from '../../api/client'
+import type { Beneficiaire } from './types'
 
-export function AbondementsView({ employeursCrees }: { employeursCrees: Employeur[] }) {
-  const employeurs = [...CATALOGUE, ...EMPLOYEURS_HORS_RESEAU, ...employeursCrees]
+interface EmployeurOption {
+  id: string
+  nom: string
+}
 
-  const [employeur, setEmployeur] = useState<Employeur>(employeurs[0])
+type LoadingState =
+  | { status: 'loading' }
+  | { status: 'ready'; beneficiaires: Beneficiaire[] }
+  | { status: 'error'; message: string }
+
+export function AbondementsView() {
+  const [loadingState, setLoadingState] = useState<LoadingState>({ status: 'loading' })
+  const [employeurId, setEmployeurId] = useState<string | null>(null)
   const [choixEmployeurOuvert, setChoixEmployeurOuvert] = useState(false)
   const [montant, setMontant] = useState(150)
-  const [exclureAnciens, setExclureAnciens] = useState(true)
 
-  const contratsExclus = exclureAnciens ? Math.round(employeur.salariesInscrits * TAUX_CONTRATS_EXCLUS) : 0
-  const beneficiairesRetenus = employeur.salariesInscrits - contratsExclus
-  const totalACrediter = beneficiairesRetenus * montant
+  useEffect(() => {
+    fetchApprovedEmployees()
+      .then((beneficiaires) => {
+        setLoadingState({ status: 'ready', beneficiaires })
+        setEmployeurId((prev) => prev ?? beneficiaires[0]?.employeurId ?? null)
+      })
+      .catch((err: unknown) => {
+        const message = err instanceof ApiError ? err.message : "Les salariés n'ont pas pu être chargés."
+        setLoadingState({ status: 'error', message })
+      })
+  }, [])
+
+  const tousLesBeneficiaires = useMemo(
+    () => (loadingState.status === 'ready' ? loadingState.beneficiaires : []),
+    [loadingState],
+  )
+
+  const employeurs = useMemo(() => {
+    const parEmployeur = new Map<string, EmployeurOption>()
+    for (const b of tousLesBeneficiaires) {
+      if (!parEmployeur.has(b.employeurId)) {
+        parEmployeur.set(b.employeurId, { id: b.employeurId, nom: b.employeurNom })
+      }
+    }
+    return [...parEmployeur.values()]
+  }, [tousLesBeneficiaires])
+
+  const employeur = employeurs.find((e) => e.id === employeurId) ?? null
+  const beneficiaires = tousLesBeneficiaires.filter((b) => b.employeurId === employeurId)
+  const totalACrediter = beneficiaires.length * montant
+
+  if (loadingState.status === 'loading') {
+    return <div className="font-spectral p-8 text-center text-base text-slate">Chargement des salariés…</div>
+  }
+
+  if (loadingState.status === 'error') {
+    return (
+      <div className="font-spectral border border-danger bg-danger-light p-8 text-center text-base text-danger">
+        {loadingState.message}
+      </div>
+    )
+  }
+
+  if (employeurs.length === 0) {
+    return (
+      <div className="font-spectral border border-line bg-white p-8 text-center text-base text-slate">
+        Aucun salarié rattaché pour le moment : un employeur n'apparaît ici qu'une fois son premier rattachement validé.
+      </div>
+    )
+  }
 
   return (
     <>
@@ -44,17 +99,13 @@ export function AbondementsView({ employeursCrees }: { employeursCrees: Employeu
           <div className="flex flex-col gap-2">
             <span className="font-marianne text-base font-bold text-blue-deep">Employeur</span>
             <div className="flex items-center justify-between gap-4 border border-line bg-white px-[1rem] py-[0.8125rem]">
-              <span className="font-marianne text-[1.0625rem] text-ink">
-                {employeur.nom} · SIREN {employeur.siren}
-              </span>
+              <span className="font-marianne text-[1.0625rem] text-ink">{employeur?.nom}</span>
               <Button variant="tertiary" onClick={() => setChoixEmployeurOuvert(true)}>
                 Modifier
               </Button>
             </div>
             <span className="font-spectral text-[0.9375rem] text-slate">
-              Convention signée le {employeur.conventionSignee} · {employeur.salariesInscrits} salariés inscrits.
-              {' '}Employeur manquant ?{' '}
-              <span className="text-copper">Créez-le depuis Gestion des comptes.</span>
+              {beneficiaires.length} salarié(s) rattaché(s) et validé(s).
             </span>
           </div>
 
@@ -79,20 +130,12 @@ export function AbondementsView({ employeursCrees }: { employeursCrees: Employeu
             />
           </div>
 
-          <Toggle
-            checked={exclureAnciens}
-            onChange={setExclureAnciens}
-            label="Exclure les contrats s'achevant avant le 01/09"
-          />
-
           <div className="flex flex-col gap-4">
             <div className="flex items-baseline justify-between gap-4">
               <span className="font-marianne text-base font-bold text-blue-deep">Bénéficiaires</span>
-              <span className="font-marianne text-sm text-slate">
-                {beneficiairesRetenus} salariés retenus · {contratsExclus} exclus
-              </span>
+              <span className="font-marianne text-sm text-slate">{beneficiaires.length} salariés</span>
             </div>
-            <DataTable columns={beneficiaireColumns(montant)} data={BENEFICIAIRES} rowKey={(b) => b.matricule} />
+            <DataTable columns={beneficiaireColumns(montant)} data={beneficiaires} rowKey={(b) => b.id} />
           </div>
         </div>
 
@@ -104,17 +147,13 @@ export function AbondementsView({ employeursCrees }: { employeursCrees: Employeu
             <div className="font-marianne flex flex-col gap-2 text-[0.9375rem]">
               <div className="flex justify-between gap-4">
                 <span className="text-slate">Bénéficiaires retenus</span>
-                <span className="font-medium text-blue-deep tabular-nums">{beneficiairesRetenus}</span>
+                <span className="font-medium text-blue-deep tabular-nums">{beneficiaires.length}</span>
               </div>
               <div className="flex justify-between gap-4">
                 <span className="text-slate">Montant unitaire</span>
                 <Amount className="justify-end">
                   <span className="font-medium text-blue-deep tabular-nums">{formatEuros(montant)}</span>
                 </Amount>
-              </div>
-              <div className="flex justify-between gap-4">
-                <span className="text-slate">Contrats exclus</span>
-                <span className="font-medium text-blue-deep tabular-nums">{contratsExclus}</span>
               </div>
             </div>
           </div>
@@ -129,15 +168,16 @@ export function AbondementsView({ employeursCrees }: { employeursCrees: Employeu
           </div>
 
           <InfoBanner>
-            Opération horodatée, signée et consultable au journal des actions. Elle est irréversible.
+            Simulation : aucune route ne permet encore d'exécuter réellement un abondement (créditer le solde
+            des salariés). Employeur et bénéficiaires sont en revanche les vrais rattachements validés.
           </InfoBanner>
 
           <div className="flex flex-col gap-3">
-            <Button variant="primary" fullWidth>
+            <Button variant="primary" fullWidth disabled>
               Exécuter l'abondement
             </Button>
             <span className="font-marianne text-center text-[0.8125rem] text-slate">
-              Agent C. Meunier · une confirmation sera demandée
+              Pas encore disponible — nécessite la route de crédit des transactions.
             </span>
           </div>
         </aside>
@@ -147,23 +187,16 @@ export function AbondementsView({ employeursCrees }: { employeursCrees: Employeu
         open={choixEmployeurOuvert}
         title="Choisir un employeur"
         items={employeurs}
-        getKey={(e) => e.siren}
-        matches={(e, query) => e.nom.toLowerCase().includes(query) || e.siren.includes(query)}
-        searchPlaceholder="Rechercher un employeur, un SIREN…"
+        getKey={(e) => e.id}
+        matches={(e, query) => e.nom.toLowerCase().includes(query)}
+        searchPlaceholder="Rechercher un employeur…"
         emptyMessage="Aucun employeur ne correspond à cette recherche."
         onSelect={(e) => {
-          setEmployeur(e)
+          setEmployeurId(e.id)
           setChoixEmployeurOuvert(false)
         }}
         onClose={() => setChoixEmployeurOuvert(false)}
-        renderItem={(e) => (
-          <>
-            <span className="text-[1.0625rem] text-ink">{e.nom}</span>
-            <span className="text-[0.8125rem] text-slate">
-              SIREN {e.siren} · {e.salariesInscrits} salariés inscrits
-            </span>
-          </>
-        )}
+        renderItem={(e) => <span className="text-[1.0625rem] text-ink">{e.nom}</span>}
       />
     </>
   )

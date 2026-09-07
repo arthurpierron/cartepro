@@ -187,30 +187,23 @@ export function rattachementEmployeurColumns(handlers: {
 
 export function beneficiaireColumns(montant: number): Column<Beneficiaire>[] {
   return [
-    { key: 'nom', header: 'Salarié', width: '1fr', render: (b) => <span className="text-ink">{b.nom}</span> },
     {
-      key: 'matricule',
-      header: 'Matricule',
-      width: '7rem',
-      render: (b) => <span className="text-slate tabular-nums">{b.matricule}</span>,
-    },
-    {
-      key: 'solde',
-      header: 'Solde',
-      width: '8.5rem',
-      align: 'right',
-      render: (b) => <Amount className="justify-end">{formatEuros(b.solde)}</Amount>,
-    },
-    {
-      key: 'apres',
-      header: 'Après',
-      width: '8.5rem',
-      align: 'right',
+      key: 'nom',
+      header: 'Salarié',
+      width: '1fr',
       render: (b) => (
-        <Amount className="justify-end">
-          <span className="font-bold text-blue-deep">{formatEuros(b.solde + montant)}</span>
-        </Amount>
+        <div className="flex flex-col gap-0.5">
+          <span className="text-ink">{b.nom}</span>
+          <span className="text-[0.8125rem] text-slate">{b.email}</span>
+        </div>
       ),
+    },
+    {
+      key: 'montant',
+      header: 'Montant attribué',
+      width: '10rem',
+      align: 'right',
+      render: () => <Amount className="justify-end">{formatEuros(montant)}</Amount>,
     },
   ]
 }

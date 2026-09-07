@@ -6,7 +6,6 @@ import {
     findUserById,
     registerEmployee,
     registerPartner,
-    type PublicUser,
 } from "../services/auth.service";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -24,17 +23,7 @@ function isForeignKeyViolation(err: unknown): boolean {
     return pgErrorCode(err) === "23503";
 }
 
-/** Ouvre la session pour un utilisateur qui vient de s'inscrire, comme le fait login. */
-function establishSession(req: Request, res: Response, next: NextFunction, user: PublicUser) {
-    req.session.regenerate((err) => {
-        if (err) return next(err);
-        req.session.userId = user.id;
-        req.session.role = user.role;
-        res.status(201).json(user);
-    });
-}
-
-export async function register(req: Request, res: Response, next: NextFunction) {
+export async function register(req: Request, res: Response) {
     const body = req.body ?? {};
     const { email, password, role } = body;
 
@@ -63,7 +52,7 @@ export async function register(req: Request, res: Response, next: NextFunction) 
                 lastName: body.lastName,
                 companySiren: body.companySiren,
             });
-            return establishSession(req, res, next, user);
+            return res.status(201).json(user);
         }
 
         if (role === "partner") {
@@ -86,7 +75,7 @@ export async function register(req: Request, res: Response, next: NextFunction) 
                 siren: body.siren,
                 socialPurpose: body.socialPurpose,
             });
-            return establishSession(req, res, next, user);
+            return res.status(201).json(user);
         }
 
         return res.status(400).json({ error: "role doit être 'employee' ou 'partner'" });

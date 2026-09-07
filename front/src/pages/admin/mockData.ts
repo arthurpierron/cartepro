@@ -3,8 +3,6 @@ import type {
   AbondementEnCours,
   AdminView,
   Beneficiaire,
-  Compte,
-  DemandeRattachementEmployeur,
   Dossier,
   DossierComplet,
 } from './types'
@@ -21,14 +19,6 @@ export const DOSSIERS_COMPLETS: DossierComplet[] = [
   { ...DOSSIERS[2], pieces: 'Complet', statut: 'a_instruire' },
   { nom: 'Garage Lemoine', secteur: 'Automobile', siret: '445 021 998', depot: '19/08/2026', pieces: 'Incomplet', statut: 'a_instruire' },
   { nom: 'Cabinet Dentaire Roussel', secteur: 'Santé', siret: '221 087 543', depot: '14/08/2026', pieces: 'Complet', statut: 'a_instruire' },
-]
-
-export const COMPTES: Compte[] = [
-  { nom: 'M. Bertaud', identifiant: 'm.bertaud@solaris-sa.fr', type: 'Salarié', cree: '12/01/2026', etat: 'Actif' },
-  { nom: 'KostumParty', identifiant: '521 887 034 00012', type: 'Partenaire', cree: '03/03/2026', etat: 'Actif' },
-  { nom: 'Solaris SA', identifiant: 'contact@solaris-sa.fr', type: 'Employeur', cree: '15/11/2025', etat: 'Actif' },
-  { nom: 'Mme Kacem', identifiant: 'kacem@groupeferney.fr', type: 'Salarié', cree: '22/04/2026', etat: 'Suspendu' },
-  { nom: 'Chapelier Fontaine', identifiant: '451 227 903 00012', type: 'Partenaire', cree: '08/02/2026', etat: 'Actif' },
 ]
 
 export const ABONDEMENTS_EN_COURS: AbondementEnCours[] = [
@@ -48,42 +38,6 @@ export const EMPLOYEURS_HORS_RESEAU: Employeur[] = [
   { nom: 'Solaris SA', siren: '389 442 210', conventionSignee: '15/11/2025', salariesInscrits: 340 },
   { nom: 'Groupe Ferney', siren: '512 087 663', conventionSignee: '02/02/2026', salariesInscrits: 148 },
   { nom: 'Atelier Nord', siren: '298 776 541', conventionSignee: '20/06/2026', salariesInscrits: 77 },
-]
-
-/**
- * Un employeur hors réseau n'a pas d'espace où se prononcer lui-même sur un
- * rattachement (à l'inverse d'un partenaire, voir partner/mockData.ts
- * DEMANDES_AFFILIATION) : c'est donc l'admin qui accepte ou refuse ici, dans
- * Gestion des comptes.
- */
-export const DEMANDES_RATTACHEMENT_EMPLOYEUR: DemandeRattachementEmployeur[] = [
-  {
-    id: 'emp-aff-1',
-    employeurSiren: '389 442 210',
-    employeurNom: 'Solaris SA',
-    salarieNom: 'Hugo Meunier',
-    salarieEmail: 'hugo.meunier@mail.fr',
-    demandeLe: '02/09/2026',
-    statut: 'en_attente',
-  },
-  {
-    id: 'emp-aff-2',
-    employeurSiren: '512 087 663',
-    employeurNom: 'Groupe Ferney',
-    salarieNom: 'Aïcha Ben Slama',
-    salarieEmail: 'aicha.benslama@mail.fr',
-    demandeLe: '01/09/2026',
-    statut: 'en_attente',
-  },
-  {
-    id: 'emp-aff-3',
-    employeurSiren: '298 776 541',
-    employeurNom: 'Atelier Nord',
-    salarieNom: 'Thomas Girard',
-    salarieEmail: 'thomas.girard@mail.fr',
-    demandeLe: '30/08/2026',
-    statut: 'acceptee',
-  },
 ]
 
 export const AMOUNT_TIERS = [80, 120, 150]

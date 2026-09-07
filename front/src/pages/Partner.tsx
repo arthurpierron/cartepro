@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import { SpaceNav } from '../components/spacenav'
-import { ETABLISSEMENT, NAV_ITEMS } from './partner/mockData'
+import { NAV_ITEMS } from './partner/mockData'
 import type { PartnerView } from './partner/types'
 import { EncaisserView } from './partner/EncaisserView'
 import { TableauBordView } from './partner/TableauBordView'
 import { Account } from './partner/Account'
-import { SalariesView } from './partner/SalariesView'
 import { Partners } from './employee/Partners'
 
 function Partner() {
@@ -21,7 +20,6 @@ function Partner() {
         {view === 'cashIn' && <EncaisserView />}
         {view === 'dashboard' && <TableauBordView />}
         {view === 'account' && <Account />}
-        {view === 'employees' && <SalariesView />}
         {view === 'partners' && <Partners />}
       </main>
     </div>

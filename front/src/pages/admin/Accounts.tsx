@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '../../components/button'
 import { Input } from '../../components/input'
 import { DataTable } from '../../components/datatable'
@@ -6,45 +6,83 @@ import { ConfirmDialog } from '../../components/confirmdialog'
 import { useConfirmAction } from '../../hooks/useConfirmAction'
 import { ViewHeader } from '../../components/viewheader'
 import { compteColumns } from './columns'
-import { COMPTES } from './mockData'
-import { addEmployer } from '../../api/admin'
-import type { EmployerData } from '../../types/employer'
 import { InfoBanner } from '../../components/infobanner'
+import { addEmployer, fetchAccounts, reactivateAccount, suspendAccount } from '../../api/admin'
+import { ApiError } from '../../api/client'
+import type { EmployerData } from '../../types/employer'
+import type { Compte } from './types'
+
+type LoadingState =
+  | { status: 'loading' }
+  | { status: 'ready'; accounts: Compte[] }
+  | { status: 'error'; message: string }
 
 export function ComptesView({
   onConsulter,
 }: {
   onConsulter: () => void
 }) {
-  const [createEmployer, setCreateEmployer] = useState(false);
-  const [newEmployer, setNewEmployer] = useState<EmployerData>({ companyName: '', siren: '' });
-  const [createError, setCreateError] = useState<string | null>(null);
-  const [comptes, setComptes] = useState(COMPTES)
+  const [createEmployer, setCreateEmployer] = useState(false)
+  const [newEmployer, setNewEmployer] = useState<EmployerData>({ companyName: '', siren: '' })
+  const [createError, setCreateError] = useState<string | null>(null)
+
+  const [loadingState, setLoadingState] = useState<LoadingState>({ status: 'loading' })
+  const [actionError, setActionError] = useState<string | null>(null)
   const suspension = useConfirmAction<string>()
 
-  const compteEnSuspension = comptes.find((c) => c.identifiant === suspension.pendingId) ?? null
+  useEffect(() => {
+    fetchAccounts()
+      .then((accounts) => setLoadingState({ status: 'ready', accounts }))
+      .catch((err: unknown) => {
+        const message = err instanceof ApiError ? err.message : "Les comptes n'ont pas pu être chargés."
+        setLoadingState({ status: 'error', message })
+      })
+  }, [])
 
-  function confirmerSuspension() {
-    suspension.confirm((identifiant) => {
-      setComptes((prev) => prev.map((c) => (c.identifiant === identifiant ? { ...c, etat: 'Suspendu' } : c)))
+  const comptes = loadingState.status === 'ready' ? loadingState.accounts : []
+  const compteEnSuspension = comptes.find((c) => c.id === suspension.pendingId) ?? null
+
+  async function confirmerSuspension() {
+    suspension.confirm(async (id, motif) => {
+      setActionError(null)
+      try {
+        await suspendAccount(id, motif)
+        setLoadingState((prev) =>
+          prev.status === 'ready'
+            ? { status: 'ready', accounts: prev.accounts.map((c) => (c.id === id ? { ...c, etat: 'Suspendu' } : c)) }
+            : prev,
+        )
+      } catch (err) {
+        setActionError(err instanceof ApiError ? err.message : "La suspension n'a pas pu être enregistrée.")
+      }
     })
   }
 
-  function reactiver(identifiant: string) {
-    setComptes((prev) => prev.map((c) => (c.identifiant === identifiant ? { ...c, etat: 'Actif' } : c)))
+  async function reactiver(id: string) {
+    setActionError(null)
+    try {
+      await reactivateAccount(id)
+      setLoadingState((prev) =>
+        prev.status === 'ready'
+          ? { status: 'ready', accounts: prev.accounts.map((c) => (c.id === id ? { ...c, etat: 'Actif' } : c)) }
+          : prev,
+      )
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : "La réactivation n'a pas pu être enregistrée.")
+    }
   }
 
   const handleSubmitNewEmployer = async () => {
     try {
-      const data = await addEmployer(newEmployer);
-      console.log('Employeur créé avec succès:', data);
+      const data = await addEmployer(newEmployer)
+      console.log('Employeur créé avec succès:', data)
     } catch (error) {
-      console.error('Erreur lors de la création de l\'employeur:', error);
-      setCreateError(error instanceof Error ? error.message : 'Une erreur inconnue est survenue');
+      console.error("Erreur lors de la création de l'employeur:", error)
+      setCreateError(error instanceof Error ? error.message : 'Une erreur inconnue est survenue')
     } finally {
-      setCreateEmployer(false);
+      setCreateEmployer(false)
     }
-  };
+  }
 
   return (
     <>
@@ -63,11 +101,30 @@ export function ComptesView({
           </div>
         }
       />
-      <DataTable
-        columns={compteColumns({ onConsulter, onDemanderSuspension: suspension.request, onReactiver: reactiver })}
-        data={comptes}
-        rowKey={(c) => c.identifiant}
-      />
+
+      {actionError && (
+        <div className="font-spectral border border-danger bg-danger-light p-4 text-sm text-danger">
+          {actionError}
+        </div>
+      )}
+
+      {loadingState.status === 'loading' && (
+        <div className="font-spectral p-8 text-center text-base text-slate">Chargement des comptes…</div>
+      )}
+
+      {loadingState.status === 'error' && (
+        <div className="font-spectral border border-danger bg-danger-light p-8 text-center text-base text-danger">
+          {loadingState.message}
+        </div>
+      )}
+
+      {loadingState.status === 'ready' && (
+        <DataTable
+          columns={compteColumns({ onConsulter, onDemanderSuspension: suspension.request, onReactiver: reactiver })}
+          data={comptes}
+          rowKey={(c) => c.id}
+        />
+      )}
 
       <ConfirmDialog
         open={suspension.isOpen}
@@ -97,7 +154,7 @@ export function ComptesView({
       >
         <div className="flex flex-col gap-4">
           {createError && (
-            <InfoBanner color='danger'>
+            <InfoBanner color="danger">
               {createError}
             </InfoBanner>
           )}

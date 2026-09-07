@@ -40,6 +40,7 @@ export const STATUT_COMPTE_COLOR: Record<StatutCompte, StateColor> = {
 }
 
 export interface Compte {
+  id: string
   nom: string
   identifiant: string
   type: string
@@ -68,11 +69,9 @@ export interface Beneficiaire {
 
 export interface DemandeRattachementEmployeur {
   id: string
-  employeurSiren: string
   employeurNom: string
   salarieNom: string
   salarieEmail: string
-  demandeLe: string
   statut: StatutAffiliation
   motifRefus?: string
 }

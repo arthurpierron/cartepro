@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '../../components/button'
-import { api, ApiError } from '../../lib/api'
+import { api, ApiError } from '../../api/client'
 import type { QrPaiement } from './types'
 
 type QrState = { state: 'loading' } | { state: 'ready'; qr: QrPaiement; expiresAt: number } | { state: 'error'; message: string }
@@ -24,8 +24,6 @@ function formatCompteARebours(secondes: number) {
 export function Pay() {
   const [etat, setEtat] = useState<QrState>({ state: 'loading' })
   const [secondesRestantes, setSecondesRestantes] = useState(0)
-  // Empêche un appel concurrent : sans lui, chaque tick à 0 relancerait un fetch
-  // tant que le précédent n'a pas eu le temps de faire passer `etat.state` à autre chose que 'pret'.
   const enCours = useRef(false)
 
   const generateQr = useCallback(async () => {
@@ -34,7 +32,8 @@ export function Pay() {
     enCours.current = true
     setEtat({ state: 'loading' })
     try {
-      const qr = await api.post<QrPaiement>('/api/v1/employees/me/qr-code')
+      const response = await api.post<QrPaiement>('/employees/me/qr-code')
+      const qr = response.data
       setEtat({ state: 'ready', qr, expiresAt: Date.now() + qr.expiresIn * 1000 })
     } catch (err) {
       setEtat({ state: 'error', message: messageErreur(err) })

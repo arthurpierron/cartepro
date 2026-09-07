@@ -1,4 +1,5 @@
 import { Amount } from '../../components/amount'
+import { BalanceCard } from '../../components/balancecard'
 import { Button } from '../../components/button'
 import { StateLabel } from '../../components/stateLabel'
 import { formatEuros } from '../../lib/format'
@@ -14,19 +15,9 @@ export function Dashboard({ onPay }: DashboardProps) {
 
   return (
     <div className="flex flex-col justify-center items-center lg:flex-row lg:items-start gap-6">
-      <div className="w-full max-w-2xl flex flex-col items-center gap-6 border border-line p-10 text-center">
-        <span className="font-medium text-sm tracking-wider uppercase">
-          Solde à dépenser chez vos partenaires préférés !
-        </span>
-        <Amount>
-          <span className="text-5xl leading-13 font-bold text-blue-deep tabular-nums">
-            {formatEuros(SOLDE)}
-          </span>
-        </Amount>
-        <span className="font-spectral text-base text-slate">
-          Utilisable exclusivement auprès des partenaires référencés, dans la limite du solde disponible.
-        </span>
-        <Button variant="primary" onClick={onPay}>
+      <div className="flex w-full max-w-lg flex-col items-center gap-4">
+        <BalanceCard balance={SOLDE} lastMovementAmount={dernieres[0]?.montant} />
+        <Button variant="primary" onClick={onPay} fullWidth>
           Payer
         </Button>
       </div>

@@ -1,4 +1,4 @@
-import type { EtatColor } from '../components/stateLabel'
+import type { StateColor } from '../components/stateLabel'
 
 /**
  * Partagé entre l'espace partenaire (rattachement à un partenaire-employeur)
@@ -7,7 +7,7 @@ import type { EtatColor } from '../components/stateLabel'
  */
 export type StatutAffiliation = 'en_attente' | 'acceptee' | 'refusee'
 
-export const STATUT_AFFILIATION_COLOR: Record<StatutAffiliation, EtatColor> = {
+export const STATUT_AFFILIATION_COLOR: Record<StatutAffiliation, StateColor> = {
   en_attente: 'warning',
   acceptee: 'success',
   refusee: 'danger',

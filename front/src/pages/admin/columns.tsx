@@ -78,8 +78,8 @@ export function dossierCompletColumns(handlers: {
 
 export function compteColumns(handlers: {
   onConsulter: (compte: Compte) => void
-  onDemanderSuspension: (identifiant: string) => void
-  onReactiver: (identifiant: string) => void
+  onDemanderSuspension: (id: string) => void
+  onReactiver: (id: string) => void
 }): Column<Compte>[] {
   return [
     {
@@ -116,11 +116,11 @@ export function compteColumns(handlers: {
             Consulter
           </Button>
           {c.etat === 'Suspendu' ? (
-            <Button variant="secondary" size="xs" onClick={() => handlers.onReactiver(c.identifiant)}>
+            <Button variant="secondary" size="xs" onClick={() => handlers.onReactiver(c.id)}>
               Réactiver
             </Button>
           ) : (
-            <Button variant="destructive" size="xs" onClick={() => handlers.onDemanderSuspension(c.identifiant)}>
+            <Button variant="destructive" size="xs" onClick={() => handlers.onDemanderSuspension(c.id)}>
               Suspendre
             </Button>
           )}
@@ -147,12 +147,6 @@ export function rattachementEmployeurColumns(handlers: {
       ),
     },
     { key: 'employeur', header: 'Employeur', width: '11rem', render: (d) => <span className="text-sm text-ink">{d.employeurNom}</span> },
-    {
-      key: 'demandeLe',
-      header: 'Demandé le',
-      width: '8.125rem',
-      render: (d) => <span className="text-sm text-slate tabular-nums">{d.demandeLe}</span>,
-    },
     {
       key: 'action',
       header: 'Action',

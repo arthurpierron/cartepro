@@ -1,4 +1,4 @@
-import type { DemandeAffiliation, Etablissement, Periode, PartnerView, StatsPeriode, Transaction, UtilisateurHabilite } from './types'
+import type { Etablissement, Periode, PartnerView, StatsPeriode, Transaction, UtilisateurHabilite } from './types'
 
 export const ETABLISSEMENT: Etablissement = {
   raisonSociale: 'KostumParty',
@@ -97,28 +97,9 @@ export const STATS_PAR_PERIODE: Record<Periode, StatsPeriode> = {
 
 export const PROCHAIN_VERSEMENT = { date: '5 sept.', cadence: 'Virement hebdomadaire' }
 
-/**
- * Salariés ayant saisi le SIREN de cet établissement comme employeur, en
- * attente (ou non) d'une décision du partenaire. Voir StatutAffiliation.
- */
-export const DEMANDES_AFFILIATION: DemandeAffiliation[] = [
-  { id: 'aff-1', nom: 'Léa Dumont', email: 'lea.dumont@mail.fr', demandeLe: '02/09/2026', statut: 'en_attente' },
-  { id: 'aff-2', nom: 'Karim Belaïd', email: 'karim.belaid@mail.fr', demandeLe: '01/09/2026', statut: 'en_attente' },
-  { id: 'aff-3', nom: 'Inès Roussel', email: 'ines.roussel@mail.fr', demandeLe: '28/08/2026', statut: 'acceptee' },
-  {
-    id: 'aff-4',
-    nom: 'Yanis Ferreira',
-    email: 'yanis.ferreira@mail.fr',
-    demandeLe: '25/08/2026',
-    statut: 'refusee',
-    motifRefus: 'Ne fait pas partie des effectifs déclarés.',
-  },
-]
-
 export const NAV_ITEMS: { key: PartnerView; label: string }[] = [
   { key: 'cashIn', label: 'Encaisser' },
   { key: 'dashboard', label: 'Tableau de bord' },
   { key: 'account', label: 'Mon compte' },
-  { key: 'employees', label: 'Salariés' },
   { key: 'partners', label: 'Catalogue du réseau' },
 ]

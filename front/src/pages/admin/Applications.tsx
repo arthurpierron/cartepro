@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Input } from '../../components/input'
 import { DataTable } from '../../components/datatable'
 import { ConfirmDialog } from '../../components/confirmdialog'
@@ -7,8 +7,10 @@ import { useConfirmAction } from '../../hooks/useConfirmAction'
 import { InfoBanner } from '../../components/infobanner'
 import { ViewHeader } from '../../components/viewheader'
 import { dossierCompletColumns, rattachementEmployeurColumns } from './columns'
-import { DEMANDES_RATTACHEMENT_EMPLOYEUR, DOSSIERS_COMPLETS } from './mockData'
-import type { StatutAffiliation, StatutDossier } from './types'
+import { DOSSIERS_COMPLETS } from './mockData'
+import type { DemandeRattachementEmployeur, StatutAffiliation, StatutDossier } from './types'
+import { approveEmployeeAffiliation, fetchEmployeeAffiliations, rejectEmployeeAffiliation } from '../../api/admin'
+import { ApiError } from '../../api/client'
 
 const STATUT_FILTRES_DOSSIERS: { key: StatutDossier; label: string }[] = [
   { key: 'a_instruire', label: 'À instruire' },
@@ -22,15 +24,31 @@ const STATUT_FILTRES_AFFILIATION: { key: StatutAffiliation; label: string }[] = 
   { key: 'refusee', label: 'Refusées' },
 ]
 
+type LoadingState =
+  | { status: 'loading' }
+  | { status: 'ready'; demandes: DemandeRattachementEmployeur[] }
+  | { status: 'error'; message: string }
+
 export function Applications() {
   const [dossiers, setDossiers] = useState(DOSSIERS_COMPLETS)
-  const [demandes, setDemandes] = useState(DEMANDES_RATTACHEMENT_EMPLOYEUR)
+  const [loadingState, setLoadingState] = useState<LoadingState>({ status: 'loading' })
+  const [actionError, setActionError] = useState<string | null>(null)
 
   const [filtreAffiliation, setFiltreAffiliation] = useState<StatutAffiliation>('en_attente')
   const [filtreDossier, setFiltreDossier] = useState<StatutDossier>('a_instruire')
   const refus = useConfirmAction<string>()
   const refusRattachement = useConfirmAction<string>()
 
+  useEffect(() => {
+    fetchEmployeeAffiliations()
+      .then((demandes) => setLoadingState({ status: 'ready', demandes }))
+      .catch((err: unknown) => {
+        const message = err instanceof ApiError ? err.message : "Les demandes de rattachement n'ont pas pu être chargées."
+        setLoadingState({ status: 'error', message })
+      })
+  }, [])
+
+  const demandes = loadingState.status === 'ready' ? loadingState.demandes : []
   const dossierEnRefus = dossiers.find((d) => d.siret === refus.pendingId) ?? null
   const demandeEnRefus = demandes.find((d) => d.id === refusRattachement.pendingId) ?? null
   const dossiersFiltres = dossiers.filter((d) => d.statut === filtreDossier)
@@ -42,12 +60,37 @@ export function Applications() {
   }
 
   function accepterRattachement(id: string) {
-    setDemandes((prev) => prev.map((d) => (d.id === id ? { ...d, statut: 'acceptee' } : d)))
+    setActionError(null)
+    approveEmployeeAffiliation(id)
+      .then(() => {
+        setLoadingState((prev) =>
+          prev.status === 'ready'
+            ? { status: 'ready', demandes: prev.demandes.map((d) => (d.id === id ? { ...d, statut: 'acceptee' } : d)) }
+            : prev,
+        )
+      })
+      .catch((err: unknown) => {
+        setActionError(err instanceof ApiError ? err.message : "Le rattachement n'a pas pu être accepté.")
+      })
   }
 
   function confirmerRefusRattachement() {
     refusRattachement.confirm((id, motif) => {
-      setDemandes((prev) => prev.map((d) => (d.id === id ? { ...d, statut: 'refusee', motifRefus: motif } : d)))
+      setActionError(null)
+      rejectEmployeeAffiliation(id, motif)
+        .then(() => {
+          setLoadingState((prev) =>
+            prev.status === 'ready'
+              ? {
+                  status: 'ready',
+                  demandes: prev.demandes.map((d) => (d.id === id ? { ...d, statut: 'refusee', motifRefus: motif } : d)),
+                }
+              : prev,
+          )
+        })
+        .catch((err: unknown) => {
+          setActionError(err instanceof ApiError ? err.message : "Le refus n'a pas pu être enregistré.")
+        })
     })
   }
 
@@ -103,17 +146,35 @@ export function Applications() {
             </div>
           }
         />
-        {demandesFiltrees.length > 0 ? (
-          <DataTable
-            columns={rattachementEmployeurColumns({ onAccepter: accepterRattachement, onDemanderRefus: refusRattachement.request })}
-            data={demandesFiltrees}
-            rowKey={(d) => d.id}
-          />
-        ) : (
+
+        {actionError && (
+          <div className="font-spectral border border-danger bg-danger-light p-4 text-sm text-danger">{actionError}</div>
+        )}
+
+        {loadingState.status === 'loading' && (
           <div className="border border-line bg-white p-8 text-center font-spectral text-base text-slate">
-            Aucune demande dans cette catégorie.
+            Chargement des demandes…
           </div>
         )}
+
+        {loadingState.status === 'error' && (
+          <div className="border border-danger bg-danger-light p-8 text-center font-spectral text-base text-danger">
+            {loadingState.message}
+          </div>
+        )}
+
+        {loadingState.status === 'ready' &&
+          (demandesFiltrees.length > 0 ? (
+            <DataTable
+              columns={rattachementEmployeurColumns({ onAccepter: accepterRattachement, onDemanderRefus: refusRattachement.request })}
+              data={demandesFiltrees}
+              rowKey={(d) => d.id}
+            />
+          ) : (
+            <div className="border border-line bg-white p-8 text-center font-spectral text-base text-slate">
+              Aucune demande dans cette catégorie.
+            </div>
+          ))}
         <InfoBanner>
           Un employeur hors réseau n'a pas d'espace propre pour se prononcer : c'est ici que l'admin accepte ou
           refuse, à sa place, le rattachement d'un salarié.

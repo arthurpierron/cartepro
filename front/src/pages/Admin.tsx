@@ -2,10 +2,10 @@ import { useState } from 'react'
 import { SpaceNav } from '../components/spacenav'
 import { NAV_ITEMS } from './admin/mockData'
 import type { AdminView } from './admin/types'
-import { DashboardView } from './admin/DashboardView'
-import { DemandesView } from './admin/DemandesView'
-import { ComptesView } from './admin/ComptesView'
-import { AbondementsView } from './admin/AbondementsView'
+import { DashboardView } from './admin/Dashboard'
+import { Applications } from './admin/Applications'
+import { ComptesView } from './admin/Accounts'
+import { AbondementsView } from './admin/TopUps'
 import type { Employeur } from '../lib/catalog'
 
 function Admin() {
@@ -21,8 +21,8 @@ function Admin() {
       </div>
 
       <main className="flex flex-col gap-7 p-7">
-        {view === 'dashboard' && <DashboardView onGererAbondements={() => setView('topUps')} />}
-        {view === 'applications' && <DemandesView />}
+        {view === 'dashboard' && <DashboardView />}
+        {view === 'applications' && <Applications />}
         {view === 'accounts' && (
           <ComptesView
             onConsulter={() => setView('topUps')}

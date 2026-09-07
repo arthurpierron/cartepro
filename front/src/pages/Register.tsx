@@ -24,7 +24,7 @@ function Register({ type }: { type: RegisterType }) {
 			companyDescription: '',
 			companyLocation: '',
 			siren: '',
-			objetSocial: ''
+			socialPurpose: ''
 		}
 	);
 
@@ -49,7 +49,7 @@ function Register({ type }: { type: RegisterType }) {
 	};
 
 	return (
-		<div className="min-h-full p-10 font-marianne">
+		<main className="w-full min-h-full p-10">
 			<div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
 				<Input
 					label="Courriel"
@@ -116,8 +116,8 @@ function Register({ type }: { type: RegisterType }) {
 						name="social-reason"
 						type="text"
 						placeholder=""
-						value={(registerData as Partner).objetSocial}
-						onChange={(e) => setRegisterData({...registerData, objetSocial: e.target.value})}
+						value={(registerData as Partner).socialPurpose}
+						onChange={(e) => setRegisterData({...registerData, socialPurpose: e.target.value})}
 					/>
 				)}
 				<Input
@@ -149,7 +149,7 @@ function Register({ type }: { type: RegisterType }) {
 					Transmettre la demande
 				</Button>
 				</div>
-		</div>
+		</main>
 	);
 }
 

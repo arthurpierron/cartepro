@@ -53,9 +53,8 @@ function Login() {
   };
 
   return (
-    <div className="w-full bg-white min-h-screen flex flex-col justify-between">
-      <div className="px-2">
-        <div className="p-10">
+    <div className="w-full lg:w-5/6 bg-white min-h-screen flex flex-col justify-between">
+      <div className="p-10">
         <h1 className="font-marianne text-title-1 leading-11 font-bold text-blue-deep">
           Se connecter
         </h1>
@@ -136,7 +135,6 @@ function Login() {
               </Button>
             </Link>
           </div>
-        </div>
         </div>
       </div>
 

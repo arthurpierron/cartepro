@@ -5,5 +5,5 @@ export interface Partner {
     companyDescription: string,
     companyLocation: string,
     siren: string,
-    objetSocial: string
+    socialPurpose: string
 }

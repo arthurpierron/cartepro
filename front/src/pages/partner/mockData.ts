@@ -116,9 +116,9 @@ export const DEMANDES_AFFILIATION: DemandeAffiliation[] = [
 ]
 
 export const NAV_ITEMS: { key: PartnerView; label: string }[] = [
-  { key: 'encaisser', label: 'Encaisser' },
-  { key: 'tdb', label: 'Tableau de bord' },
-  { key: 'compte', label: 'Mon compte' },
-  { key: 'salaries', label: 'Salariés' },
-  { key: 'catalogue', label: 'Catalogue du réseau' },
+  { key: 'cashIn', label: 'Encaisser' },
+  { key: 'dashboard', label: 'Tableau de bord' },
+  { key: 'account', label: 'Mon compte' },
+  { key: 'employees', label: 'Salariés' },
+  { key: 'partners', label: 'Catalogue du réseau' },
 ]

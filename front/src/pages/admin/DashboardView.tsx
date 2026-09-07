@@ -1,7 +1,7 @@
 import { Button } from '../../components/button'
 import { DataTable } from '../../components/datatable'
 import { Amount } from '../../components/amount'
-import { EtatLabel } from '../../components/etatlabel'
+import { StateLabel } from '../../components/stateLabel'
 import { KpiCard } from '../../components/kpicard'
 import { ViewHeader } from '../../components/viewheader'
 import { DOSSIER_COLUMNS } from './columns'
@@ -11,7 +11,7 @@ import { STATUT_ABONDEMENT_COLOR } from './types'
 export function DashboardView({ onGererAbondements }: { onGererAbondements: () => void }) {
   return (
     <>
-      <ViewHeader title="Tableau de bord national" />
+      <ViewHeader title="Données nationales" />
       {/* Une seule colonne sous 640 px : à deux, un montant + la mention « Simulation » déborde. */}
       <div className="grid grid-cols-1 gap-px border border-line bg-line sm:grid-cols-2 md:grid-cols-4">
         <KpiCard label="Crédits émis" value="184,2 M€" caption="Cumul 2026" monetary />
@@ -34,7 +34,7 @@ export function DashboardView({ onGererAbondements }: { onGererAbondements: () =
                 <div className="flex flex-col gap-0.5">
                   <span className="font-marianne text-[0.9375rem] font-medium text-ink">{a.employeur}</span>
                   <span className="font-marianne text-[0.8125rem]">
-                    <EtatLabel color={STATUT_ABONDEMENT_COLOR[a.etat]}>{a.etat}</EtatLabel>
+                    <StateLabel color={STATUT_ABONDEMENT_COLOR[a.etat]}>{a.etat}</StateLabel>
                   </span>
                 </div>
                 <Amount className="justify-end">

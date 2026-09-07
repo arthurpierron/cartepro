@@ -13,11 +13,10 @@ const CHAMPS: { key: keyof Omit<Etablissement, 'siret'>; label: string; type?: s
   { key: 'raisonSociale', label: 'Raison sociale' },
   { key: 'adresse', label: "Adresse de l'établissement" },
   { key: 'secteur', label: 'Secteur référencé' },
-  { key: 'iban', label: 'IBAN de versement' },
   { key: 'courriel', label: 'Courriel de contact', type: 'email' },
 ]
 
-export function MonCompteView() {
+export function Account() {
   const [enregistre, setEnregistre] = useState(ETABLISSEMENT)
   const [brouillon, setBrouillon] = useState(ETABLISSEMENT)
   const [confirmationOuverte, setConfirmationOuverte] = useState(false)
@@ -47,7 +46,7 @@ export function MonCompteView() {
   }
 
   return (
-    <>
+    <div className="w-full flex flex-col gap-7">
       <ViewHeader title="Établissement" subtitle="Coordonnées transmises à l'administration du dispositif." />
 
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[1fr_20rem]">
@@ -77,14 +76,11 @@ export function MonCompteView() {
             <Button type="submit" variant="primary" disabled={!modifie}>
               Enregistrer les modifications
             </Button>
-            <span className="font-spectral text-[0.9375rem] text-slate">
-              Toute modification de l'IBAN déclenche une vérification par l'administration.
-            </span>
           </div>
         </form>
 
         <aside className="flex flex-col gap-6">
-          <div className="flex flex-col gap-3 border border-line bg-white p-[1.375rem]">
+          <div className="flex flex-col gap-3 border border-line bg-white p-5.5">
             <span className="font-marianne text-[0.8125rem] font-medium tracking-[0.06em] text-slate uppercase">
               Statut du compte
             </span>
@@ -98,7 +94,7 @@ export function MonCompteView() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-3 border border-line bg-white p-[1.375rem]">
+          <div className="flex flex-col gap-3 border border-line bg-white p-5.5">
             <span className="font-marianne text-[0.8125rem] font-medium tracking-[0.06em] text-slate uppercase">
               Utilisateurs habilités
             </span>
@@ -166,6 +162,6 @@ export function MonCompteView() {
           </fieldset>
         </div>
       </ConfirmDialog>
-    </>
+    </div>
   )
-}
+};

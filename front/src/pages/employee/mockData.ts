@@ -23,8 +23,8 @@ export const HISTORIQUE: TransactionEmploye[] = [
 ]
 
 export const NAV_ITEMS: { key: EmployeeView; label: string }[] = [
-  { key: 'carte', label: 'Ma carte' },
-  { key: 'payer', label: 'Payer' },
-  { key: 'historique', label: 'Historique' },
-  { key: 'partenaires', label: 'Partenaires' },
+  { key: 'dashboard', label: 'Tableau de bord' },
+  { key: 'pay', label: 'Payer' },
+  { key: 'history', label: 'Historique' },
+  { key: 'partners', label: 'Partenaires' },
 ]

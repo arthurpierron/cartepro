@@ -101,8 +101,8 @@ export const BENEFICIAIRES: Beneficiaire[] = [
 ]
 
 export const NAV_ITEMS: { key: AdminView; label: string }[] = [
-  { key: 'tdb', label: 'Tableau de bord' },
-  { key: 'demandes', label: "Demandes d'agrément · 27" },
-  { key: 'comptes', label: 'Gestion des comptes' },
-  { key: 'abondements', label: 'Abondements employeurs' },
+  { key: 'dashboard', label: 'Tableau de bord' },
+  { key: 'applications', label: "Demandes de validation" },
+  { key: 'accounts', label: 'Gestion des comptes' },
+  { key: 'topUps', label: 'Abondements employeurs' },
 ]

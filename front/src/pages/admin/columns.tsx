@@ -1,7 +1,7 @@
 import { Button } from '../../components/button'
 import { Amount } from '../../components/amount'
 import type { Column } from '../../components/datatable'
-import { EtatLabel } from '../../components/etatlabel'
+import { StateLabel } from '../../components/stateLabel'
 import { formatEuros } from '../../lib/format'
 import { STATUT_AFFILIATION_COLOR, STATUT_COMPTE_COLOR, STATUT_DOSSIER_COLOR, STATUT_PIECES_COLOR } from './types'
 import type { Beneficiaire, Compte, DemandeRattachementEmployeur, Dossier, DossierComplet } from './types'
@@ -34,7 +34,7 @@ export function dossierCompletColumns(handlers: {
       width: '7.5rem',
       render: (d) => (
         <span className="text-sm">
-          <EtatLabel color={STATUT_PIECES_COLOR[d.pieces]}>{d.pieces}</EtatLabel>
+          <StateLabel color={STATUT_PIECES_COLOR[d.pieces]}>{d.pieces}</StateLabel>
         </span>
       ),
     },
@@ -47,7 +47,7 @@ export function dossierCompletColumns(handlers: {
         if (d.statut === 'agreee') {
           return (
             <span className="text-sm">
-              <EtatLabel color={STATUT_DOSSIER_COLOR.agreee}>Agréé</EtatLabel>
+              <StateLabel color={STATUT_DOSSIER_COLOR.agreee}>Agréé</StateLabel>
             </span>
           )
         }
@@ -55,7 +55,7 @@ export function dossierCompletColumns(handlers: {
           return (
             <div className="flex flex-col gap-0.5">
               <span className="text-sm">
-                <EtatLabel color={STATUT_DOSSIER_COLOR.refusee}>Refusé</EtatLabel>
+                <StateLabel color={STATUT_DOSSIER_COLOR.refusee}>Refusé</StateLabel>
               </span>
               {d.motifRefus && <span className="text-[0.8125rem] text-slate">{d.motifRefus}</span>}
             </div>
@@ -101,7 +101,7 @@ export function compteColumns(handlers: {
       width: '6.875rem',
       render: (c) => (
         <span className="text-sm">
-          <EtatLabel color={STATUT_COMPTE_COLOR[c.etat]}>{c.etat}</EtatLabel>
+          <StateLabel color={STATUT_COMPTE_COLOR[c.etat]}>{c.etat}</StateLabel>
         </span>
       ),
     },
@@ -162,7 +162,7 @@ export function rattachementEmployeurColumns(handlers: {
         if (d.statut === 'acceptee') {
           return (
             <span className="text-sm">
-              <EtatLabel color={STATUT_AFFILIATION_COLOR.acceptee}>Acceptée</EtatLabel>
+              <StateLabel color={STATUT_AFFILIATION_COLOR.acceptee}>Acceptée</StateLabel>
             </span>
           )
         }
@@ -170,7 +170,7 @@ export function rattachementEmployeurColumns(handlers: {
           return (
             <div className="flex flex-col gap-0.5">
               <span className="text-sm">
-                <EtatLabel color={STATUT_AFFILIATION_COLOR.refusee}>Refusée</EtatLabel>
+                <StateLabel color={STATUT_AFFILIATION_COLOR.refusee}>Refusée</StateLabel>
               </span>
               {d.motifRefus && <span className="text-[0.8125rem] text-slate">{d.motifRefus}</span>}
             </div>

@@ -1,4 +1,4 @@
-import type { EtatColor } from '../components/etatlabel'
+import type { EtatColor } from '../components/stateLabel'
 
 /**
  * Partagé entre l'espace partenaire (rattachement à un partenaire-employeur)

@@ -9,35 +9,33 @@ import { formatNombre } from '../../lib/format'
 
 const TOUS_SECTEURS = 'Tous secteurs'
 
-export function PartenairesView() {
+export function Partners() {
   const [secteur, setSecteur] = useState(TOUS_SECTEURS)
-  const [recherche, setRecherche] = useState('')
+  const [search, setSearch] = useState('')
 
   // Même réseau que « Catalogue du réseau » côté partenaire : les secteurs viennent des données.
   const secteurs = useMemo(() => [TOUS_SECTEURS, ...new Set(CATALOGUE.map((p) => p.secteur))], [])
 
   const resultats = useMemo(() => {
-    const requete = recherche.trim().toLowerCase()
+    const requete = search.trim().toLowerCase()
     return CATALOGUE.filter(
       (p) =>
         (secteur === TOUS_SECTEURS || p.secteur === secteur) &&
-        (requete === '' || p.nom.toLowerCase().includes(requete) || p.commune.toLowerCase().includes(requete)),
+        (requete === '' || p.nom.toLowerCase().includes(requete)),
     )
-  }, [secteur, recherche])
+  }, [secteur, search])
 
   return (
-    <>
+    <div className="flex flex-col gap-6">
       <ViewHeader
         title="Partenaires"
-        subtitle={`${formatNombre(PARTENAIRES_REFERENCES)} partenaires référencés.`}
+        subtitle={`${formatNombre(PARTENAIRES_REFERENCES)} partenaire${PARTENAIRES_REFERENCES !== 1 ? 's' : ''} référencés${PARTENAIRES_REFERENCES === 0 ? '' : '.'}`}
         action={
           <Input
-            label="Rechercher un partenaire ou une commune"
-            hideLabel
-            placeholder="Rechercher un partenaire, une commune"
-            value={recherche}
-            onChange={(e) => setRecherche(e.target.value)}
-            className="w-full sm:w-[22.5rem]"
+            placeholder="Rechercher un partenaire"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full sm:w-90 overflow-hidden text-ellipsis text-nowrap"
           />
         }
       />
@@ -53,7 +51,7 @@ export function PartenairesView() {
       {resultats.length > 0 ? (
         <DataTable columns={CATALOGUE_COLUMNS} data={resultats} rowKey={(p) => p.nom} />
       ) : (
-        <div className="font-spectral border border-line bg-white p-8 text-center text-base text-slate">
+        <div className="font-spectral border border-line p-8 text-center text-base text-slate">
           Aucun partenaire ne correspond à cette recherche.
         </div>
       )}
@@ -61,6 +59,6 @@ export function PartenairesView() {
       <InfoBanner>
         Le crédit est utilisable exclusivement auprès des partenaires référencés dont l'état est « Agréé ».
       </InfoBanner>
-    </>
+    </div>
   )
-}
+};

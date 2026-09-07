@@ -3,7 +3,6 @@ import type { ReactNode } from 'react'
 export interface ViewHeaderProps {
   title: string
   subtitle?: string
-  /** Zone d'actions alignée à droite du titre (filtres, recherche, export). */
   action?: ReactNode
 }
 

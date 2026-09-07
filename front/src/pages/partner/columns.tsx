@@ -1,6 +1,6 @@
 import { Amount } from '../../components/amount'
 import { Button } from '../../components/button'
-import { EtatLabel } from '../../components/etatlabel'
+import { StateLabel } from '../../components/stateLabel'
 import type { Column } from '../../components/datatable'
 import { formatEuros, formatNombre } from '../../lib/format'
 import { STATUT_AFFILIATION_COLOR, STATUT_TRANSACTION_COLOR } from './types'
@@ -36,7 +36,7 @@ export const TRANSACTION_COLUMNS: Column<Transaction>[] = [
     width: '7.5rem',
     render: (t) => (
       <span className="text-sm">
-        <EtatLabel color={STATUT_TRANSACTION_COLOR[t.etat]}>{t.etat}</EtatLabel>
+        <StateLabel color={STATUT_TRANSACTION_COLOR[t.etat]}>{t.etat}</StateLabel>
       </span>
     ),
   },
@@ -107,7 +107,7 @@ export function affiliationColumns(handlers: {
         if (d.statut === 'acceptee') {
           return (
             <span className="text-sm">
-              <EtatLabel color={STATUT_AFFILIATION_COLOR.acceptee}>Acceptée</EtatLabel>
+              <StateLabel color={STATUT_AFFILIATION_COLOR.acceptee}>Acceptée</StateLabel>
             </span>
           )
         }
@@ -115,7 +115,7 @@ export function affiliationColumns(handlers: {
           return (
             <div className="flex flex-col gap-0.5">
               <span className="text-sm">
-                <EtatLabel color={STATUT_AFFILIATION_COLOR.refusee}>Refusée</EtatLabel>
+                <StateLabel color={STATUT_AFFILIATION_COLOR.refusee}>Refusée</StateLabel>
               </span>
               {d.motifRefus && <span className="text-[0.8125rem] text-slate">{d.motifRefus}</span>}
             </div>

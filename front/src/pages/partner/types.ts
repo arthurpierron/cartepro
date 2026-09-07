@@ -4,7 +4,7 @@ import type { StatutTransaction } from '../../lib/transactionStatus'
 export type { StatutTransaction } from '../../lib/transactionStatus'
 export { STATUT_TRANSACTION_COLOR } from '../../lib/transactionStatus'
 
-export type PartnerView = 'encaisser' | 'tdb' | 'compte' | 'salaries' | 'catalogue'
+export type PartnerView = 'cashIn' | 'dashboard' | 'account' | 'employees' | 'partners'
 
 export interface Transaction {
   reference: string

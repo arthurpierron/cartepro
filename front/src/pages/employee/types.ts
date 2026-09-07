@@ -1,6 +1,6 @@
 import type { StatutTransaction } from '../../lib/transactionStatus'
 
-export type EmployeeView = 'carte' | 'payer' | 'historique' | 'partenaires'
+export type EmployeeView = 'dashboard' | 'pay' | 'history' | 'partners'
 
 export interface TransactionEmploye {
   reference: string

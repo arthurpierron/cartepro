@@ -2,7 +2,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom'
 
 import { AuthProvider } from './contexts/AuthContext'
 import { AuthRedirect } from './components/AuthRedirect'
-import Header from './components/header'
+import { Header } from './components/header'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Admin from './pages/Admin'
@@ -18,9 +18,9 @@ function App() {
     <AuthProvider>
         <BrowserRouter>
           <AuthRedirect />
-            <div className="w-full max-h-full relative">
+            <div className="w-full max-h-full relative font-marianne text-slate">
               <Header />
-              <div className="h-screen pt-28 px-4 md:px-10 lg:px-20">
+              <div className="h-screen flex justify-center pt-28">
                 <Routes>
                   <Route path="/" element={<Home />} />
                   <Route path="/login" element={<Login />} />

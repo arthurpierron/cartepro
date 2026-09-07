@@ -1,5 +1,5 @@
 import { Amount } from '../../components/amount'
-import { EtatLabel } from '../../components/etatlabel'
+import { StateLabel } from '../../components/stateLabel'
 import type { Column } from '../../components/datatable'
 import { formatEuros } from '../../lib/format'
 import { STATUT_TRANSACTION_COLOR } from '../../lib/transactionStatus'
@@ -35,7 +35,7 @@ export const HISTORIQUE_COLUMNS: Column<TransactionEmploye>[] = [
     cardFullWidth: true,
     render: (t) => (
       <div className="flex flex-col gap-0.5 text-sm">
-        <EtatLabel color={STATUT_TRANSACTION_COLOR[t.etat]}>{t.etat}</EtatLabel>
+        <StateLabel color={STATUT_TRANSACTION_COLOR[t.etat]}>{t.etat}</StateLabel>
         {t.motif && <span className="text-[0.8125rem] text-slate">{t.motif}</span>}
       </div>
     ),

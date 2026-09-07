@@ -2,7 +2,7 @@ import { useId } from 'react'
 import type { InputHTMLAttributes } from 'react'
 
 export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {
-  label: string
+  label?: string
   id?: string
   helperText?: string
   error?: string
@@ -18,18 +18,19 @@ export function Input({ label, id, helperText, error, hideLabel, className, ...p
 
   return (
     <div className={['flex flex-col gap-2', className].filter(Boolean).join(' ')}>
-      <label
-        htmlFor={inputId}
-        className={[
-          'font-marianne text-sm font-medium tracking-[0.06em] uppercase',
-          hasError ? 'text-danger' : 'text-slate',
-          hideLabel && 'sr-only',
+      {label && (
+        <label
+          htmlFor={inputId}
+          className={[
+            'font-marianne text-sm font-medium tracking-[0.06em] uppercase',
+            hasError ? 'text-danger' : 'text-slate',
+            hideLabel && 'sr-only',
         ]
           .filter(Boolean)
           .join(' ')}
       >
         {label}
-      </label>
+      </label>)}
       <input
         id={inputId}
         aria-invalid={hasError || undefined}

@@ -1,5 +1,5 @@
-import { EtatLabel } from '../components/etatlabel'
-import type { EtatColor } from '../components/etatlabel'
+import { StateLabel } from '../components/stateLabel'
+import type { StateColor } from '../components/stateLabel'
 import type { Column } from '../components/datatable'
 
 /**
@@ -9,7 +9,7 @@ import type { Column } from '../components/datatable'
  */
 export type StatutCatalogue = 'Agréé' | 'En attente' | 'Suspendu'
 
-export const STATUT_CATALOGUE_COLOR: Record<StatutCatalogue, EtatColor> = {
+export const STATUT_CATALOGUE_COLOR: Record<StatutCatalogue, StateColor> = {
   Agréé: 'success',
   'En attente': 'warning',
   Suspendu: 'neutral',
@@ -90,7 +90,7 @@ export const CATALOGUE_COLUMNS: Column<PartenaireCatalogue>[] = [
     width: '7.5rem',
     render: (p) => (
       <span className="text-sm">
-        <EtatLabel color={STATUT_CATALOGUE_COLOR[p.etat]}>{p.etat}</EtatLabel>
+        <StateLabel color={STATUT_CATALOGUE_COLOR[p.etat]}>{p.etat}</StateLabel>
       </span>
     ),
   },

@@ -15,8 +15,9 @@ export interface PublicUser {
 export interface EmployeeProfile {
     firstName: string;
     lastName: string;
+    /** Rattachement à l'entreprise, décidé par un admin — pas le statut du compte. */
     status: ApprovalStatus;
-    partner: { id: string; companyName: string };
+    company: { id: string; companyName: string };
 }
 
 export interface PartnerProfile {
@@ -35,19 +36,11 @@ export interface RegisterEmployeeInput {
     password: string;
     firstName: string;
     lastName: string;
-    partnerSiren: string;
+    /** SIREN de l'entreprise (companies) — résolu vers son UUID en interne. */
+    companySiren: string;
 }
 
-export class PartnerNotFoundError extends Error {}
-
-export async function findPartnerBySiren(
-    siren: string,
-): Promise<{ id: string; companyName: string } | null> {
-    const { rows } = await db.query("select user_id, company_name from partners where siren = $1", [
-        siren,
-    ]);
-    return rows[0] ? { id: rows[0].user_id, companyName: rows[0].company_name } : null;
-}
+export class CompanyNotFoundError extends Error {}
 
 export interface RegisterPartnerInput {
     email: string;
@@ -57,7 +50,7 @@ export interface RegisterPartnerInput {
     companyDescription: string;
     companyLocation: string;
     siren: string;
-    objetSocial: string;
+    socialPurpose: string;
 }
 
 export async function findUserByEmail(
@@ -82,11 +75,11 @@ export async function findUserById(id: string): Promise<PublicUserWithProfile | 
     const { rows } = await db.query(
         `select u.id, u.email, u.role, u.user_status as status,
                 e.first_name, e.last_name, e.employee_status,
-                e.partner_id as employee_partner_id, ep.company_name as employee_partner_name,
+                e.employer_id as employee_employer_id, c.company_name as employee_employer_name,
                 p.company_name, p.siren, p.partners_status as partner_status
          from users u
          left join employees e on e.user_id = u.id
-         left join partners ep on ep.user_id = e.partner_id
+         left join companies c on c.company_id = e.employer_id
          left join partners p on p.user_id = u.id
          where u.id = $1`,
         [id],
@@ -105,7 +98,7 @@ export async function findUserById(id: string): Promise<PublicUserWithProfile | 
             firstName: row.first_name,
             lastName: row.last_name,
             status: row.employee_status,
-            partner: { id: row.employee_partner_id, companyName: row.employee_partner_name },
+            company: { id: row.employee_employer_id, companyName: row.employee_employer_name },
         };
     }
     if (row.role === "partner" && row.company_name) {
@@ -124,14 +117,14 @@ export async function registerEmployee(input: RegisterEmployeeInput): Promise<Pu
     try {
         await client.query("begin");
 
-        const partnerLookup = await client.query(
-            "select user_id from partners where siren = $1",
-            [input.partnerSiren],
+        const companyLookup = await client.query(
+            "select company_id from companies where siren = $1",
+            [input.companySiren],
         );
-        if (partnerLookup.rows.length === 0) {
-            throw new PartnerNotFoundError(`Aucun partenaire trouvé pour le SIREN ${input.partnerSiren}`);
+        if (companyLookup.rows.length === 0) {
+            throw new CompanyNotFoundError(`Aucune entreprise trouvée pour le SIREN ${input.companySiren}`);
         }
-        const partnerId = partnerLookup.rows[0].user_id;
+        const employerId = companyLookup.rows[0].company_id;
 
         const { rows } = await client.query(
             "insert into users (email, password_hash, role) values ($1, $2, 'employee') returning id, email, role, user_status as status",
@@ -139,8 +132,8 @@ export async function registerEmployee(input: RegisterEmployeeInput): Promise<Pu
         );
         const user = rows[0];
         await client.query(
-            "insert into employees (user_id, first_name, last_name, partner_id) values ($1, $2, $3, $4)",
-            [user.id, input.firstName, input.lastName, partnerId],
+            "insert into employees (user_id, first_name, last_name, employer_id) values ($1, $2, $3, $4)",
+            [user.id, input.firstName, input.lastName, employerId],
         );
         await client.query("commit");
         return user;
@@ -157,22 +150,37 @@ export async function registerPartner(input: RegisterPartnerInput): Promise<Publ
     const client = await db.connect();
     try {
         await client.query("begin");
+
+        // Un partner est toujours aussi un employeur possible : on crée (ou
+        // réutilise, si un admin l'a déjà enregistrée) la fiche companies
+        // correspondante, pour que ses propres salariés puissent s'inscrire
+        // avec ce SIREN.
+        const companyUpsert = await client.query(
+            `insert into companies (siren, company_name)
+             values ($1, $2)
+             on conflict (siren) do update set company_name = excluded.company_name
+             returning company_id`,
+            [input.siren, input.companyName],
+        );
+        const companyId = companyUpsert.rows[0].company_id;
+
         const { rows } = await client.query(
             "insert into users (email, password_hash, role) values ($1, $2, 'partner') returning id, email, role, user_status as status",
             [input.email, passwordHash],
         );
         const user = rows[0];
         await client.query(
-            `insert into partners (user_id, company_name, company_tag, company_description, company_location, siren, objet_social)
-             values ($1, $2, $3, $4, $5, $6, $7)`,
+            `insert into partners (user_id, company_id, company_name, company_tag, company_description, company_location, siren, social_purpose)
+             values ($1, $2, $3, $4, $5, $6, $7, $8)`,
             [
                 user.id,
+                companyId,
                 input.companyName,
                 input.companyTag ?? null,
                 input.companyDescription,
                 input.companyLocation,
                 input.siren,
-                input.objetSocial,
+                input.socialPurpose,
             ],
         );
         await client.query("commit");

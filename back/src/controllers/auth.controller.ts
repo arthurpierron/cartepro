@@ -1,9 +1,9 @@
 import type { NextFunction, Request, Response } from "express";
 import { verifyPassword } from "../services/password";
 import {
+    CompanyNotFoundError,
     findUserByEmail,
     findUserById,
-    PartnerNotFoundError,
     registerEmployee,
     registerPartner,
 } from "../services/auth.service";
@@ -42,21 +42,21 @@ export async function register(req: Request, res: Response) {
                     return res.status(400).json({ error: `${field} est requis` });
                 }
             }
-            if (typeof body.partnerSiren !== "string" || !SIREN_RE.test(body.partnerSiren)) {
-                return res.status(400).json({ error: "partnerSiren doit contenir exactement 9 chiffres" });
+            if (typeof body.companySiren !== "string" || !SIREN_RE.test(body.companySiren)) {
+                return res.status(400).json({ error: "companySiren doit contenir exactement 9 chiffres" });
             }
             const user = await registerEmployee({
                 email,
                 password,
                 firstName: body.firstName,
                 lastName: body.lastName,
-                partnerSiren: body.partnerSiren,
+                companySiren: body.companySiren,
             });
             return res.status(201).json(user);
         }
 
         if (role === "partner") {
-            const required = ["companyName", "companyDescription", "companyLocation", "siren", "objetSocial"];
+            const required = ["companyName", "companyDescription", "companyLocation", "siren", "socialPurpose"];
             for (const field of required) {
                 if (typeof body[field] !== "string" || body[field].trim() === "") {
                     return res.status(400).json({ error: `${field} est requis` });
@@ -73,7 +73,7 @@ export async function register(req: Request, res: Response) {
                 companyDescription: body.companyDescription,
                 companyLocation: body.companyLocation,
                 siren: body.siren,
-                objetSocial: body.objetSocial,
+                socialPurpose: body.socialPurpose,
             });
             return res.status(201).json(user);
         }
@@ -83,8 +83,8 @@ export async function register(req: Request, res: Response) {
         if (isUniqueViolation(err)) {
             return res.status(409).json({ error: "Un compte existe déjà avec cet email" });
         }
-        if (err instanceof PartnerNotFoundError || isForeignKeyViolation(err)) {
-            return res.status(400).json({ error: "Aucun partenaire trouvé pour ce SIREN" });
+        if (err instanceof CompanyNotFoundError || isForeignKeyViolation(err)) {
+            return res.status(400).json({ error: "Aucune entreprise trouvée pour ce SIREN" });
         }
         throw err;
     }

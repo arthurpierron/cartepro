@@ -6,7 +6,7 @@ if (process.env.NODE_ENV !== "test") {
     throw new Error("src/test/helpers.ts : à n'importer qu'avec NODE_ENV=test");
 }
 
-const DATA_TABLES = ["users", "employees", "partners", "partner_validations", "session"];
+const DATA_TABLES = ["users", "employees", "partners", "companies", "partner_validations", "session"];
 
 export async function resetDb(): Promise<void> {
     await db.query(`truncate ${DATA_TABLES.join(", ")} restart identity cascade`);
@@ -50,23 +50,56 @@ export async function makeUser(options: MakeUserOptions = {}): Promise<TestUser>
     return { ...rows[0], password };
 }
 
+function randomSiren(): string {
+    return String(100000000 + Math.floor(Math.random() * 899999999));
+}
+
+interface MakeAdminOptions extends MakeUserOptions {}
+
+export async function makeAdmin(options: MakeAdminOptions = {}): Promise<TestUser> {
+    return makeUser({ ...options, role: "admin" });
+}
+
+export interface TestCompany {
+    id: string;
+    siren: string;
+    companyName: string;
+}
+
+interface MakeCompanyOptions {
+    siren?: string;
+    companyName?: string;
+}
+
+/** companies n'a pas de compte associé (pas de login) — juste une fiche créée par un admin. */
+export async function makeCompany(options: MakeCompanyOptions = {}): Promise<TestCompany> {
+    const { rows } = await db.query(
+        `insert into companies (siren, company_name)
+         values ($1, $2)
+         returning company_id as id, siren, company_name as "companyName"`,
+        [options.siren ?? randomSiren(), options.companyName ?? "ACME Corp"],
+    );
+    return rows[0];
+}
+
 interface MakeEmployeeOptions extends MakeUserOptions {
     firstName?: string;
     lastName?: string;
-    partnerId?: string;
+    /** Entreprise à laquelle rattacher le salarié. Une entreprise est créée si omise. */
+    employerId?: string;
     employeeStatus?: "pending" | "approved" | "rejected";
 }
 
 export async function makeEmployee(options: MakeEmployeeOptions = {}): Promise<TestUser> {
     const user = await makeUser({ ...options, role: "employee" });
-    const partnerId = options.partnerId ?? (await makePartner()).id;
+    const employerId = options.employerId ?? (await makeCompany()).id;
     await db.query(
-        "insert into employees (user_id, first_name, last_name, partner_id, employee_status) values ($1, $2, $3, $4, $5)",
+        "insert into employees (user_id, first_name, last_name, employer_id, employee_status) values ($1, $2, $3, $4, $5)",
         [
             user.id,
             options.firstName ?? "Jean",
             options.lastName ?? "Dupont",
-            partnerId,
+            employerId,
             options.employeeStatus ?? "pending",
         ],
     );
@@ -78,23 +111,35 @@ interface MakePartnerOptions extends MakeUserOptions {
     companyDescription?: string;
     companyLocation?: string;
     siren?: string;
-    objetSocial?: string;
+    socialPurpose?: string;
     partnerStatus?: "pending" | "approved" | "rejected";
 }
 
 export async function makePartner(options: MakePartnerOptions = {}): Promise<TestUser> {
     const user = await makeUser({ ...options, role: "partner" });
+    const siren = options.siren ?? randomSiren();
+    const companyName = options.companyName ?? "ACME Corp";
+    // Un partner est toujours aussi un employeur — même règle qu'en prod (registerPartner).
+    const { rows } = await db.query(
+        `insert into companies (siren, company_name) values ($1, $2)
+         on conflict (siren) do update set company_name = excluded.company_name
+         returning company_id`,
+        [siren, companyName],
+    );
+    const companyId = rows[0].company_id;
+
     await db.query(
         `insert into partners
-           (user_id, company_name, company_description, company_location, siren, objet_social, partners_status)
-         values ($1, $2, $3, $4, $5, $6, $7)`,
+           (user_id, company_id, company_name, company_description, company_location, siren, social_purpose, partners_status)
+         values ($1, $2, $3, $4, $5, $6, $7, $8)`,
         [
             user.id,
-            options.companyName ?? "ACME Corp",
+            companyId,
+            companyName,
             options.companyDescription ?? "Vente de biens et services.",
             options.companyLocation ?? "Lille",
-            options.siren ?? String(100000000 + Math.floor(Math.random() * 899999999)),
-            options.objetSocial ?? "Commerce de détail divers.",
+            siren,
+            options.socialPurpose ?? "Commerce de détail divers.",
             options.partnerStatus ?? "pending",
         ],
     );

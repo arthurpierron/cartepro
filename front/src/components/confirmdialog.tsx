@@ -40,14 +40,14 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/50 p-4"
+      className="fixed inset-0 z-60 flex items-center justify-center bg-ink/50 p-4"
       onClick={onCancel}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
-        className="flex w-full max-w-[28rem] flex-col gap-4 border border-line bg-white p-6"
+        className="flex w-full max-w-md flex-col gap-4 border border-line bg-white p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <span id="confirm-dialog-title" className="font-marianne text-xl font-bold text-blue-deep">

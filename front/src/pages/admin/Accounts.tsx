@@ -6,34 +6,23 @@ import { ConfirmDialog } from '../../components/confirmdialog'
 import { useConfirmAction } from '../../hooks/useConfirmAction'
 import { ViewHeader } from '../../components/viewheader'
 import { compteColumns } from './columns'
-import { formatDateFr, formatSiren } from '../../lib/format'
-import { COMPTES, EMPLOYEURS_HORS_RESEAU } from './mockData'
-import { CATALOGUE } from '../../lib/catalog'
-import type { Employeur } from '../../lib/catalog'
+import { COMPTES } from './mockData'
+import { addEmployer } from '../../api/admin'
+import type { EmployerData } from '../../types/employer'
+import { InfoBanner } from '../../components/infobanner'
 
 export function ComptesView({
   onConsulter,
-  employeursCrees,
-  onCreerEmployeur,
 }: {
   onConsulter: () => void
-  employeursCrees: Employeur[]
-  onCreerEmployeur: (employeur: Employeur) => void
 }) {
+  const [createEmployer, setCreateEmployer] = useState(false);
+  const [newEmployer, setNewEmployer] = useState<EmployerData>({ companyName: '', siren: '' });
+  const [createError, setCreateError] = useState<string | null>(null);
   const [comptes, setComptes] = useState(COMPTES)
   const suspension = useConfirmAction<string>()
 
-  const [creationOuverte, setCreationOuverte] = useState(false)
-  const [nouveauNom, setNouveauNom] = useState('')
-  const [nouveauSiren, setNouveauSiren] = useState('')
-
   const compteEnSuspension = comptes.find((c) => c.identifiant === suspension.pendingId) ?? null
-
-  const tousLesEmployeurs = [...CATALOGUE, ...EMPLOYEURS_HORS_RESEAU, ...employeursCrees]
-  const sirenSaisi = nouveauSiren.replace(/\D/g, '')
-  const sirenValide = sirenSaisi.length === 9
-  const sirenDejaUtilise = sirenValide && tousLesEmployeurs.some((e) => e.siren.replace(/\D/g, '') === sirenSaisi)
-  const nomValide = nouveauNom.trim() !== ''
 
   function confirmerSuspension() {
     suspension.confirm((identifiant) => {
@@ -45,17 +34,17 @@ export function ComptesView({
     setComptes((prev) => prev.map((c) => (c.identifiant === identifiant ? { ...c, etat: 'Actif' } : c)))
   }
 
-  function creerEmployeur() {
-    onCreerEmployeur({
-      nom: nouveauNom.trim(),
-      siren: formatSiren(nouveauSiren),
-      conventionSignee: formatDateFr(new Date()),
-      salariesInscrits: 0,
-    })
-    setNouveauNom('')
-    setNouveauSiren('')
-    setCreationOuverte(false)
-  }
+  const handleSubmitNewEmployer = async () => {
+    try {
+      const data = await addEmployer(newEmployer);
+      console.log('Employeur créé avec succès:', data);
+    } catch (error) {
+      console.error('Erreur lors de la création de l\'employeur:', error);
+      setCreateError(error instanceof Error ? error.message : 'Une erreur inconnue est survenue');
+    } finally {
+      setCreateEmployer(false);
+    }
+  };
 
   return (
     <>
@@ -64,7 +53,7 @@ export function ComptesView({
         subtitle="Comptes salariés, partenaires et employeurs."
         action={
           <div className="flex flex-wrap gap-2 sm:items-center sm:gap-4">
-            <Button variant="secondary" onClick={() => setCreationOuverte(true)}>
+            <Button variant="secondary" onClick={() => setCreateEmployer(true)}>
               Nouvel employeur
             </Button>
             <Input
@@ -98,34 +87,31 @@ export function ComptesView({
       </ConfirmDialog>
 
       <ConfirmDialog
-        open={creationOuverte}
+        open={createEmployer}
         title="Nouvel employeur"
         description="Sans convention préalable : un employeur créé ici démarre à 0 salarié inscrit, à compléter au fil des rattachements."
         confirmLabel="Créer l'employeur"
         confirmVariant="primary"
-        confirmDisabled={!nomValide || !sirenValide || sirenDejaUtilise}
-        onConfirm={creerEmployeur}
-        onCancel={() => setCreationOuverte(false)}
+        onConfirm={handleSubmitNewEmployer}
+        onCancel={() => setCreateEmployer(false)}
       >
         <div className="flex flex-col gap-4">
+          {createError && (
+            <InfoBanner color='danger'>
+              {createError}
+            </InfoBanner>
+          )}
           <Input
             label="Nom de l'entreprise"
-            placeholder="Ex. : Solaris SA"
-            value={nouveauNom}
-            onChange={(e) => setNouveauNom(e.target.value)}
+            placeholder="Entreprise Dupont"
+            value={newEmployer.companyName}
+            onChange={(e) => setNewEmployer({ ...newEmployer, companyName: e.target.value })}
           />
           <Input
             label="SIREN"
-            placeholder="9 chiffres"
-            value={nouveauSiren}
-            onChange={(e) => setNouveauSiren(e.target.value)}
-            error={
-              sirenDejaUtilise
-                ? 'Ce SIREN correspond déjà à un employeur existant.'
-                : nouveauSiren.length > 0 && !sirenValide
-                  ? 'Le SIREN compte 9 chiffres.'
-                  : undefined
-            }
+            placeholder="0000000000"
+            value={newEmployer.siren}
+            onChange={(e) => setNewEmployer({ ...newEmployer, siren: e.target.value })}
           />
         </div>
       </ConfirmDialog>

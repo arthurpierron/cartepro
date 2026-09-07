@@ -1,21 +1,30 @@
 import { Button } from "../components/button";
 import { Input } from "../components/input";
+import { ViewHeader } from "../components/viewheader";
 
 function ForgotPassword() {
 	return (
-		<div className="min-h-full p-10 font-marianne">
-			<h1 className="text-2xl font-bold mb-4">Mot de passe oublié</h1>
-			<p className="mb-4">Entrez votre adresse e-mail pour recevoir un lien de réinitialisation de votre mot de passe.</p>
+		<div className="w-full lg:w-5/6">
+			<div className="p-10 flex flex-col gap-6">
+			<ViewHeader
+				title="Mot de passe oublié"
+				subtitle="Entrez votre adresse e-mail pour recevoir un lien de réinitialisation de votre mot de passe."
+			/>
 			<Input
 				label="Courriel"
 				id="email"
 				name="email"
 				type="email"
-				placeholder="Courriel"
+				placeholder="jean.dupont@example.com"
 			/>
-			<Button variant='primary'>
+			<Button
+				variant='primary'
+				onClick={() => { /* TODO: handle password reset */ }}
+				className="self-end"
+			>
 				Envoyer le lien
 			</Button>
+			</div>
 		</div>
 	);
 }

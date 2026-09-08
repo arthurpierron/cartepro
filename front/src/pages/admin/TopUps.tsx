@@ -9,10 +9,11 @@ import { InfoBanner } from '../../components/infobanner'
 import { beneficiaryColumns } from './columns'
 import type { CreditState } from './columns'
 import { formatEuros, formatSiren } from '../../lib/format'
-import { AMOUNT_TIERS } from './mockData'
 import { creditEmployee, fetchCompanies, fetchCompanyEmployees, fetchEmployeeBalance } from '../../api/admin'
 import { ApiError } from '../../api/client'
 import type { Beneficiary } from './types'
+
+const AMOUNT_TIERS = [80, 120, 150]
 
 interface EmployerOption {
   id: string

@@ -1,11 +1,19 @@
 import { useState } from 'react'
 import { SpaceNav } from '../components/spacenav'
-import { NAV_ITEMS } from './employee/mockData'
 import type { EmployeeView } from './employee/types'
 import { Dashboard } from './employee/Dashboard'
 import { Pay } from './employee/Pay'
 import { History } from './employee/History'
 import { Partners } from './employee/Partners'
+import { Account } from './employee/Account'
+
+const NAV_ITEMS: { key: EmployeeView; label: string }[] = [
+  { key: 'dashboard', label: 'Tableau de bord' },
+  { key: 'pay', label: 'Payer' },
+  { key: 'history', label: 'Historique' },
+  { key: 'partners', label: 'Partenaires' },
+  { key: 'account', label: 'Mon compte' },
+]
 
 function Employee() {
   const [view, setView] = useState<EmployeeView>('dashboard')
@@ -20,6 +28,7 @@ function Employee() {
         {view === 'pay' && <Pay />}
         {view === 'history' && <History />}
         {view === 'partners' && <Partners />}
+        {view === 'account' && <Account />}
       </main>
     </div>
   )

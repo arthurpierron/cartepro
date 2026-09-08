@@ -1,11 +1,17 @@
 import { useState } from 'react'
 import { SpaceNav } from '../components/spacenav'
-import { NAV_ITEMS } from './partner/mockData'
 import type { PartnerView } from './partner/types'
 import { EncaisserView } from './partner/EncaisserView'
 import { TableauBordView } from './partner/TableauBordView'
 import { Account } from './partner/Account'
 import { Partners } from './employee/Partners'
+
+const NAV_ITEMS: { key: PartnerView; label: string }[] = [
+  { key: 'cashIn', label: 'Encaisser' },
+  { key: 'dashboard', label: 'Tableau de bord' },
+  { key: 'account', label: 'Mon compte' },
+  { key: 'partners', label: 'Catalogue du réseau' },
+]
 
 function Partner() {
   const [view, setView] = useState<PartnerView>('cashIn')

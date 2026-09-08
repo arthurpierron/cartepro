@@ -1,6 +1,14 @@
 import { formatDateFr } from './format'
 import type { Bracket, Period } from '../pages/partner/types'
 
+/** Libellés du sélecteur de période — partagé entre le dashboard admin et
+ * le dashboard partenaire (les deux appellent GET .../stats?periode=). */
+export const PERIODS: { key: Period; label: string }[] = [
+  { key: 'mois', label: 'Mois' },
+  { key: 'trimestre', label: 'Trimestre' },
+  { key: 'annee', label: 'Année' },
+]
+
 /** Une ligne du `breakdown` renvoyé par GET /admin/stats et GET /partner/stats. */
 export interface StatsBreakdownBucket {
   from: string

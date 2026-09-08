@@ -1,6 +1,6 @@
 import type { StateColor } from '../../components/stateLabel'
 
-export type EmployeeView = 'dashboard' | 'pay' | 'history' | 'partners'
+export type EmployeeView = 'dashboard' | 'pay' | 'history' | 'partners' | 'account'
 
 export type EmployeeTransactionStatus = 'Validée' | 'Refusée'
 

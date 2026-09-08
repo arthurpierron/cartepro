@@ -94,19 +94,6 @@ export interface PartnerAccountUpdate {
   socialPurpose?: string
 }
 
-export type TopUpStatus = 'Virement reçu' | 'En attente de virement'
-
-export const TOPUP_STATUS_COLOR: Record<TopUpStatus, StateColor> = {
-  'Virement reçu': 'success',
-  'En attente de virement': 'warning',
-}
-
-export interface OngoingTopUp {
-  employer: string
-  status: TopUpStatus
-  amount: string
-}
-
 export interface Beneficiary {
   id: string
   name: string

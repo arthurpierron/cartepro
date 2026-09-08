@@ -1,6 +1,7 @@
 import "dotenv/config";
 import argon2 from "argon2";
 import pg from "pg";
+import { recordAuditLog } from "./lib/audit-log.mjs";
 
 const SEED_ADMIN_EMAIL = "seed-admin@cartepro.local";
 const SEED_ADMIN_PASSWORD = "seed-admin-password-1234";
@@ -23,30 +24,85 @@ async function ensureSeedAdmin(client) {
   return rows[0].id;
 }
 
-async function seedEmployee(client, employee, passwordHash) {
-  const { rows: companyRows } = await client.query(
-    "select company_id from companies where siren = $1",
-    [employee.employerSiren],
-  );
-  if (companyRows.length === 0) {
-    throw new Error(`Partenaire introuvable pour le SIREN ${employee.employerSiren}`);
+async function seedEmployee(client, employee, adminId, passwordHash) {
+  await client.query("begin");
+  try {
+    const { rows: companyRows } = await client.query(
+      "select company_id from companies where siren = $1",
+      [employee.employerSiren],
+    );
+    if (companyRows.length === 0) {
+      throw new Error(`Partenaire introuvable pour le SIREN ${employee.employerSiren}`);
+    }
+
+    const { rows: userRows } = await client.query(
+      `insert into users (email, password_hash, role)
+       values ($1, $2, 'employee')
+       on conflict (email) do nothing
+       returning id`,
+      [employee.email, passwordHash],
+    );
+    let employeeId = userRows[0]?.id;
+
+    if (employeeId) {
+      await client.query(
+        `insert into employees (user_id, first_name, last_name, employer_id, employee_status)
+         values ($1, $2, $3, $4, 'approved')
+         on conflict (user_id) do nothing`,
+        [employeeId, employee.firstName, employee.lastName, companyRows[0].company_id],
+      );
+    } else {
+      const { rows: existingEmployeeRows } = await client.query(
+        "select id from users where email = $1 and role = 'employee'",
+        [employee.email],
+      );
+      employeeId = existingEmployeeRows[0]?.id;
+    }
+
+    if (!employeeId) {
+      throw new Error(`Salarié introuvable pour l'adresse ${employee.email}`);
+    }
+
+    if (employee.firstTopUp > 0) {
+      const { rows: existingTopUpRows } = await client.query(
+        `select 1
+         from audit_log
+         where action = 'employee.credit'
+           and target_id = $1
+           and payload ->> 'reason' = 'seed-first-top-up'
+         limit 1`,
+        [employeeId],
+      );
+
+      if (existingTopUpRows.length === 0) {
+        const { rows: transactionRows } = await client.query(
+          `insert into transactions (employee_id, amount_cents, type)
+           values ($1, $2, 'credit')
+           returning id`,
+          [employeeId, employee.firstTopUp],
+        );
+
+        await recordAuditLog(client, {
+          actorId: adminId,
+          actorRole: "admin",
+          action: "employee.credit",
+          targetType: "employee",
+          targetId: employeeId,
+          payload: {
+            amountCents: employee.firstTopUp,
+            transactionId: transactionRows[0].id,
+            reason: "seed-first-top-up",
+          },
+        });
+      }
+    }
+
+    await client.query("commit");
+    return Boolean(userRows[0]);
+  } catch (err) {
+    await client.query("rollback");
+    throw err;
   }
-
-  const { rows: userRows } = await client.query(
-    `insert into users (email, password_hash, role)
-     values ($1, $2, 'employee')
-     on conflict (email) do nothing
-     returning id`,
-    [employee.email, passwordHash],
-  );
-  if (userRows.length === 0) return false;
-
-  await client.query(
-    `insert into employees (user_id, first_name, last_name, employer_id, employee_status)
-     values ($1, $2, $3, $4, 'approved')`,
-    [userRows[0].id, employee.firstName, employee.lastName, companyRows[0].company_id],
-  );
-  return true;
 }
 
 async function seedPartner(client, partner, adminId, passwordHash) {
@@ -113,10 +169,10 @@ async function seedPartners(client, adminId, passwordHash) {
   return created;
 }
 
-async function seedEmployees(client, passwordHash) {
+async function seedEmployees(client, adminId, passwordHash) {
   let created = 0;
   for (const employee of EMPLOYEES) {
-    if (await seedEmployee(client, employee, passwordHash)) created += 1;
+    if (await seedEmployee(client, employee, adminId, passwordHash)) created += 1;
   }
   return created;
 }
@@ -137,7 +193,7 @@ async function main() {
     const employeePasswordHash = await argon2.hash(SEED_EMPLOYEE_PASSWORD, { type: argon2.argon2id });
 
     const created = await seedPartners(client, adminId, partnerPasswordHash);
-    const employeesCreated = await seedEmployees(client, employeePasswordHash);
+    const employeesCreated = await seedEmployees(client, adminId, employeePasswordHash);
 
     console.log(
       `seed-partners: ${created} partner(s) created, ${PARTNERS.length - created} already present, ` +

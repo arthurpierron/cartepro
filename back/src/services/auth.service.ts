@@ -50,9 +50,10 @@ export interface RegisterPartnerInput {
     companyName: string;
     companyTag?: string;
     companyDescription: string;
-    companyLocation: string;
+    location: string;
     siren: string;
     socialPurpose: string;
+    category: string;
 }
 
 export async function findUserByEmail(
@@ -168,17 +169,18 @@ export async function registerPartner(input: RegisterPartnerInput): Promise<Publ
         );
         const user = rows[0];
         await client.query(
-            `insert into partners (user_id, company_id, company_name, company_tag, company_description, company_location, siren, social_purpose)
-             values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+            `insert into partners (user_id, company_id, company_name, company_tag, company_description, location, siren, social_purpose, category)
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
             [
                 user.id,
                 companyId,
                 input.companyName,
                 input.companyTag ?? null,
                 input.companyDescription,
-                input.companyLocation,
+                input.location,
                 input.siren,
                 input.socialPurpose,
+                input.category,
             ],
         );
         await client.query("commit");

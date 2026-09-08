@@ -11,6 +11,7 @@ beforeEach(resetDb);
 const LOGIN = "/api/v1/auth/login";
 const COMPANIES = "/api/v1/admin/companies";
 const EMPLOYEES = "/api/v1/admin/employees";
+const PARTNERS = "/api/v1/admin/partners";
 const USERS = "/api/v1/admin/users";
 
 async function loginAs(email: string, password: string) {
@@ -147,6 +148,103 @@ test("POST /admin/employees/:id/credit — montant invalide → 400", async () =
     const agent = await loginAs(admin.email, admin.password);
     const res = await agent.post(`${EMPLOYEES}/${employee.id}/credit`).send({ amountCents: -100 });
     assert.equal(res.status, 400);
+});
+
+test("GET /admin/partners — sans session → 401", async () => {
+    const res = await request(app).get(PARTNERS);
+    assert.equal(res.status, 401);
+});
+
+test("GET /admin/partners?status=pending — liste les demandes en attente avec SIREN et objet social", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    await makePartner({
+        email: "pending@example.test",
+        companyName: "Nouvelle Enseigne",
+        siren: "812456789",
+        socialPurpose: "Commerce de détail.",
+        partnerStatus: "pending",
+    });
+    await makePartner({ email: "approved@example.test", partnerStatus: "approved" });
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.get(`${PARTNERS}?status=pending`);
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.length, 1);
+    assert.equal(res.body[0].companyName, "Nouvelle Enseigne");
+    assert.equal(res.body[0].siren, "812456789");
+    assert.equal(res.body[0].socialPurpose, "Commerce de détail.");
+});
+
+test("POST /admin/partners/:id/approve — sans motif → 422 (pas de validation en un clic)", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const partner = await makePartner({ email: "partner@example.test" });
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.post(`${PARTNERS}/${partner.id}/approve`).send({});
+    assert.equal(res.status, 422);
+});
+
+test("POST /admin/partners/:id/approve — approuve et journalise la décision", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const partner = await makePartner({ email: "partner@example.test", siren: "812456789" });
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent
+        .post(`${PARTNERS}/${partner.id}/approve`)
+        .send({ motif: "Dossier complet, SIREN vérifié." });
+    assert.equal(res.status, 204);
+
+    const { rows } = await db.query(
+        "select partners_status from partners where user_id = $1",
+        [partner.id],
+    );
+    assert.equal(rows[0].partners_status, "approved");
+
+    const { rows: validations } = await db.query(
+        "select agent_id, decision, motif from partner_validations where partner_id = $1",
+        [partner.id],
+    );
+    assert.equal(validations.length, 1);
+    assert.equal(validations[0].agent_id, admin.id);
+    assert.equal(validations[0].decision, "approved");
+    assert.equal(validations[0].motif, "Dossier complet, SIREN vérifié.");
+});
+
+test("POST /admin/partners/:id/reject — rejette et journalise la décision", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const partner = await makePartner({ email: "partner@example.test" });
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent
+        .post(`${PARTNERS}/${partner.id}/reject`)
+        .send({ motif: "SIREN introuvable au registre." });
+    assert.equal(res.status, 204);
+
+    const { rows } = await db.query(
+        "select partners_status from partners where user_id = $1",
+        [partner.id],
+    );
+    assert.equal(rows[0].partners_status, "rejected");
+});
+
+test("POST /admin/partners/:id/approve — connecté en tant que salarié → 403", async () => {
+    const employee = await makeEmployee({ email: "employee@example.test", password: "passphrase-employee", employeeStatus: "approved" });
+    const partner = await makePartner({ email: "partner@example.test" });
+
+    const agent = await loginAs(employee.email, employee.password);
+    const res = await agent.post(`${PARTNERS}/${partner.id}/approve`).send({ motif: "peu importe" });
+    assert.equal(res.status, 403);
+});
+
+test("POST /admin/partners/:id/approve — id inconnu → 404", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const agent = await loginAs(admin.email, admin.password);
+
+    const res = await agent
+        .post(`${PARTNERS}/00000000-0000-0000-0000-000000000000/approve`)
+        .send({ motif: "peu importe" });
+    assert.equal(res.status, 404);
 });
 
 test("GET /admin/users — sans session → 401", async () => {

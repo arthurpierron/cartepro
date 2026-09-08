@@ -8,8 +8,11 @@ import {
     AlreadyInStatusError,
     EmployeeNotFoundError,
     listEmployees as listEmployeesForReview,
+    listPartners as listPartnersForReview,
     listUsers,
+    PartnerNotFoundError,
     setEmployeeApproval,
+    setPartnerApproval,
     setUserStatus,
     UserNotFoundError,
     type AdminAccountStatus,
@@ -92,6 +95,50 @@ export function approveEmployee(req: Request, res: Response, next: NextFunction)
 
 export function rejectEmployee(req: Request, res: Response, next: NextFunction) {
     return decideEmployee(req, res, next, "rejected");
+}
+
+export async function listPartners(req: Request, res: Response, next: NextFunction) {
+    const status = req.query.status;
+    if (status !== undefined && !VALID_STATUSES.includes(status as string)) {
+        return next(badRequest("status doit être pending, approved ou rejected"));
+    }
+    try {
+        const filter: { status?: "pending" | "approved" | "rejected" } = {};
+        if (status !== undefined) filter.status = status as "pending" | "approved" | "rejected";
+        const partners = await listPartnersForReview(filter);
+        res.json(partners);
+    } catch (err) {
+        next(err);
+    }
+}
+
+async function decidePartner(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+    decision: "approved" | "rejected",
+) {
+    const motif = typeof req.body?.motif === "string" ? req.body.motif.trim() : "";
+    if (motif === "") {
+        return next(unprocessable("motif est requis — pas de validation en un clic"));
+    }
+    try {
+        await setPartnerApproval(req.params.id as string, decision, req.session.userId!, motif);
+        res.status(204).end();
+    } catch (err) {
+        if (err instanceof PartnerNotFoundError) {
+            return next(notFound("Aucun partenaire trouvé"));
+        }
+        next(err);
+    }
+}
+
+export function approvePartner(req: Request, res: Response, next: NextFunction) {
+    return decidePartner(req, res, next, "approved");
+}
+
+export function rejectPartner(req: Request, res: Response, next: NextFunction) {
+    return decidePartner(req, res, next, "rejected");
 }
 
 export async function creditEmployeeBalance(req: Request, res: Response, next: NextFunction) {

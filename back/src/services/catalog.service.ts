@@ -1,23 +1,25 @@
 import { db } from "../config/database";
 import type { PageParams } from "../lib/pagination";
 
+// Catégorie fixe (enum partner_category en base) — liste arrêtée par le
+// cahier des charges, pas une table éditable. Garder synchronisé avec
+// init.sql si jamais elle change.
+export const PARTNER_CATEGORIES = ["Restauration", "Alimentation", "Culture", "Santé", "Mobilité", "Sport"];
+
 export interface CategoryDTO {
-    id: string;
     nom: string;
 }
 
-/** Toutes les catégories, triées par nom. Liste courte, pas de pagination. */
-export async function listCategories(): Promise<CategoryDTO[]> {
-    const { rows } = await db.query("select id, name from categories order by name");
-    return rows.map((r) => ({ id: r.id, nom: r.name }));
+export function listCategories(): CategoryDTO[] {
+    return PARTNER_CATEGORIES.map((nom) => ({ nom }));
 }
 
-export type CatalogEtat = "approved" | "pending" | "suspended";
+export type CatalogEtat = "approved" | "pending" | "suspended" | "archived";
 
 export interface CatalogItemDTO {
     nom: string;
-    secteur: string | null;
-    commune: string;
+    secteur: string;
+    region: string;
     etat: CatalogEtat;
 }
 
@@ -30,6 +32,7 @@ export interface CatalogFilters {
 const ETAT_SQL = `
     case
         when u.user_status = 'suspended' then 'suspended'
+        when p.partners_status = 'archived' then 'archived'
         when p.partners_status = 'approved' then 'approved'
         else 'pending'
     end
@@ -52,7 +55,7 @@ export async function listCatalog(
     }
     if (filters.secteur) {
         params.push(filters.secteur);
-        conditions.push(`(c.id::text = $${params.length} or c.name = $${params.length})`);
+        conditions.push(`p.category = $${params.length}`);
     }
     if (filters.q) {
         params.push(`%${filters.q}%`);
@@ -62,7 +65,6 @@ export async function listCatalog(
     const fromClause = `
         from partners p
         join users u on u.id = p.user_id
-        left join categories c on c.id = p.category_id
         ${where}
     `;
 
@@ -70,7 +72,7 @@ export async function listCatalog(
 
     const listParams = [...params, limit, offset];
     const { rows } = await db.query(
-        `select p.company_name as nom, c.name as secteur, p.company_location as commune,
+        `select p.company_name as nom, p.category as secteur, p.location as region,
                 ${ETAT_SQL} as etat
          ${fromClause}
          order by p.company_name
@@ -79,7 +81,7 @@ export async function listCatalog(
     );
 
     return {
-        data: rows.map((r) => ({ nom: r.nom, secteur: r.secteur, commune: r.commune, etat: r.etat })),
+        data: rows.map((r) => ({ nom: r.nom, secteur: r.secteur, region: r.region, etat: r.etat })),
         total: countRows[0].total,
     };
 }

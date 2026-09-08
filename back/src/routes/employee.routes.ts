@@ -3,11 +3,12 @@
 // "me" serait capturé comme un id.
 
 import { Router } from "express";
-import { generateQrCode, getBalance, getBalanceById, getTransactions } from "../controllers/employee.controller";
+import { generateQrCode, getBalance, getBalanceById, getTransactions, updateMe } from "../controllers/employee.controller";
 import { authenticated } from "../middleware/auth.middleware";
 
 export const employeeRouter = Router();
 
+employeeRouter.patch("/me", ...authenticated("employee"), updateMe);
 employeeRouter.post("/me/qr-code", ...authenticated("employee"), generateQrCode);
 employeeRouter.get("/me/balance", ...authenticated("employee"), getBalance);
 employeeRouter.get("/me/transactions", ...authenticated("employee"), getTransactions);

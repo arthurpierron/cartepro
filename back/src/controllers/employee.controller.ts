@@ -9,8 +9,11 @@ import {
     getEmployeeBalanceById,
     listEmployeeTransactions,
 } from "../services/transaction.service";
+import { updateEmployeeProfile } from "../services/admin.service";
 import { pageParams, paginate } from "../lib/pagination";
-import { notFound } from "../lib/http-error";
+import { badRequest, conflict, notFound } from "../lib/http-error";
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function generateQrCode(req: Request, res: Response) {
     const employeeId = req.session.userId!;
@@ -45,6 +48,31 @@ export async function getTransactions(req: Request, res: Response, next: NextFun
         const { data, total } = await listEmployeeTransactions(req.session.userId!, params);
         res.json(paginate(data, total, params));
     } catch (err) {
+        next(err);
+    }
+}
+
+/** Auto-édition salarié : seul l'email (identifiant de connexion) est
+ * modifiable ici — prénom/nom/employeur restent du ressort de l'admin, cf.
+ * updateEmployeeProfile / PATCH /admin/employees/:id. */
+export async function updateMe(req: Request, res: Response, next: NextFunction) {
+    const body = req.body ?? {};
+    if (typeof body.email !== "string" || !EMAIL_RE.test(body.email)) {
+        return next(badRequest("email invalide"));
+    }
+
+    try {
+        const profile = await updateEmployeeProfile(
+            req.session.userId!,
+            { email: body.email },
+            { actorId: req.session.userId!, actorRole: "employee" },
+            req.ip,
+        );
+        res.json(profile);
+    } catch (err) {
+        if (typeof err === "object" && err !== null && "code" in err && (err as { code: string }).code === "23505") {
+            return next(conflict("Un compte existe déjà avec cet email"));
+        }
         next(err);
     }
 }

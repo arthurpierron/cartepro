@@ -133,17 +133,24 @@ const EMPLOYEE_COLUMN_BY_FIELD: Record<string, string> = {
     employerId: "employer_id",
 };
 
+export interface EmployeeProfileUpdateActor {
+    actorId: string;
+    actorRole: "employee" | "admin";
+}
+
 /**
- * Champs mutables d'une fiche salarié, côté admin uniquement (pas d'auto-
- * édition salarié pour l'instant). employee_status n'est délibérément pas
- * ici — même raison que partners_status côté partenaire (cf.
- * partner.service.ts) : c'est une décision du circuit d'approbation
- * (setEmployeeApproval), pas un champ de fiche à modifier au fil de l'eau.
+ * Champs mutables d'une fiche salarié. Partagé entre PATCH /employees/me
+ * (le salarié ne peut y passer que email, filtré au niveau du contrôleur) et
+ * PATCH /admin/employees/:id (admin, tous les champs) — même principe que
+ * updatePartnerProfile côté partenaire. employee_status n'est délibérément
+ * pas ici — même raison que partners_status côté partenaire : c'est une
+ * décision du circuit d'approbation (setEmployeeApproval), pas un champ de
+ * fiche à modifier au fil de l'eau.
  */
 export async function updateEmployeeProfile(
     userId: string,
     input: UpdateEmployeeProfileInput,
-    agentUserId: string,
+    actor: EmployeeProfileUpdateActor,
     ip?: string,
 ): Promise<EmployeeDetail> {
     const client = await db.connect();
@@ -175,8 +182,8 @@ export async function updateEmployeeProfile(
 
         await recordAuditLog(
             {
-                actorId: agentUserId,
-                actorRole: "admin",
+                actorId: actor.actorId,
+                actorRole: actor.actorRole,
                 action: "account.update",
                 targetType: "user",
                 targetId: userId,

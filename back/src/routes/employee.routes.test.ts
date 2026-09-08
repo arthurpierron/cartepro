@@ -10,6 +10,7 @@ after(closeDb);
 beforeEach(resetDb);
 
 const LOGIN = "/api/v1/auth/login";
+const ME = "/api/v1/employees/me";
 const QR_CODE = "/api/v1/employees/me/qr-code";
 const BALANCE = "/api/v1/employees/me/balance";
 const TRANSACTIONS = "/api/v1/employees/me/transactions";
@@ -51,6 +52,79 @@ test("POST /me/qr-code — salarié connecté → renvoie un QR signé", async (
     assert.equal(res.body.expiresIn, 5 * 60);
     assert.match(res.body.qrImage, /^data:image\/png;base64,/);
     assert.match(res.body.code, /^\d{8}$/);
+});
+
+test("PATCH /me — sans session → 401", async () => {
+    const res = await request(app).patch(ME).send({ email: "new@example.test" });
+    assert.equal(res.status, 401);
+});
+
+test("PATCH /me — met à jour l'email, journalise", async () => {
+    const employee = await makeEmployee({
+        email: "old@example.test",
+        password: "passphrase-employee",
+        employeeStatus: "approved",
+    });
+    const agent = await loginAs(employee.email, employee.password);
+
+    const res = await agent.patch(ME).send({ email: "new@example.test" });
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.email, "new@example.test");
+
+    // le changement est bien persisté, pas juste renvoyé
+    const { rows: users } = await db.query("select email from users where id = $1", [employee.id]);
+    assert.equal(users[0].email, "new@example.test");
+
+    const { rows } = await db.query(
+        "select actor_id, actor_role, action, target_type, payload from audit_log where actor_id = $1",
+        [employee.id],
+    );
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].actor_role, "employee");
+    assert.equal(rows[0].action, "account.update");
+    assert.equal(rows[0].target_type, "user");
+    assert.equal(rows[0].payload.email, "new@example.test");
+});
+
+test("PATCH /me — email invalide → 400", async () => {
+    const employee = await makeEmployee({
+        email: "employee@example.test",
+        password: "passphrase-employee",
+        employeeStatus: "approved",
+    });
+    const agent = await loginAs(employee.email, employee.password);
+
+    const res = await agent.patch(ME).send({ email: "pas-un-email" });
+    assert.equal(res.status, 400);
+});
+
+test("PATCH /me — email déjà utilisé → 409", async () => {
+    await makeEmployee({ email: "prise@example.test" });
+    const employee = await makeEmployee({
+        email: "employee@example.test",
+        password: "passphrase-employee",
+        employeeStatus: "approved",
+    });
+    const agent = await loginAs(employee.email, employee.password);
+
+    const res = await agent.patch(ME).send({ email: "prise@example.test" });
+    assert.equal(res.status, 409);
+});
+
+test("PATCH /me — firstName dans le body est ignoré (seul l'email est modifiable en auto-édition)", async () => {
+    const employee = await makeEmployee({
+        email: "employee@example.test",
+        password: "passphrase-employee",
+        firstName: "Jean",
+        employeeStatus: "approved",
+    });
+    const agent = await loginAs(employee.email, employee.password);
+
+    const res = await agent.patch(ME).send({ email: "nouveau@example.test", firstName: "Paul" });
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.firstName, "Jean");
 });
 
 test("GET /me/balance — sans session → 401", async () => {

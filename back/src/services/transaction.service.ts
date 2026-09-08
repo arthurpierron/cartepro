@@ -493,6 +493,7 @@ export interface AdminTransactionStats {
     to: string;
     creditsGivenCents: number;
     creditsConsumedCents: number;
+    breakdown: StatsBreakdownBucket[];
 }
 
 /**
@@ -500,6 +501,8 @@ export interface AdminTransactionStats {
  * salariés) et crédits consommés (dépenses salariés chez les partenaires),
  * sur la période calendaire en cours, plateforme entière (pas un salarié ou
  * un partenaire en particulier — cf. getTransactionStats pour ce cas-là).
+ * breakdown agrège les encaissements de TOUS les partenaires (getBreakdown
+ * appelée avec partnerId=null) — le graphique admin, réseau entier.
  */
 export async function getAdminTransactionStats(period: StatsPeriod): Promise<AdminTransactionStats> {
     const { from, to } = periodBounds(period, new Date());
@@ -511,11 +514,13 @@ export async function getAdminTransactionStats(period: StatsPeriod): Promise<Adm
          where created_at >= $1 and created_at < $2`,
         [from, to],
     );
+    const breakdown = await getBreakdown(period, from, to, null);
     return {
         periode: period,
         from: from.toISOString(),
         to: to.toISOString(),
         creditsGivenCents: Number(rows[0].credits_given),
         creditsConsumedCents: Number(rows[0].credits_consumed),
+        breakdown,
     };
 }

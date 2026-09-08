@@ -99,6 +99,33 @@ test("GET /admin/stats?periode=trimestre — 200, réponse bien formée", async 
     assert.equal(res.body.creditsConsumedCents, 0);
     assert.equal(res.body.partnersTotal, 0);
     assert.equal(res.body.employeesTotal, 0);
+    assert.equal(res.body.breakdown.length, 3);
+    assert.ok(res.body.breakdown.every((b: { totalCents: number; count: number }) => b.totalCents === 0 && b.count === 0));
+});
+
+test("GET /admin/stats?periode=mois — breakdown agrège les encaissements de tous les partenaires", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const employee = await makeEmployee({ email: "employee@example.test", employeeStatus: "approved" });
+    const partnerA = await makePartner({ email: "partner-a@example.test", partnerStatus: "approved" });
+    const partnerB = await makePartner({ email: "partner-b@example.test", partnerStatus: "approved" });
+
+    await db.query(
+        `insert into transactions (employee_id, partner_id, amount_cents, type, created_at)
+         values ($1, $2, 1000, 'debit', now())`,
+        [employee.id, partnerA.id],
+    );
+    await db.query(
+        `insert into transactions (employee_id, partner_id, amount_cents, type, created_at)
+         values ($1, $2, 2500, 'debit', now())`,
+        [employee.id, partnerB.id],
+    );
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.get(`${STATS}?periode=mois`);
+
+    assert.equal(res.status, 200);
+    const sumCents = res.body.breakdown.reduce((acc: number, b: { totalCents: number }) => acc + b.totalCents, 0);
+    assert.equal(sumCents, 3500);
 });
 
 test("POST /admin/companies — sans session → 401", async () => {

@@ -13,26 +13,13 @@ export interface PartnerTransaction {
   status: TransactionStatus
 }
 
-export type Period = 'month' | 'quarter' | 'year'
+export type Period = 'mois' | 'trimestre' | 'annee'
 
 export interface Bracket {
   label: string
   period: string
   count: number
   amount: number
-}
-
-export interface PeriodStats {
-  title: string
-  amountReceived: number
-  evolution: string
-  transactions: number
-  pace: string
-  averageBasket: number
-  paidOut: number
-  remaining: number
-  granularity: string
-  brackets: Bracket[]
 }
 
 export interface Establishment {

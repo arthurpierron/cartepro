@@ -1,7 +1,8 @@
 import { api } from './client'
 import { formatDateFr } from '../lib/format'
 import { triggerCsvDownload } from '../lib/csv'
-import type { AgreementStatus, Establishment, PartnerTransaction, TransactionStatus } from '../pages/partner/types'
+import type { StatsBreakdownBucket } from '../lib/statsBreakdown'
+import type { AgreementStatus, Establishment, Period, PartnerTransaction, TransactionStatus } from '../pages/partner/types'
 
 /** What `GET /api/v1/partner/me` returns (see back/src/services/partner.service.ts, PartnerMeProfile). */
 interface PartnerMeApiResponse {
@@ -101,4 +102,19 @@ export async function fetchPartnerTransactions(page: number): Promise<{ transact
 export async function downloadPartnerTransactionsCsv(filename: string): Promise<void> {
   const response = await api.get<string>('/partner/transactions.csv', { responseType: 'text' })
   triggerCsvDownload(filename, response.data)
+}
+
+/** What `GET /api/v1/partner/stats` returns (see back/transaction.service: getTransactionStats). */
+export interface PartnerStats {
+  periode: Period
+  from: string
+  to: string
+  totalCents: number
+  count: number
+  breakdown: StatsBreakdownBucket[]
+}
+
+export async function fetchPartnerStats(periode: Period): Promise<PartnerStats> {
+  const response = await api.get<PartnerStats>('/partner/stats', { params: { periode } })
+  return response.data
 }

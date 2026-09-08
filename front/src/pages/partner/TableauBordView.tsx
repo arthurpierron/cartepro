@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '../../components/button'
 import { Chip } from '../../components/chip'
 import { DataTable } from '../../components/datatable'
@@ -6,22 +6,60 @@ import { KpiCard } from '../../components/kpicard'
 import { ViewHeader } from '../../components/viewheader'
 import { downloadCsv } from '../../lib/csv'
 import { formatEuros, formatNumber } from '../../lib/format'
+import { granularityLabel, periodRangeLabel, toBrackets } from '../../lib/statsBreakdown'
+import { fetchPartnerStats } from '../../api/partner'
+import { ApiError } from '../../api/client'
 import { PeriodChart } from './PeriodChart'
 import { bracketColumns } from './columns'
-import { PERIODS, STATS_BY_PERIOD } from './mockData'
+import { PERIODS } from './mockData'
+import type { PartnerStats } from '../../api/partner'
 import type { Period } from './types'
 
-export function TableauBordView() {
-  const [period, setPeriod] = useState<Period>('month')
+type StatsState =
+  | { status: 'loading' }
+  | { status: 'ready'; stats: PartnerStats }
+  | { status: 'error'; message: string }
 
-  const stats = STATS_BY_PERIOD[period]
-  const maxAmount = Math.max(...stats.brackets.map((b) => b.amount))
+export function TableauBordView() {
+  const [period, setPeriod] = useState<Period>('mois')
+  const [statsState, setStatsState] = useState<StatsState>({ status: 'loading' })
+
+  useEffect(() => {
+    setStatsState({ status: 'loading' })
+    fetchPartnerStats(period)
+      .then((stats) => setStatsState({ status: 'ready', stats }))
+      .catch((err: unknown) => {
+        const message = err instanceof ApiError ? err.message : "Les statistiques n'ont pas pu être chargées."
+        setStatsState({ status: 'error', message })
+      })
+  }, [period])
+
+  if (statsState.status === 'error') {
+    return (
+      <div className="font-serif border border-danger bg-danger-light p-8 text-center text-base text-danger">
+        {statsState.message}
+      </div>
+    )
+  }
+
+  // Le fetch d'une nouvelle période passe par un effet (donc après le rendu qui suit le clic) :
+  // sans ce garde, une frame de transition afficherait les anciennes données avec la nouvelle
+  // granularité, produisant des libellés de bracket en double.
+  if (statsState.status !== 'ready' || statsState.stats.periode !== period) {
+    return <div className="font-serif p-8 text-center text-base text-slate">Chargement des statistiques…</div>
+  }
+
+  const { stats } = statsState
+  const granularity = granularityLabel(period)
+  const brackets = toBrackets(stats.breakdown, period)
+  const maxAmount = brackets.length > 0 ? Math.max(...brackets.map((b) => b.amount)) : 0
+  const averageBasket = stats.count > 0 ? stats.totalCents / stats.count / 100 : 0
 
   function exportCsv() {
     downloadCsv(
       `tableau-de-bord-${period}.csv`,
       ['Période', 'Transactions', 'Montant (€)'],
-      stats.brackets.map((b) => [b.period, b.count, b.amount.toFixed(2).replace('.', ',')]),
+      brackets.map((b) => [b.period, b.count, b.amount.toFixed(2).replace('.', ',')]),
     )
   }
 
@@ -29,7 +67,7 @@ export function TableauBordView() {
     <>
       <ViewHeader
         title="Tableau de bord financier"
-        subtitle={stats.title}
+        subtitle={periodRangeLabel(stats.from, stats.to)}
         action={
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex gap-2">
@@ -45,23 +83,17 @@ export function TableauBordView() {
           </div>
         }
       />
-      <div className="grid grid-cols-1 gap-px border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
-        <KpiCard label="Montant reçu" value={formatEuros(stats.amountReceived)} caption={stats.evolution} monetary />
-        <KpiCard label="Transactions" value={formatNumber(stats.transactions)} caption={stats.pace} />
-        <KpiCard label="Panier moyen" value={formatEuros(stats.averageBasket)} caption="Par transaction" monetary />
-        <KpiCard
-          label="Versé sur compte"
-          value={formatEuros(stats.paidOut)}
-          caption={`Reste ${formatEuros(stats.remaining)} à verser`}
-          monetary
-        />
+      <div className="grid grid-cols-1 gap-px border border-line bg-line sm:grid-cols-3">
+        <KpiCard label="Montant reçu" value={formatEuros(stats.totalCents / 100)} caption="Sur la période" monetary />
+        <KpiCard label="Transactions" value={formatNumber(stats.count)} caption="Sur la période" />
+        <KpiCard label="Panier moyen" value={formatEuros(averageBasket)} caption="Par transaction" monetary />
       </div>
 
       <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-2">
-        <PeriodChart brackets={stats.brackets} granularity={stats.granularity} />
+        <PeriodChart brackets={brackets} granularity={granularity} />
         <div className="flex flex-col gap-4">
-          <span className="font-sans text-xl font-bold text-blue-deep">Détail par {stats.granularity}</span>
-          <DataTable columns={bracketColumns(maxAmount)} data={stats.brackets} rowKey={(b) => b.label} />
+          <span className="font-sans text-xl font-bold text-blue-deep">Détail par {granularity}</span>
+          <DataTable columns={bracketColumns(maxAmount)} data={brackets} rowKey={(b) => b.label} />
         </div>
       </div>
     </>

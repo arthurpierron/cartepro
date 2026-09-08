@@ -9,6 +9,8 @@ import type {
   EmployerAffiliationRequest,
   FullApplication,
 } from '../pages/admin/types'
+import type { Period } from '../pages/partner/types'
+import type { StatsBreakdownBucket } from '../lib/statsBreakdown'
 import type { Employer, EmployerData } from '../types/employer'
 
 export async function addEmployer(data: EmployerData): Promise<Employer> {
@@ -204,4 +206,23 @@ export async function approvePartnerApplication(id: string, reason: string): Pro
 
 export async function rejectPartnerApplication(id: string, reason: string): Promise<void> {
   await api.post(`/admin/partners/${id}/reject`, { motif: reason })
+}
+
+/** What `GET /api/v1/admin/stats` returns (see back/transaction.service: getAdminTransactionStats,
+ * merged with admin.service: getNetworkCounts). partnersTotal/employeesTotal ne sont jamais filtrés
+ * par période — cf. commentaire de getNetworkCounts côté back. */
+export interface AdminStats {
+  periode: Period
+  from: string
+  to: string
+  creditsGivenCents: number
+  creditsConsumedCents: number
+  partnersTotal: number
+  employeesTotal: number
+  breakdown: StatsBreakdownBucket[]
+}
+
+export async function fetchAdminStats(periode: Period): Promise<AdminStats> {
+  const response = await api.get<AdminStats>('/admin/stats', { params: { periode } })
+  return response.data
 }

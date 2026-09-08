@@ -1,9 +1,9 @@
 import type { StateColor } from '../components/stateLabel'
 
-export type StatutAffiliation = 'en_attente' | 'acceptee' | 'refusee'
+export type AffiliationStatus = 'pending' | 'approved' | 'rejected'
 
-export const STATUT_AFFILIATION_COLOR: Record<StatutAffiliation, StateColor> = {
-  en_attente: 'warning',
-  acceptee: 'success',
-  refusee: 'danger',
+export const AFFILIATION_STATUS_COLOR: Record<AffiliationStatus, StateColor> = {
+  pending: 'warning',
+  approved: 'success',
+  rejected: 'danger',
 }

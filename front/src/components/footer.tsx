@@ -2,10 +2,6 @@ import { useLocation } from 'react-router-dom'
 
 const PRIVATE_PREFIXES = ['/admin', '/partner', '/employee']
 
-/**
- * Mention obligatoire sur toutes les pages publiques, y compris les pages
- * d'erreur — pas dans les espaces authentifiés (admin/partenaire/salarié).
- */
 export function Footer() {
   const { pathname } = useLocation()
 

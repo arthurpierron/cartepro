@@ -4,8 +4,8 @@ import { NAV_ITEMS } from './admin/mockData'
 import type { AdminView } from './admin/types'
 import { DashboardView } from './admin/Dashboard'
 import { Applications } from './admin/Applications'
-import { ComptesView } from './admin/Accounts'
-import { AbondementsView } from './admin/TopUps'
+import { AccountsView } from './admin/Accounts'
+import { TopUpsView } from './admin/TopUps'
 
 function Admin() {
   const [view, setView] = useState<AdminView>('dashboard')
@@ -19,8 +19,8 @@ function Admin() {
       <main className="flex flex-col gap-7 p-7">
         {view === 'dashboard' && <DashboardView />}
         {view === 'applications' && <Applications />}
-        {view === 'accounts' && <ComptesView onConsulter={() => setView('topUps')} />}
-        {view === 'topUps' && <AbondementsView />}
+        {view === 'accounts' && <AccountsView />}
+        {view === 'topUps' && <TopUpsView />}
       </main>
     </div>
   )

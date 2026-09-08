@@ -3,31 +3,30 @@ import { Button } from '../../components/button'
 import { Input } from '../../components/input'
 import { DataTable } from '../../components/datatable'
 import { ConfirmDialog } from '../../components/confirmdialog'
+import { StateLabel } from '../../components/stateLabel'
 import { useConfirmAction } from '../../hooks/useConfirmAction'
 import { ViewHeader } from '../../components/viewheader'
-import { compteColumns } from './columns'
+import { accountColumns } from './columns'
 import { InfoBanner } from '../../components/infobanner'
 import { addEmployer, fetchAccounts, reactivateAccount, suspendAccount } from '../../api/admin'
 import { ApiError } from '../../api/client'
 import type { EmployerData } from '../../types/employer'
-import type { Compte } from './types'
+import { ACCOUNT_STATUS_COLOR } from './types'
+import type { Account } from './types'
 
 type LoadingState =
   | { status: 'loading' }
-  | { status: 'ready'; accounts: Compte[] }
+  | { status: 'ready'; accounts: Account[] }
   | { status: 'error'; message: string }
 
-export function ComptesView({
-  onConsulter,
-}: {
-  onConsulter: () => void
-}) {
+export function AccountsView() {
   const [createEmployer, setCreateEmployer] = useState(false)
   const [newEmployer, setNewEmployer] = useState<EmployerData>({ companyName: '', siren: '' })
   const [createError, setCreateError] = useState<string | null>(null)
 
   const [loadingState, setLoadingState] = useState<LoadingState>({ status: 'loading' })
   const [actionError, setActionError] = useState<string | null>(null)
+  const [viewedAccount, setViewedAccount] = useState<Account | null>(null)
   const suspension = useConfirmAction<string>()
 
   useEffect(() => {
@@ -39,17 +38,17 @@ export function ComptesView({
       })
   }, [])
 
-  const comptes = loadingState.status === 'ready' ? loadingState.accounts : []
-  const compteEnSuspension = comptes.find((c) => c.id === suspension.pendingId) ?? null
+  const accounts = loadingState.status === 'ready' ? loadingState.accounts : []
+  const accountBeingSuspended = accounts.find((a) => a.id === suspension.pendingId) ?? null
 
-  async function confirmerSuspension() {
-    suspension.confirm(async (id, motif) => {
+  async function confirmSuspension() {
+    suspension.confirm(async (id, reason) => {
       setActionError(null)
       try {
-        await suspendAccount(id, motif)
+        await suspendAccount(id, reason)
         setLoadingState((prev) =>
           prev.status === 'ready'
-            ? { status: 'ready', accounts: prev.accounts.map((c) => (c.id === id ? { ...c, etat: 'Suspendu' } : c)) }
+            ? { status: 'ready', accounts: prev.accounts.map((a) => (a.id === id ? { ...a, status: 'Suspendu' } : a)) }
             : prev,
         )
       } catch (err) {
@@ -58,13 +57,13 @@ export function ComptesView({
     })
   }
 
-  async function reactiver(id: string) {
+  async function reactivate(id: string) {
     setActionError(null)
     try {
       await reactivateAccount(id)
       setLoadingState((prev) =>
         prev.status === 'ready'
-          ? { status: 'ready', accounts: prev.accounts.map((c) => (c.id === id ? { ...c, etat: 'Actif' } : c)) }
+          ? { status: 'ready', accounts: prev.accounts.map((a) => (a.id === id ? { ...a, status: 'Actif' } : a)) }
           : prev,
       )
     } catch (err) {
@@ -75,9 +74,9 @@ export function ComptesView({
   const handleSubmitNewEmployer = async () => {
     try {
       const data = await addEmployer(newEmployer)
-      console.log('Employeur créé avec succès:', data)
+      console.log('Employer created successfully:', data)
     } catch (error) {
-      console.error("Erreur lors de la création de l'employeur:", error)
+      console.error('Error creating employer:', error)
       setCreateError(error instanceof Error ? error.message : 'Une erreur inconnue est survenue')
     } finally {
       setCreateEmployer(false)
@@ -120,19 +119,48 @@ export function ComptesView({
 
       {loadingState.status === 'ready' && (
         <DataTable
-          columns={compteColumns({ onConsulter, onDemanderSuspension: suspension.request, onReactiver: reactiver })}
-          data={comptes}
-          rowKey={(c) => c.id}
+          columns={accountColumns({ onView: setViewedAccount, onRequestSuspension: suspension.request, onReactivate: reactivate })}
+          data={accounts}
+          rowKey={(a) => a.id}
         />
       )}
 
       <ConfirmDialog
+        open={viewedAccount !== null}
+        title={viewedAccount ? viewedAccount.name : ''}
+        confirmLabel="Fermer"
+        confirmVariant="secondary"
+        onConfirm={() => setViewedAccount(null)}
+      >
+        {viewedAccount && (
+          <div className="font-sans flex flex-col gap-3 text-[0.9375rem]">
+            <div className="flex justify-between gap-4 border-t border-line pt-3">
+              <span className="text-slate">Identifiant</span>
+              <span className="font-medium text-ink">{viewedAccount.identifier}</span>
+            </div>
+            <div className="flex justify-between gap-4 border-t border-line pt-3">
+              <span className="text-slate">Type</span>
+              <span className="font-medium text-ink">{viewedAccount.type}</span>
+            </div>
+            <div className="flex justify-between gap-4 border-t border-line pt-3">
+              <span className="text-slate">Créé le</span>
+              <span className="font-medium text-ink tabular-nums">{viewedAccount.createdAt}</span>
+            </div>
+            <div className="flex justify-between gap-4 border-t border-line pt-3">
+              <span className="text-slate">État</span>
+              <StateLabel color={ACCOUNT_STATUS_COLOR[viewedAccount.status]}>{viewedAccount.status}</StateLabel>
+            </div>
+          </div>
+        )}
+      </ConfirmDialog>
+
+      <ConfirmDialog
         open={suspension.isOpen}
-        title={compteEnSuspension ? `Suspendre le compte de ${compteEnSuspension.nom}` : ''}
+        title={accountBeingSuspended ? `Suspendre le compte de ${accountBeingSuspended.name}` : ''}
         description="Le titulaire perd l'accès à son compte jusqu'à réactivation. L'action est conservée dans le journal des actions."
         confirmLabel="Confirmer la suspension"
         confirmDisabled={!suspension.reason.trim()}
-        onConfirm={confirmerSuspension}
+        onConfirm={confirmSuspension}
         onCancel={suspension.cancel}
       >
         <Input
@@ -162,13 +190,13 @@ export function ComptesView({
             label="Nom de l'entreprise"
             placeholder="Entreprise Dupont"
             value={newEmployer.companyName}
-            onChange={(e) => setNewEmployer({ ...newEmployer, companyName: e.target.value })}
+            onChange={(e) => setNewEmployer({...newEmployer, companyName: e.target.value})}
           />
           <Input
             label="SIREN"
             placeholder="0000000000"
             value={newEmployer.siren}
-            onChange={(e) => setNewEmployer({ ...newEmployer, siren: e.target.value })}
+            onChange={(e) => setNewEmployer({...newEmployer, siren: e.target.value})}
           />
         </div>
       </ConfirmDialog>

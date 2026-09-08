@@ -3,38 +3,38 @@ import { Amount } from '../../components/amount'
 import type { Column } from '../../components/datatable'
 import { StateLabel } from '../../components/stateLabel'
 import { formatEuros } from '../../lib/format'
-import { STATUT_AFFILIATION_COLOR, STATUT_COMPTE_COLOR, STATUT_DOSSIER_COLOR, STATUT_PIECES_COLOR } from './types'
-import type { Beneficiaire, Compte, DemandeRattachementEmployeur, Dossier, DossierComplet } from './types'
+import { ACCOUNT_STATUS_COLOR, AFFILIATION_STATUS_COLOR, APPLICATION_STATUS_COLOR, DOCUMENTS_STATUS_COLOR } from './types'
+import type { Account, Application, Beneficiary, EmployerAffiliationRequest, FullApplication } from './types'
 
-export const DOSSIER_COLUMNS: Column<Dossier>[] = [
+export const APPLICATION_COLUMNS: Column<Application>[] = [
   {
-    key: 'nom',
+    key: 'name',
     header: 'Demandeur',
     width: '1fr',
     render: (d) => (
       <div className="flex flex-col gap-0.5">
-        <span className="text-ink">{d.nom}</span>
-        <span className="text-[0.8125rem] text-slate">{d.secteur}</span>
+        <span className="text-ink">{d.name}</span>
+        <span className="text-[0.8125rem] text-slate">{d.sector}</span>
       </div>
     ),
   },
   { key: 'siret', header: 'SIRET', width: '8.75rem', render: (d) => <span className="text-sm text-slate tabular-nums">{d.siret}</span> },
-  { key: 'depot', header: 'Dépôt', width: '6.875rem', render: (d) => <span className="text-sm text-slate">{d.depot}</span> },
+  { key: 'submittedOn', header: 'Dépôt', width: '6.875rem', render: (d) => <span className="text-sm text-slate">{d.submittedOn}</span> },
 ]
 
-export function dossierCompletColumns(handlers: {
-  onAgreer: (siret: string) => void
-  onDemanderRefus: (siret: string) => void
-}): Column<DossierComplet>[] {
+export function fullApplicationColumns(handlers: {
+  onApprove: (siret: string) => void
+  onRequestRejection: (siret: string) => void
+}): Column<FullApplication>[] {
   return [
-    ...DOSSIER_COLUMNS,
+    ...APPLICATION_COLUMNS,
     {
-      key: 'pieces',
+      key: 'documents',
       header: 'Pièces',
       width: '7.5rem',
       render: (d) => (
         <span className="text-sm">
-          <StateLabel color={STATUT_PIECES_COLOR[d.pieces]}>{d.pieces}</StateLabel>
+          <StateLabel color={DOCUMENTS_STATUS_COLOR[d.documents]}>{d.documents}</StateLabel>
         </span>
       ),
     },
@@ -44,29 +44,29 @@ export function dossierCompletColumns(handlers: {
       width: '11.875rem',
       cardFullWidth: true,
       render: (d) => {
-        if (d.statut === 'agreee') {
+        if (d.status === 'approved') {
           return (
             <span className="text-sm">
-              <StateLabel color={STATUT_DOSSIER_COLOR.agreee}>Agréé</StateLabel>
+              <StateLabel color={APPLICATION_STATUS_COLOR.approved}>Agréé</StateLabel>
             </span>
           )
         }
-        if (d.statut === 'refusee') {
+        if (d.status === 'rejected') {
           return (
             <div className="flex flex-col gap-0.5">
               <span className="text-sm">
-                <StateLabel color={STATUT_DOSSIER_COLOR.refusee}>Refusé</StateLabel>
+                <StateLabel color={APPLICATION_STATUS_COLOR.rejected}>Refusé</StateLabel>
               </span>
-              {d.motifRefus && <span className="text-[0.8125rem] text-slate">{d.motifRefus}</span>}
+              {d.rejectionReason && <span className="text-[0.8125rem] text-slate">{d.rejectionReason}</span>}
             </div>
           )
         }
         return (
           <div className="flex gap-2">
-            <Button variant="primary" size="xs" onClick={() => handlers.onAgreer(d.siret)}>
+            <Button variant="primary" size="xs" onClick={() => handlers.onApprove(d.siret)}>
               Agréer
             </Button>
-            <Button variant="destructive" size="xs" onClick={() => handlers.onDemanderRefus(d.siret)}>
+            <Button variant="destructive" size="xs" onClick={() => handlers.onRequestRejection(d.siret)}>
               Refuser
             </Button>
           </div>
@@ -76,32 +76,32 @@ export function dossierCompletColumns(handlers: {
   ]
 }
 
-export function compteColumns(handlers: {
-  onConsulter: (compte: Compte) => void
-  onDemanderSuspension: (id: string) => void
-  onReactiver: (id: string) => void
-}): Column<Compte>[] {
+export function accountColumns(handlers: {
+  onView: (account: Account) => void
+  onRequestSuspension: (id: string) => void
+  onReactivate: (id: string) => void
+}): Column<Account>[] {
   return [
     {
-      key: 'nom',
+      key: 'name',
       header: 'Compte',
       width: '1fr',
-      render: (c) => (
+      render: (a) => (
         <div className="flex flex-col gap-0.5">
-          <span className="text-ink">{c.nom}</span>
-          <span className="text-[0.8125rem] text-slate">{c.identifiant}</span>
+          <span className="text-ink">{a.name}</span>
+          <span className="text-[0.8125rem] text-slate">{a.identifier}</span>
         </div>
       ),
     },
-    { key: 'type', header: 'Type', width: '8.75rem', render: (c) => <span className="text-sm text-slate">{c.type}</span> },
-    { key: 'cree', header: 'Créé le', width: '8.125rem', render: (c) => <span className="text-sm text-slate tabular-nums">{c.cree}</span> },
+    { key: 'type', header: 'Type', width: '8.75rem', render: (a) => <span className="text-sm text-slate">{a.type}</span> },
+    { key: 'createdAt', header: 'Créé le', width: '8.125rem', render: (a) => <span className="text-sm text-slate tabular-nums">{a.createdAt}</span> },
     {
-      key: 'etat',
+      key: 'status',
       header: 'État',
       width: '6.875rem',
-      render: (c) => (
+      render: (a) => (
         <span className="text-sm">
-          <StateLabel color={STATUT_COMPTE_COLOR[c.etat]}>{c.etat}</StateLabel>
+          <StateLabel color={ACCOUNT_STATUS_COLOR[a.status]}>{a.status}</StateLabel>
         </span>
       ),
     },
@@ -110,17 +110,17 @@ export function compteColumns(handlers: {
       header: 'Action',
       width: '13.125rem',
       cardFullWidth: true,
-      render: (c) => (
+      render: (a) => (
         <div className="flex gap-2">
-          <Button variant="secondary" size="xs" onClick={() => handlers.onConsulter(c)}>
+          <Button variant="secondary" size="xs" onClick={() => handlers.onView(a)}>
             Consulter
           </Button>
-          {c.etat === 'Suspendu' ? (
-            <Button variant="secondary" size="xs" onClick={() => handlers.onReactiver(c.id)}>
+          {a.status === 'Suspendu' ? (
+            <Button variant="secondary" size="xs" onClick={() => handlers.onReactivate(a.id)}>
               Réactiver
             </Button>
           ) : (
-            <Button variant="destructive" size="xs" onClick={() => handlers.onDemanderSuspension(c.id)}>
+            <Button variant="destructive" size="xs" onClick={() => handlers.onRequestSuspension(a.id)}>
               Suspendre
             </Button>
           )}
@@ -130,52 +130,52 @@ export function compteColumns(handlers: {
   ]
 }
 
-export function rattachementEmployeurColumns(handlers: {
-  onAccepter: (id: string) => void
-  onDemanderRefus: (id: string) => void
-}): Column<DemandeRattachementEmployeur>[] {
+export function employerAffiliationRequestColumns(handlers: {
+  onApprove: (id: string) => void
+  onRequestRejection: (id: string) => void
+}): Column<EmployerAffiliationRequest>[] {
   return [
     {
-      key: 'salarie',
+      key: 'employee',
       header: 'Salarié',
       width: '1fr',
       render: (d) => (
         <div className="flex flex-col gap-0.5">
-          <span className="text-ink">{d.salarieNom}</span>
-          <span className="text-[0.8125rem] text-slate">{d.salarieEmail}</span>
+          <span className="text-ink">{d.employeeName}</span>
+          <span className="text-[0.8125rem] text-slate">{d.employeeEmail}</span>
         </div>
       ),
     },
-    { key: 'employeur', header: 'Employeur', width: '11rem', render: (d) => <span className="text-sm text-ink">{d.employeurNom}</span> },
+    { key: 'employer', header: 'Employeur', width: '11rem', render: (d) => <span className="text-sm text-ink">{d.employerName}</span> },
     {
       key: 'action',
       header: 'Action',
       width: '11.875rem',
       cardFullWidth: true,
       render: (d) => {
-        if (d.statut === 'acceptee') {
+        if (d.status === 'approved') {
           return (
             <span className="text-sm">
-              <StateLabel color={STATUT_AFFILIATION_COLOR.acceptee}>Acceptée</StateLabel>
+              <StateLabel color={AFFILIATION_STATUS_COLOR.approved}>Acceptée</StateLabel>
             </span>
           )
         }
-        if (d.statut === 'refusee') {
+        if (d.status === 'rejected') {
           return (
             <div className="flex flex-col gap-0.5">
               <span className="text-sm">
-                <StateLabel color={STATUT_AFFILIATION_COLOR.refusee}>Refusée</StateLabel>
+                <StateLabel color={AFFILIATION_STATUS_COLOR.rejected}>Refusée</StateLabel>
               </span>
-              {d.motifRefus && <span className="text-[0.8125rem] text-slate">{d.motifRefus}</span>}
+              {d.rejectionReason && <span className="text-[0.8125rem] text-slate">{d.rejectionReason}</span>}
             </div>
           )
         }
         return (
           <div className="flex gap-2">
-            <Button variant="primary" size="xs" onClick={() => handlers.onAccepter(d.id)}>
+            <Button variant="primary" size="xs" onClick={() => handlers.onApprove(d.id)}>
               Accepter
             </Button>
-            <Button variant="destructive" size="xs" onClick={() => handlers.onDemanderRefus(d.id)}>
+            <Button variant="destructive" size="xs" onClick={() => handlers.onRequestRejection(d.id)}>
               Refuser
             </Button>
           </div>
@@ -191,29 +191,29 @@ export type CreditState =
   | { status: 'done'; amountCents: number }
   | { status: 'error'; message: string }
 
-export function beneficiaireColumns(
-  montant: number,
+export function beneficiaryColumns(
+  amount: number,
   creditStates: Record<string, CreditState>,
-  onCrediter: (beneficiaire: Beneficiaire) => void,
-): Column<Beneficiaire>[] {
+  onCredit: (beneficiary: Beneficiary) => void,
+): Column<Beneficiary>[] {
   return [
     {
-      key: 'nom',
+      key: 'name',
       header: 'Salarié',
       width: '1fr',
       render: (b) => (
         <div className="flex flex-col gap-0.5">
-          <span className="text-ink">{b.nom}</span>
+          <span className="text-ink">{b.name}</span>
           <span className="text-[0.8125rem] text-slate">{b.email}</span>
         </div>
       ),
     },
     {
-      key: 'montant',
+      key: 'amount',
       header: 'Montant',
       width: '8.75rem',
       align: 'right',
-      render: () => <Amount className="justify-end">{formatEuros(montant)}</Amount>,
+      render: () => <Amount className="justify-end">{formatEuros(amount)}</Amount>,
     },
     {
       key: 'action',
@@ -232,7 +232,7 @@ export function beneficiaireColumns(
               <div className="flex items-baseline gap-2">
                 <span className="text-[0.8125rem] text-slate tabular-nums">+{formatEuros(state.amountCents / 100)}</span>
                 <span className="text-[0.6875rem] font-bold tracking-[0.04em] text-warning uppercase">Simulation</span>
-                <Button variant="tertiary" size="xs" onClick={() => onCrediter(b)}>
+                <Button variant="tertiary" size="xs" onClick={() => onCredit(b)}>
                   Recréditer
                 </Button>
               </div>
@@ -244,7 +244,7 @@ export function beneficiaireColumns(
           return (
             <div className="flex flex-col gap-1">
               <span className="text-[0.8125rem] text-danger">{state.message}</span>
-              <Button variant="destructive" size="xs" onClick={() => onCrediter(b)}>
+              <Button variant="destructive" size="xs" onClick={() => onCredit(b)}>
                 Réessayer
               </Button>
             </div>
@@ -252,7 +252,7 @@ export function beneficiaireColumns(
         }
 
         return (
-          <Button variant="primary" size="xs" disabled={montant <= 0 || state.status === 'loading'} onClick={() => onCrediter(b)}>
+          <Button variant="primary" size="xs" disabled={amount <= 0 || state.status === 'loading'} onClick={() => onCredit(b)}>
             {state.status === 'loading' ? 'Envoi…' : 'Créditer'}
           </Button>
         )

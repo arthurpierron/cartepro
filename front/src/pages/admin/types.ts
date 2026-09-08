@@ -1,81 +1,81 @@
 import type { StateColor } from '../../components/stateLabel'
-import type { StatutAffiliation } from '../../lib/affiliation'
+import type { AffiliationStatus } from '../../lib/affiliation'
 
-export type { StatutAffiliation } from '../../lib/affiliation'
-export { STATUT_AFFILIATION_COLOR } from '../../lib/affiliation'
+export type { AffiliationStatus } from '../../lib/affiliation'
+export { AFFILIATION_STATUS_COLOR } from '../../lib/affiliation'
 
-export type StatutDossier = 'a_instruire' | 'agreee' | 'refusee'
+export type ApplicationStatus = 'pending' | 'approved' | 'rejected'
 
-export const STATUT_DOSSIER_COLOR: Record<StatutDossier, StateColor> = {
-  a_instruire: 'warning',
-  agreee: 'success',
-  refusee: 'danger',
+export const APPLICATION_STATUS_COLOR: Record<ApplicationStatus, StateColor> = {
+  pending: 'warning',
+  approved: 'success',
+  rejected: 'danger',
 }
 
-export type StatutPieces = 'Complet' | 'Incomplet'
+export type DocumentsStatus = 'Complet' | 'Incomplet'
 
-export const STATUT_PIECES_COLOR: Record<StatutPieces, StateColor> = {
+export const DOCUMENTS_STATUS_COLOR: Record<DocumentsStatus, StateColor> = {
   Complet: 'success',
   Incomplet: 'warning',
 }
 
-export interface Dossier {
-  nom: string
-  secteur: string
+export interface Application {
+  name: string
+  sector: string
   siret: string
-  depot: string
+  submittedOn: string
 }
 
-export interface DossierComplet extends Dossier {
-  pieces: StatutPieces
-  statut: StatutDossier
-  motifRefus?: string
+export interface FullApplication extends Application {
+  documents: DocumentsStatus
+  status: ApplicationStatus
+  rejectionReason?: string
 }
 
-export type StatutCompte = 'Actif' | 'Suspendu'
+export type AccountStatus = 'Actif' | 'Suspendu'
 
-export const STATUT_COMPTE_COLOR: Record<StatutCompte, StateColor> = {
+export const ACCOUNT_STATUS_COLOR: Record<AccountStatus, StateColor> = {
   Actif: 'success',
   Suspendu: 'neutral',
 }
 
-export interface Compte {
+export interface Account {
   id: string
-  nom: string
-  identifiant: string
+  name: string
+  identifier: string
   type: string
-  cree: string
-  etat: StatutCompte
+  createdAt: string
+  status: AccountStatus
 }
 
-export type StatutAbondement = 'Virement reçu' | 'En attente de virement'
+export type TopUpStatus = 'Virement reçu' | 'En attente de virement'
 
-export const STATUT_ABONDEMENT_COLOR: Record<StatutAbondement, StateColor> = {
+export const TOPUP_STATUS_COLOR: Record<TopUpStatus, StateColor> = {
   'Virement reçu': 'success',
   'En attente de virement': 'warning',
 }
 
-export interface AbondementEnCours {
-  employeur: string
-  etat: StatutAbondement
-  montant: string
+export interface OngoingTopUp {
+  employer: string
+  status: TopUpStatus
+  amount: string
 }
 
-export interface Beneficiaire {
+export interface Beneficiary {
   id: string
-  nom: string
+  name: string
   email: string
-  employeurId: string
-  employeurNom: string
+  employerId: string
+  employerName: string
 }
 
-export interface DemandeRattachementEmployeur {
+export interface EmployerAffiliationRequest {
   id: string
-  employeurNom: string
-  salarieNom: string
-  salarieEmail: string
-  statut: StatutAffiliation
-  motifRefus?: string
+  employerName: string
+  employeeName: string
+  employeeEmail: string
+  status: AffiliationStatus
+  rejectionReason?: string
 }
 
 export type AdminView = 'dashboard' | 'applications' | 'accounts' | 'topUps'

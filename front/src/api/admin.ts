@@ -1,10 +1,20 @@
 import { api } from './client'
 import { formatDateFr } from '../lib/format'
-import type { Beneficiaire, Compte, DemandeRattachementEmployeur, StatutAffiliation, StatutCompte } from '../pages/admin/types'
+import type { Account, AccountStatus, AffiliationStatus, Beneficiary, EmployerAffiliationRequest } from '../pages/admin/types'
 import type { Employer, EmployerData } from '../types/employer'
 
 export async function addEmployer(data: EmployerData): Promise<Employer> {
   const response = await api.post<Employer>('/admin/companies', data)
+  return response.data
+}
+
+/**
+ * All companies: those created manually by an admin, and those
+ * created/reused automatically when a partner registers (a partner is
+ * also a potential employer for their own employees).
+ */
+export async function fetchCompanies(): Promise<Employer[]> {
+  const response = await api.get<Employer[]>('/admin/companies')
   return response.data
 }
 
@@ -26,25 +36,25 @@ const TYPE_TO_LABEL: Record<AdminUserApiItem['type'], string> = {
   partner: 'Partenaire',
 }
 
-const ETAT_TO_LABEL: Record<AdminUserApiItem['etat'], StatutCompte> = {
+const ETAT_TO_ACCOUNT_STATUS: Record<AdminUserApiItem['etat'], AccountStatus> = {
   active: 'Actif',
   suspended: 'Suspendu',
 }
 
-export async function fetchAccounts(): Promise<Compte[]> {
+export async function fetchAccounts(): Promise<Account[]> {
   const response = await api.get<AdminUsersApiPage>('/admin/users', { params: { limit: 100 } })
   return response.data.data.map((item) => ({
     id: item.id,
-    nom: item.nom,
-    identifiant: item.identifiant,
+    name: item.nom,
+    identifier: item.identifiant,
     type: TYPE_TO_LABEL[item.type],
-    cree: formatDateFr(new Date(item.cree)),
-    etat: ETAT_TO_LABEL[item.etat],
+    createdAt: formatDateFr(new Date(item.cree)),
+    status: ETAT_TO_ACCOUNT_STATUS[item.etat],
   }))
 }
 
-export async function suspendAccount(id: string, motif: string): Promise<void> {
-  await api.post(`/admin/users/${id}/suspend`, { motif })
+export async function suspendAccount(id: string, reason: string): Promise<void> {
+  await api.post(`/admin/users/${id}/suspend`, { motif: reason })
 }
 
 export async function reactivateAccount(id: string): Promise<void> {
@@ -61,20 +71,20 @@ interface EmployeeApiItem {
   companyName: string
 }
 
-const STATUS_TO_STATUT: Record<EmployeeApiItem['status'], StatutAffiliation> = {
-  pending: 'en_attente',
-  approved: 'acceptee',
-  rejected: 'refusee',
+const STATUS_TO_AFFILIATION_STATUS: Record<EmployeeApiItem['status'], AffiliationStatus> = {
+  pending: 'pending',
+  approved: 'approved',
+  rejected: 'rejected',
 }
 
-export async function fetchEmployeeAffiliations(): Promise<DemandeRattachementEmployeur[]> {
+export async function fetchEmployeeAffiliations(): Promise<EmployerAffiliationRequest[]> {
   const response = await api.get<EmployeeApiItem[]>('/admin/employees')
   return response.data.map((item) => ({
     id: item.id,
-    employeurNom: item.companyName,
-    salarieNom: `${item.firstName} ${item.lastName}`,
-    salarieEmail: item.email,
-    statut: STATUS_TO_STATUT[item.status],
+    employerName: item.companyName,
+    employeeName: `${item.firstName} ${item.lastName}`,
+    employeeEmail: item.email,
+    status: STATUS_TO_AFFILIATION_STATUS[item.status],
   }))
 }
 
@@ -82,34 +92,34 @@ export async function approveEmployeeAffiliation(id: string): Promise<void> {
   await api.post(`/admin/employees/${id}/approve`)
 }
 
-export async function rejectEmployeeAffiliation(id: string, motif: string): Promise<void> {
-  await api.post(`/admin/employees/${id}/reject`, { motif })
+export async function rejectEmployeeAffiliation(id: string, reason: string): Promise<void> {
+  await api.post(`/admin/employees/${id}/reject`, { motif: reason })
 }
 
 /**
- * Salariés déjà rattachés (validés) — sert à cibler un abondement par employeur.
- * Pas de solde ici : aucune route ne le fournit tant que les transactions n'existent pas.
+ * Employees already affiliated (approved) — used to target a top-up by employer.
+ * No balance here: no route provides it since transactions don't exist yet.
  */
-export async function fetchApprovedEmployees(): Promise<Beneficiaire[]> {
+export async function fetchApprovedEmployees(): Promise<Beneficiary[]> {
   const response = await api.get<EmployeeApiItem[]>('/admin/employees', { params: { status: 'approved' } })
   return response.data.map((item) => ({
     id: item.id,
-    nom: `${item.firstName} ${item.lastName}`,
+    name: `${item.firstName} ${item.lastName}`,
     email: item.email,
-    employeurId: item.companyId,
-    employeurNom: item.companyName,
+    employerId: item.companyId,
+    employerName: item.companyName,
   }))
 }
 
-/** Crédite réellement le solde d'un salarié (une route = un salarié, pas de crédit groupé). */
+/** Really credits an employee's balance (one route = one employee, no bulk credit). */
 export async function creditEmployee(
   employeeId: string,
   amountCents: number,
-  motif?: string,
+  reason?: string,
 ): Promise<{ id: string; balanceCents: number }> {
   const response = await api.post<{ id: string; balanceCents: number }>(`/admin/employees/${employeeId}/credit`, {
     amountCents,
-    ...(motif ? { motif } : {}),
+    ...(reason ? { motif: reason } : {}),
   })
   return response.data
 }

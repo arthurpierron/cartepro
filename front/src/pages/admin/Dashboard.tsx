@@ -2,26 +2,26 @@ import { Button } from '../../components/button'
 import { DataTable } from '../../components/datatable'
 import { KpiCard } from '../../components/kpicard'
 import { ViewHeader } from '../../components/viewheader'
-import { PERIODES, STATS_PAR_PERIODE } from '../partner/mockData'
+import { PERIODS, STATS_BY_PERIOD } from '../partner/mockData'
 import { Chip } from '../../components/chip'
 import { useState } from 'react'
-import type { Periode } from '../partner/types'
+import type { Period } from '../partner/types'
 import { downloadCsv } from '../../lib/csv'
 import { PeriodChart } from '../partner/PeriodChart'
-import { trancheColumns } from '../partner/columns'
+import { bracketColumns } from '../partner/columns'
 
 export function DashboardView() {
-  const [periode, setPeriode] = useState<Periode>('mois')
+  const [period, setPeriod] = useState<Period>('month')
 
-  const stats = STATS_PAR_PERIODE[periode]
-  const maxMontant = Math.max(...stats.tranches.map((t) => t.montant))
+  const stats = STATS_BY_PERIOD[period]
+  const maxAmount = Math.max(...stats.brackets.map((b) => b.amount))
 
 
-  function exporterCsv() {
+  function exportCsv() {
     downloadCsv(
-      `tableau-de-bord-${periode}.csv`,
+      `tableau-de-bord-${period}.csv`,
       ['Période', 'Transactions', 'Montant (€)'],
-      stats.tranches.map((t) => [t.periode, t.nb, t.montant.toFixed(2).replace('.', ',')]),
+      stats.brackets.map((b) => [b.period, b.count, b.amount.toFixed(2).replace('.', ',')]),
     )
   }
 
@@ -29,17 +29,17 @@ export function DashboardView() {
     <>
       <ViewHeader
         title="Tableau de bord financier national"
-        subtitle={stats.intitule}
+        subtitle={stats.title}
         action={
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex gap-2">
-              {PERIODES.map(({ key, label }) => (
-                <Chip key={key} active={key === periode} onClick={() => setPeriode(key)}>
+              {PERIODS.map(({ key, label }) => (
+                <Chip key={key} active={key === period} onClick={() => setPeriod(key)}>
                   {label}
                 </Chip>
               ))}
             </div>
-            <Button variant="secondary" size="sm" onClick={exporterCsv}>
+            <Button variant="secondary" size="sm" onClick={exportCsv}>
               Exporter en CSV
             </Button>
           </div>
@@ -52,10 +52,10 @@ export function DashboardView() {
         <KpiCard label="Salariés créés" value="406 730" caption="+ 1 234 ce mois" />
       </div>
       <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-2">
-        <PeriodChart tranches={stats.tranches} granularite={stats.granularite} />
+        <PeriodChart brackets={stats.brackets} granularity={stats.granularity} />
         <div className="flex flex-col gap-4">
-          <span className="font-sans text-xl font-bold text-blue-deep">Détail par {stats.granularite}</span>
-          <DataTable columns={trancheColumns(maxMontant)} data={stats.tranches} rowKey={(t) => t.libelle} />
+          <span className="font-sans text-xl font-bold text-blue-deep">Détail par {stats.granularity}</span>
+          <DataTable columns={bracketColumns(maxAmount)} data={stats.brackets} rowKey={(b) => b.label} />
         </div>
       </div>
     </>

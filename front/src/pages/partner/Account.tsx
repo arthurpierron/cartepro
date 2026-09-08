@@ -2,24 +2,22 @@ import { useEffect, useState } from 'react'
 import { Badge } from '../../components/badge'
 import type { BadgeVariant } from '../../components/badge'
 import { Button } from '../../components/button'
-import { Chip } from '../../components/chip'
 import { ConfirmDialog } from '../../components/confirmdialog'
 import { InfoBanner } from '../../components/infobanner'
 import { Input } from '../../components/input'
 import { ViewHeader } from '../../components/viewheader'
-import { ROLES_HABILITATION, UTILISATEURS_HABILITES } from './mockData'
-import type { Agrement, Etablissement, StatutAgrement, UtilisateurHabilite } from './types'
+import type { Agreement, AgreementStatus, Establishment } from './types'
 import { fetchPartnerProfile } from '../../api/partner'
 import { ApiError } from '../../api/client'
 
-const CHAMPS: { key: keyof Omit<Etablissement, 'siren'>; label: string; type?: string }[] = [
-  { key: 'raisonSociale', label: 'Raison sociale' },
-  { key: 'adresse', label: "Adresse de l'établissement" },
-  { key: 'secteur', label: 'Secteur référencé' },
-  { key: 'courriel', label: 'Courriel de contact', type: 'email' },
+const FIELDS: { key: keyof Omit<Establishment, 'siren'>; label: string; type?: string }[] = [
+  { key: 'name', label: 'Raison sociale' },
+  { key: 'address', label: "Adresse de l'établissement" },
+  { key: 'sector', label: 'Secteur référencé' },
+  { key: 'email', label: 'Courriel de contact', type: 'email' },
 ]
 
-const AGREMENT_BADGE: Record<StatutAgrement, BadgeVariant> = {
+const AGREEMENT_BADGE: Record<AgreementStatus, BadgeVariant> = {
   Agréé: 'success',
   'En attente': 'warning',
   Refusé: 'danger',
@@ -27,23 +25,19 @@ const AGREMENT_BADGE: Record<StatutAgrement, BadgeVariant> = {
 
 type LoadingState =
   | { status: 'loading' }
-  | { status: 'ready'; etablissement: Etablissement; agrement: Agrement }
+  | { status: 'ready'; establishment: Establishment; agreement: Agreement }
   | { status: 'error'; message: string }
 
 export function Account() {
   const [loadingState, setLoadingState] = useState<LoadingState>({ status: 'loading' })
-  const [brouillon, setBrouillon] = useState<Etablissement | null>(null)
-  const [confirmationOuverte, setConfirmationOuverte] = useState(false)
-  const [utilisateurs, setUtilisateurs] = useState(UTILISATEURS_HABILITES)
-  const [ajoutOuvert, setAjoutOuvert] = useState(false)
-  const [nouveauNom, setNouveauNom] = useState('')
-  const [nouveauRole, setNouveauRole] = useState(ROLES_HABILITATION[0])
+  const [draftEdits, setDraftEdits] = useState<Establishment | null>(null)
+  const [confirmationOpen, setConfirmationOpen] = useState(false)
 
   useEffect(() => {
     fetchPartnerProfile()
-      .then(({ etablissement, agrement }) => {
-        setLoadingState({ status: 'ready', etablissement, agrement })
-        setBrouillon(etablissement)
+      .then(({ establishment, agreement }) => {
+        setLoadingState({ status: 'ready', establishment, agreement })
+        setDraftEdits(establishment)
       })
       .catch((err: unknown) => {
         const message = err instanceof ApiError ? err.message : "La fiche établissement n'a pas pu être chargée."
@@ -63,26 +57,14 @@ export function Account() {
     )
   }
 
-  const { etablissement: enregistre, agrement } = loadingState
-  const draft = brouillon ?? enregistre
-  const modifie = CHAMPS.some(({ key }) => draft[key] !== enregistre[key])
-  const ibanModifie = draft.iban !== enregistre.iban
+  const { establishment: saved, agreement } = loadingState
+  const draft = draftEdits ?? saved
+  const isModified = FIELDS.some(({ key }) => draft[key] !== saved[key])
+  const ibanChanged = draft.iban !== saved.iban
 
-  function enregistrerModifications() {
-    setLoadingState((prev) => (prev.status === 'ready' && brouillon ? { ...prev, etablissement: brouillon } : prev))
-    setConfirmationOuverte(false)
-  }
-
-  function ajouterUtilisateur() {
-    const utilisateur: UtilisateurHabilite = {
-      id: `u-${Date.now()}`,
-      nom: nouveauNom.trim(),
-      role: nouveauRole,
-    }
-    setUtilisateurs((prev) => [...prev, utilisateur])
-    setNouveauNom('')
-    setNouveauRole(ROLES_HABILITATION[0])
-    setAjoutOuvert(false)
+  function saveChanges() {
+    setLoadingState((prev) => (prev.status === 'ready' && draftEdits ? { ...prev, establishment: draftEdits } : prev))
+    setConfirmationOpen(false)
   }
 
   return (
@@ -94,26 +76,26 @@ export function Account() {
           className="flex flex-col gap-6 border border-line bg-white p-6"
           onSubmit={(e) => {
             e.preventDefault()
-            if (ibanModifie) setConfirmationOuverte(true)
-            else enregistrerModifications()
+            if (ibanChanged) setConfirmationOpen(true)
+            else saveChanges()
           }}
         >
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-            <Input label="SIREN" value={enregistre.siren} readOnly disabled helperText="Non modifiable en ligne." />
-            {CHAMPS.map(({ key, label, type }) => (
+            <Input label="SIREN" value={saved.siren} readOnly disabled helperText="Non modifiable en ligne." />
+            {FIELDS.map(({ key, label, type }) => (
               <Input
                 key={key}
                 label={label}
                 type={type}
                 value={draft[key]}
-                onChange={(e) => setBrouillon({ ...draft, [key]: e.target.value })}
-                helperText={key === 'iban' && ibanModifie ? 'Sera vérifié par l’administration avant prise d’effet.' : undefined}
+                onChange={(e) => setDraftEdits({ ...draft, [key]: e.target.value })}
+                helperText={key === 'iban' && ibanChanged ? 'Sera vérifié par l’administration avant prise d’effet.' : undefined}
               />
             ))}
           </div>
 
           <div className="flex flex-col gap-2 border-t border-line pt-5">
-            <Button type="submit" variant="primary" disabled={!modifie}>
+            <Button type="submit" variant="primary" disabled={!isModified}>
               Enregistrer les modifications
             </Button>
           </div>
@@ -124,82 +106,36 @@ export function Account() {
             <span className="font-sans text-[0.8125rem] font-medium tracking-[0.06em] text-slate uppercase">
               Statut du compte
             </span>
-            <Badge variant={AGREMENT_BADGE[agrement.etat]} className="self-start">
-              {agrement.etat}
+            <Badge variant={AGREEMENT_BADGE[agreement.status]} className="self-start">
+              {agreement.status}
             </Badge>
             <div className="font-serif flex flex-col gap-1 text-[0.9375rem] text-slate">
-              <span>Agrément délivré le {agrement.delivreLe ?? '—'}</span>
-              <span>Renouvellement le {agrement.renouvellementLe ?? '—'}</span>
-              <span>Référence dossier : {agrement.referenceDossier ?? '—'}</span>
+              <span>Agrément délivré le {agreement.issuedOn ?? '—'}</span>
+              <span>Renouvellement le {agreement.renewalOn ?? '—'}</span>
+              <span>Référence dossier : {agreement.fileReference ?? '—'}</span>
             </div>
           </div>
-
-          <div className="flex flex-col gap-3 border border-line bg-white p-5.5">
-            <span className="font-sans text-[0.8125rem] font-medium tracking-[0.06em] text-slate uppercase">
-              Utilisateurs habilités
-            </span>
-            {utilisateurs.map((u) => (
-              <div key={u.id} className="flex items-baseline justify-between gap-3 border-t border-line pt-3">
-                <span className="font-sans text-[0.9375rem] text-ink">{u.nom}</span>
-                <span className="font-sans text-[0.8125rem] text-slate">{u.role}</span>
-              </div>
-            ))}
-            <Button variant="secondary" size="sm" onClick={() => setAjoutOuvert(true)}>
-              Ajouter un utilisateur
-            </Button>
-          </div>
-
           <InfoBanner>Les habilitations sont consultables par l'administration au journal des actions.</InfoBanner>
         </aside>
       </div>
 
       <ConfirmDialog
-        open={confirmationOuverte}
+        open={confirmationOpen}
         title="Modifier l'IBAN de versement"
         description="Les versements sont suspendus jusqu'à la vérification du nouvel IBAN par l'administration."
         confirmLabel="Confirmer la modification"
-        onConfirm={enregistrerModifications}
-        onCancel={() => setConfirmationOuverte(false)}
+        onConfirm={saveChanges}
+        onCancel={() => setConfirmationOpen(false)}
       >
         <div className="font-sans flex flex-col gap-2 border border-line bg-paper p-4 text-[0.9375rem]">
           <div className="flex flex-col gap-0.5">
             <span className="text-[0.8125rem] text-slate">Actuel</span>
-            <span className="text-ink line-through tabular-nums">{enregistre.iban}</span>
+            <span className="text-ink line-through tabular-nums">{saved.iban}</span>
           </div>
           <div className="flex flex-col gap-0.5">
             <span className="text-[0.8125rem] text-slate">Nouveau</span>
             <span className="font-medium text-blue-deep tabular-nums">{draft.iban}</span>
           </div>
-        </div>
-      </ConfirmDialog>
-
-      <ConfirmDialog
-        open={ajoutOuvert}
-        title="Ajouter un utilisateur habilité"
-        description="Cet utilisateur pourra encaisser des paiements au nom de l'établissement."
-        confirmLabel="Ajouter l'utilisateur"
-        confirmVariant="primary"
-        confirmDisabled={!nouveauNom.trim()}
-        onConfirm={ajouterUtilisateur}
-        onCancel={() => setAjoutOuvert(false)}
-      >
-        <div className="flex flex-col gap-4">
-          <Input
-            label="Nom de l'utilisateur"
-            placeholder="Ex. : M. Doré"
-            value={nouveauNom}
-            onChange={(e) => setNouveauNom(e.target.value)}
-          />
-          <fieldset className="flex flex-col gap-2 border-0 p-0">
-            <legend className="font-sans text-sm font-medium tracking-[0.06em] text-slate uppercase">Rôle</legend>
-            <div className="flex flex-wrap gap-2 pt-1">
-              {ROLES_HABILITATION.map((role) => (
-                <Chip key={role} active={role === nouveauRole} onClick={() => setNouveauRole(role)}>
-                  {role}
-                </Chip>
-              ))}
-            </div>
-          </fieldset>
         </div>
       </ConfirmDialog>
     </div>

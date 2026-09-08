@@ -1,14 +1,14 @@
 import type { StateColor } from '../components/stateLabel'
 
 /**
- * Registre de l'espace partenaire (transactions reçues), encore simulé : le
- * flux d'encaissement mock a un vrai palier "en attente de confirmation par
- * le salarié". Le salarié a son propre registre, sans cet état, une fois
- * branché sur les transactions réelles (voir pages/employee/types.ts).
+ * Partner space registry (received transactions), still simulated: the mock
+ * cash-in flow has a real "pending confirmation by the employee" step. The
+ * employee has their own registry, without this state, once wired to real
+ * transactions (see pages/employee/types.ts).
  */
-export type StatutTransaction = 'Validée' | 'En attente' | 'Refusée'
+export type TransactionStatus = 'Validée' | 'En attente' | 'Refusée'
 
-export const STATUT_TRANSACTION_COLOR: Record<StatutTransaction, StateColor> = {
+export const TRANSACTION_STATUS_COLOR: Record<TransactionStatus, StateColor> = {
   Validée: 'success',
   'En attente': 'warning',
   Refusée: 'danger',

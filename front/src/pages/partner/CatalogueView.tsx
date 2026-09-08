@@ -4,7 +4,7 @@ import { DataTable } from '../../components/datatable'
 import { InfoBanner } from '../../components/infobanner'
 import { Input } from '../../components/input'
 import { ViewHeader } from '../../components/viewheader'
-import { CATALOGUE_COLUMNS, fetchCatalog } from '../../lib/catalog'
+import { CATALOG_COLUMNS, fetchCatalog } from '../../lib/catalog'
 import type { CatalogEntry } from '../../lib/catalog'
 import { ApiError } from '../../api/client'
 
@@ -31,14 +31,14 @@ export function CatalogueView() {
 
   const catalog = useMemo(() => (loadingState.status === 'ready' ? loadingState.catalog : []), [loadingState])
 
-  const sectors = useMemo(() => [ALL_SECTORS, ...new Set(catalog.map((p) => p.secteur))], [catalog])
+  const sectors = useMemo(() => [ALL_SECTORS, ...new Set(catalog.map((p) => p.sector))], [catalog])
 
   const results = useMemo(() => {
     const query = search.trim().toLowerCase()
     return catalog.filter(
       (p) =>
-        (sector === ALL_SECTORS || p.secteur === sector) &&
-        (query === '' || p.nom.toLowerCase().includes(query) || p.commune.toLowerCase().includes(query)),
+        (sector === ALL_SECTORS || p.sector === sector) &&
+        (query === '' || p.name.toLowerCase().includes(query) || p.city.toLowerCase().includes(query)),
     )
   }, [catalog, sector, search])
 
@@ -80,7 +80,7 @@ export function CatalogueView() {
       </div>
 
       {results.length > 0 ? (
-        <DataTable columns={CATALOGUE_COLUMNS} data={results} rowKey={(p) => p.nom} />
+        <DataTable columns={CATALOG_COLUMNS} data={results} rowKey={(p) => p.name} />
       ) : (
         <div className="font-serif border border-line bg-white p-8 text-center text-base text-slate">
           Aucun partenaire ne correspond à cette recherche.

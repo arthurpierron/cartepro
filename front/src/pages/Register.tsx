@@ -1,10 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import type { Employee } from "../types/employee";
 import type { Partner } from "../types/partner";
 import { registerEmployee, registerPartner } from "../api/auth";
+import { fetchCategories } from "../api/categories";
+import type { Category } from "../api/categories";
+import { REGIONS } from "../lib/regions";
 import { Input } from "../components/input";
+import { Select } from "../components/select";
 import { Button } from "../components/button";
 import { ViewHeader } from "../components/viewheader";
 import { InfoBanner } from "../components/infobanner";
@@ -16,6 +20,7 @@ function Register({ type }: { type: RegisterType }) {
   const [showPassword, setShowPassword] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [registered, setRegistered] = useState(false);
+	const [categories, setCategories] = useState<Category[]>([]);
 
 	const [registerData, setRegisterData] = useState<RegisterData>(
 		type === 'employee' ? {
@@ -29,18 +34,24 @@ function Register({ type }: { type: RegisterType }) {
 			password: '',
 			companyName: '',
 			companyDescription: '',
+			categoryId: '',
 			companyLocation: '',
 			siren: '',
 			socialPurpose: ''
 		}
 	);
 
+	useEffect(() => {
+		if (type !== 'partner') return;
+		fetchCategories()
+			.then(setCategories)
+			.catch((err: unknown) => console.error('Error loading categories:', err));
+	}, [type]);
+
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
 		setError(null);
 		try {
-			// Le back n'ouvre plus de session à l'inscription : un salarié doit d'abord
-			// être approuvé par un admin avant de pouvoir se connecter (cf. login).
 			if (type === 'employee') {
 				await registerEmployee(registerData as Employee);
 			} else {
@@ -76,6 +87,11 @@ function Register({ type }: { type: RegisterType }) {
 
 	return (
 		<div className="w-full overflow-y-auto p-10 flex flex-col gap-6">
+			<Link to="/login">
+				<Button variant="tertiary" size="sm" className="self-start">
+					← Retour à la connexion
+				</Button>
+			</Link>
 			<ViewHeader
 				title={type === 'employee' ? "Inscription d'un employé" : "Inscription d'un partenaire"}
 				subtitle={type === 'employee' ? "Veuillez remplir les informations pour créer un compte employé." : "Veuillez remplir les informations pour créer un compte partenaire."}
@@ -156,7 +172,7 @@ function Register({ type }: { type: RegisterType }) {
 						onChange={(e) => setRegisterData({...registerData, companyDescription: e.target.value})}
 					/>
 				</>)}
-				{type === 'partner' && (
+				{type === 'partner' && (<>
 					<Input
 						label="Raison sociale"
 						id="social-reason"
@@ -166,7 +182,16 @@ function Register({ type }: { type: RegisterType }) {
 						value={(registerData as Partner).socialPurpose}
 						onChange={(e) => setRegisterData({...registerData, socialPurpose: e.target.value})}
 					/>
-				)}
+					<Select
+						label="Catégorie"
+						id="category"
+						name="category"
+						placeholder="Sélectionner une catégorie"
+						options={categories.map((c) => ({ value: c.id, label: c.nom }))}
+						value={(registerData as Partner).categoryId}
+						onChange={(e) => setRegisterData({...registerData, categoryId: e.target.value})}
+					/>
+				</>)}
 				<Input
 					label="Siren"
 					id="siren"
@@ -177,12 +202,12 @@ function Register({ type }: { type: RegisterType }) {
 					onChange={(e) => type === 'partner' ? setRegisterData({...registerData, siren: e.target.value}) : setRegisterData({...registerData, companySiren: e.target.value})}
 				/>
 				{type === 'partner' && (
-					<Input
-						label="Adresse"
-						id="address"
-						name="address"
-						type="text"
-						placeholder="Paris, France"
+					<Select
+						label="Région"
+						id="region"
+						name="region"
+						placeholder="Sélectionner une région"
+						options={REGIONS.map((region) => ({ value: region, label: region }))}
 						value={(registerData as Partner).companyLocation}
 						onChange={(e) => setRegisterData({...registerData, companyLocation: e.target.value})}
 					/>

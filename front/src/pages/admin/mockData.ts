@@ -1,28 +1,28 @@
 import type {
-  AbondementEnCours,
   AdminView,
-  Dossier,
-  DossierComplet,
+  Application,
+  FullApplication,
+  OngoingTopUp,
 } from './types'
 
-export const DOSSIERS: Dossier[] = [
-  { nom: 'Boulangerie Vasseur', secteur: 'Alimentation', siret: '812 456 789', depot: '28/08/2026' },
-  { nom: 'Auto-École Fontaine', secteur: 'Formation', siret: '798 213 004', depot: '26/08/2026' },
-  { nom: 'Pharmacie du Marché', secteur: 'Santé', siret: '534 902 117', depot: '22/08/2026' },
+export const APPLICATIONS: Application[] = [
+  { name: 'Boulangerie Vasseur', sector: 'Alimentation', siret: '812 456 789', submittedOn: '28/08/2026' },
+  { name: 'Auto-École Fontaine', sector: 'Formation', siret: '798 213 004', submittedOn: '26/08/2026' },
+  { name: 'Pharmacie du Marché', sector: 'Santé', siret: '534 902 117', submittedOn: '22/08/2026' },
 ]
 
-export const DOSSIERS_COMPLETS: DossierComplet[] = [
-  { ...DOSSIERS[0], pieces: 'Complet', statut: 'a_instruire' },
-  { ...DOSSIERS[1], pieces: 'Incomplet', statut: 'a_instruire' },
-  { ...DOSSIERS[2], pieces: 'Complet', statut: 'a_instruire' },
-  { nom: 'Garage Lemoine', secteur: 'Automobile', siret: '445 021 998', depot: '19/08/2026', pieces: 'Incomplet', statut: 'a_instruire' },
-  { nom: 'Cabinet Dentaire Roussel', secteur: 'Santé', siret: '221 087 543', depot: '14/08/2026', pieces: 'Complet', statut: 'a_instruire' },
+export const FULL_APPLICATIONS: FullApplication[] = [
+  { ...APPLICATIONS[0], documents: 'Complet', status: 'pending' },
+  { ...APPLICATIONS[1], documents: 'Incomplet', status: 'pending' },
+  { ...APPLICATIONS[2], documents: 'Complet', status: 'pending' },
+  { name: 'Garage Lemoine', sector: 'Automobile', siret: '445 021 998', submittedOn: '19/08/2026', documents: 'Incomplet', status: 'pending' },
+  { name: 'Cabinet Dentaire Roussel', sector: 'Santé', siret: '221 087 543', submittedOn: '14/08/2026', documents: 'Complet', status: 'pending' },
 ]
 
-export const ABONDEMENTS_EN_COURS: AbondementEnCours[] = [
-  { employeur: 'Solaris SA', etat: 'Virement reçu', montant: '42 000 €' },
-  { employeur: 'Groupe Ferney', etat: 'En attente de virement', montant: '18 500 €' },
-  { employeur: 'Atelier Nord', etat: 'Virement reçu', montant: '9 200 €' },
+export const ONGOING_TOPUPS: OngoingTopUp[] = [
+  { employer: 'Solaris SA', status: 'Virement reçu', amount: '42 000 €' },
+  { employer: 'Groupe Ferney', status: 'En attente de virement', amount: '18 500 €' },
+  { employer: 'Atelier Nord', status: 'Virement reçu', amount: '9 200 €' },
 ]
 
 export const AMOUNT_TIERS = [80, 120, 150]

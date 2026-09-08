@@ -9,18 +9,18 @@ import type { ReactNode } from 'react'
 
 interface TransactionRow {
   date: string
-  partenaire: string
-  montant: string
-  etat: 'Validée' | 'En attente' | 'Refusée'
+  partner: string
+  amount: string
+  status: 'Validée' | 'En attente' | 'Refusée'
 }
 
 const TRANSACTIONS: TransactionRow[] = [
-  { date: '28/08/2026', partenaire: 'KostumParty', montant: '12,40 €', etat: 'Validée' },
-  { date: '27/08/2026', partenaire: 'Chapelier Fontaine', montant: '34,00 €', etat: 'En attente' },
-  { date: '25/08/2026', partenaire: 'Glaces Artisanales Corrèze', montant: '8,90 €', etat: 'Refusée' },
+  { date: '28/08/2026', partner: 'KostumParty', amount: '12,40 €', status: 'Validée' },
+  { date: '27/08/2026', partner: 'Chapelier Fontaine', amount: '34,00 €', status: 'En attente' },
+  { date: '25/08/2026', partner: 'Glaces Artisanales Corrèze', amount: '8,90 €', status: 'Refusée' },
 ]
 
-const ETAT_CLASSES: Record<TransactionRow['etat'], string> = {
+const STATUS_CLASSES: Record<TransactionRow['status'], string> = {
   Validée: 'text-success',
   'En attente': 'text-warning',
   Refusée: 'text-danger',
@@ -41,8 +41,8 @@ function toComparableDate(date: string) {
 }
 
 function Home() {
-  const [tab, setTab] = useState('carte')
-  const [bottomTab, setBottomTab] = useState('carte')
+  const [tab, setTab] = useState('card')
+  const [bottomTab, setBottomTab] = useState('card')
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc')
 
   const sortedTransactions = [...TRANSACTIONS].sort((a, b) => {
@@ -52,13 +52,13 @@ function Home() {
 
   const columns: Column<TransactionRow>[] = [
     { key: 'date', header: 'Date', width: '7.5rem', sortable: true, render: (row) => row.date },
-    { key: 'partenaire', header: 'Partenaire', width: '1fr', render: (row) => row.partenaire },
-    { key: 'montant', header: 'Montant', width: '8.125rem', align: 'right', render: (row) => row.montant },
+    { key: 'partner', header: 'Partenaire', width: '1fr', render: (row) => row.partner },
+    { key: 'amount', header: 'Montant', width: '8.125rem', align: 'right', render: (row) => row.amount },
     {
-      key: 'etat',
+      key: 'status',
       header: 'État',
       width: '8.125rem',
-      render: (row) => <span className={['font-medium', ETAT_CLASSES[row.etat]].join(' ')}>{row.etat}</span>,
+      render: (row) => <span className={['font-medium', STATUS_CLASSES[row.status]].join(' ')}>{row.status}</span>,
     },
   ]
 
@@ -119,9 +119,9 @@ function Home() {
               activeKey={tab}
               onChange={setTab}
               items={[
-                { key: 'carte', label: 'Ma carte' },
-                { key: 'historique', label: 'Historique' },
-                { key: 'partenaires', label: 'Partenaires' },
+                { key: 'card', label: 'Ma carte' },
+                { key: 'history', label: 'Historique' },
+                { key: 'partners', label: 'Partenaires' },
               ]}
             />
             <div className="border border-line">
@@ -130,10 +130,10 @@ function Home() {
                 activeKey={bottomTab}
                 onChange={setBottomTab}
                 items={[
-                  { key: 'carte', label: 'Ma carte' },
-                  { key: 'payer', label: 'Payer' },
-                  { key: 'historique', label: 'Historique' },
-                  { key: 'partenaires', label: 'Partenaires' },
+                  { key: 'card', label: 'Ma carte' },
+                  { key: 'pay', label: 'Payer' },
+                  { key: 'history', label: 'Historique' },
+                  { key: 'partners', label: 'Partenaires' },
                 ]}
               />
             </div>
@@ -144,7 +144,7 @@ function Home() {
           <DataTable
             columns={columns}
             data={sortedTransactions}
-            rowKey={(row) => row.date + row.partenaire}
+            rowKey={(row) => row.date + row.partner}
             sortKey="date"
             sortDirection={sortDirection}
             onSort={() => setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc')}

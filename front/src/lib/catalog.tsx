@@ -3,25 +3,25 @@ import type { StateColor } from '../components/stateLabel'
 import type { Column } from '../components/datatable'
 import { api } from '../api/client'
 
-export type StatutCatalogue = 'Agréé' | 'En attente' | 'Suspendu'
+export type CatalogStatus = 'Agréé' | 'En attente' | 'Suspendu'
 
-export const STATUT_CATALOGUE_COLOR: Record<StatutCatalogue, StateColor> = {
+export const CATALOG_STATUS_COLOR: Record<CatalogStatus, StateColor> = {
   Agréé: 'success',
   'En attente': 'warning',
   Suspendu: 'neutral',
 }
 
-export interface Employeur {
-  nom: string
+export interface CatalogEmployer {
+  name: string
   siren: string
-  conventionSignee: string
-  salariesInscrits: number
+  agreementSigned: string
+  registeredEmployees: number
 }
 
-export interface PartenaireCatalogue extends Employeur {
-  secteur: string
-  commune: string
-  etat: StatutCatalogue
+export interface CatalogPartner extends CatalogEmployer {
+  sector: string
+  city: string
+  status: CatalogStatus
 }
 
 interface CatalogApiItem {
@@ -35,34 +35,34 @@ interface CatalogApiPage {
   data: CatalogApiItem[]
 }
 
-const API_STATUS_TO_LABEL: Record<CatalogApiItem['etat'], StatutCatalogue> = {
+const API_STATUS_TO_LABEL: Record<CatalogApiItem['etat'], CatalogStatus> = {
   approved: 'Agréé',
   pending: 'En attente',
   suspended: 'Suspendu',
 }
-export type CatalogEntry = Pick<PartenaireCatalogue, 'nom' | 'secteur' | 'commune' | 'etat'>
+export type CatalogEntry = Pick<CatalogPartner, 'name' | 'sector' | 'city' | 'status'>
 
 export async function fetchCatalog(): Promise<CatalogEntry[]> {
   const response = await api.get<CatalogApiPage>('/catalog')
   return response.data.data.map((item) => ({
-    nom: item.nom,
-    secteur: item.secteur ?? 'Non classé',
-    commune: item.commune,
-    etat: API_STATUS_TO_LABEL[item.etat],
+    name: item.nom,
+    sector: item.secteur ?? 'Non classé',
+    city: item.commune,
+    status: API_STATUS_TO_LABEL[item.etat],
   }))
 }
 
-export const CATALOGUE_COLUMNS: Column<CatalogEntry>[] = [
-  { key: 'nom', header: 'Partenaire', width: '1fr', render: (p) => <span className="text-ink">{p.nom}</span> },
-  { key: 'secteur', header: 'Secteur', width: '12.5rem', render: (p) => <span className="text-sm text-slate">{p.secteur}</span> },
-  { key: 'commune', header: 'Commune', width: '9rem', render: (p) => <span className="text-sm text-slate">{p.commune}</span> },
+export const CATALOG_COLUMNS: Column<CatalogEntry>[] = [
+  { key: 'name', header: 'Partenaire', width: '1fr', render: (p) => <span className="text-ink">{p.name}</span> },
+  { key: 'sector', header: 'Secteur', width: '12.5rem', render: (p) => <span className="text-sm text-slate">{p.sector}</span> },
+  { key: 'city', header: 'Commune', width: '9rem', render: (p) => <span className="text-sm text-slate">{p.city}</span> },
   {
-    key: 'etat',
+    key: 'status',
     header: 'État',
     width: '7.5rem',
     render: (p) => (
       <span className="text-sm">
-        <StateLabel color={STATUT_CATALOGUE_COLOR[p.etat]}>{p.etat}</StateLabel>
+        <StateLabel color={CATALOG_STATUS_COLOR[p.status]}>{p.status}</StateLabel>
       </span>
     ),
   },

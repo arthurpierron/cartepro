@@ -6,66 +6,66 @@ import { Chip } from '../../components/chip'
 import { useConfirmAction } from '../../hooks/useConfirmAction'
 import { InfoBanner } from '../../components/infobanner'
 import { ViewHeader } from '../../components/viewheader'
-import { dossierCompletColumns, rattachementEmployeurColumns } from './columns'
-import { DOSSIERS_COMPLETS } from './mockData'
-import type { DemandeRattachementEmployeur, StatutAffiliation, StatutDossier } from './types'
+import { employerAffiliationRequestColumns, fullApplicationColumns } from './columns'
+import { FULL_APPLICATIONS } from './mockData'
+import type { AffiliationStatus, ApplicationStatus, EmployerAffiliationRequest } from './types'
 import { approveEmployeeAffiliation, fetchEmployeeAffiliations, rejectEmployeeAffiliation } from '../../api/admin'
 import { ApiError } from '../../api/client'
 
-const STATUT_FILTRES_DOSSIERS: { key: StatutDossier; label: string }[] = [
-  { key: 'a_instruire', label: 'À instruire' },
-  { key: 'agreee', label: 'Agréées' },
-  { key: 'refusee', label: 'Refusées' },
+const APPLICATION_STATUS_FILTERS: { key: ApplicationStatus; label: string }[] = [
+  { key: 'pending', label: 'À instruire' },
+  { key: 'approved', label: 'Agréées' },
+  { key: 'rejected', label: 'Refusées' },
 ]
 
-const STATUT_FILTRES_AFFILIATION: { key: StatutAffiliation; label: string }[] = [
-  { key: 'en_attente', label: 'En attente' },
-  { key: 'acceptee', label: 'Acceptées' },
-  { key: 'refusee', label: 'Refusées' },
+const AFFILIATION_STATUS_FILTERS: { key: AffiliationStatus; label: string }[] = [
+  { key: 'pending', label: 'En attente' },
+  { key: 'approved', label: 'Acceptées' },
+  { key: 'rejected', label: 'Refusées' },
 ]
 
 type LoadingState =
   | { status: 'loading' }
-  | { status: 'ready'; demandes: DemandeRattachementEmployeur[] }
+  | { status: 'ready'; affiliationRequests: EmployerAffiliationRequest[] }
   | { status: 'error'; message: string }
 
 export function Applications() {
-  const [dossiers, setDossiers] = useState(DOSSIERS_COMPLETS)
+  const [applications, setApplications] = useState(FULL_APPLICATIONS)
   const [loadingState, setLoadingState] = useState<LoadingState>({ status: 'loading' })
   const [actionError, setActionError] = useState<string | null>(null)
 
-  const [filtreAffiliation, setFiltreAffiliation] = useState<StatutAffiliation>('en_attente')
-  const [filtreDossier, setFiltreDossier] = useState<StatutDossier>('a_instruire')
-  const refus = useConfirmAction<string>()
-  const refusRattachement = useConfirmAction<string>()
+  const [affiliationFilter, setAffiliationFilter] = useState<AffiliationStatus>('pending')
+  const [applicationFilter, setApplicationFilter] = useState<ApplicationStatus>('pending')
+  const rejection = useConfirmAction<string>()
+  const affiliationRejection = useConfirmAction<string>()
 
   useEffect(() => {
     fetchEmployeeAffiliations()
-      .then((demandes) => setLoadingState({ status: 'ready', demandes }))
+      .then((affiliationRequests) => setLoadingState({ status: 'ready', affiliationRequests }))
       .catch((err: unknown) => {
         const message = err instanceof ApiError ? err.message : "Les demandes de rattachement n'ont pas pu être chargées."
         setLoadingState({ status: 'error', message })
       })
   }, [])
 
-  const demandes = loadingState.status === 'ready' ? loadingState.demandes : []
-  const dossierEnRefus = dossiers.find((d) => d.siret === refus.pendingId) ?? null
-  const demandeEnRefus = demandes.find((d) => d.id === refusRattachement.pendingId) ?? null
-  const dossiersFiltres = dossiers.filter((d) => d.statut === filtreDossier)
+  const affiliationRequests = loadingState.status === 'ready' ? loadingState.affiliationRequests : []
+  const applicationBeingRejected = applications.find((a) => a.siret === rejection.pendingId) ?? null
+  const affiliationRequestBeingRejected = affiliationRequests.find((a) => a.id === affiliationRejection.pendingId) ?? null
+  const filteredApplications = applications.filter((a) => a.status === applicationFilter)
 
-  const demandesFiltrees = demandes.filter((d) => d.statut === filtreAffiliation)
+  const filteredAffiliationRequests = affiliationRequests.filter((a) => a.status === affiliationFilter)
 
-  function agreer(siret: string) {
-    setDossiers((prev) => prev.map((d) => (d.siret === siret ? { ...d, statut: 'agreee' } : d)))
+  function approve(siret: string) {
+    setApplications((prev) => prev.map((a) => (a.siret === siret ? { ...a, status: 'approved' } : a)))
   }
 
-  function accepterRattachement(id: string) {
+  function approveAffiliation(id: string) {
     setActionError(null)
     approveEmployeeAffiliation(id)
       .then(() => {
         setLoadingState((prev) =>
           prev.status === 'ready'
-            ? { status: 'ready', demandes: prev.demandes.map((d) => (d.id === id ? { ...d, statut: 'acceptee' } : d)) }
+            ? { status: 'ready', affiliationRequests: prev.affiliationRequests.map((a) => (a.id === id ? { ...a, status: 'approved' } : a)) }
             : prev,
         )
       })
@@ -74,16 +74,18 @@ export function Applications() {
       })
   }
 
-  function confirmerRefusRattachement() {
-    refusRattachement.confirm((id, motif) => {
+  function confirmAffiliationRejection() {
+    affiliationRejection.confirm((id, reason) => {
       setActionError(null)
-      rejectEmployeeAffiliation(id, motif)
+      rejectEmployeeAffiliation(id, reason)
         .then(() => {
           setLoadingState((prev) =>
             prev.status === 'ready'
               ? {
                   status: 'ready',
-                  demandes: prev.demandes.map((d) => (d.id === id ? { ...d, statut: 'refusee', motifRefus: motif } : d)),
+                  affiliationRequests: prev.affiliationRequests.map((a) =>
+                    a.id === id ? { ...a, status: 'rejected', rejectionReason: reason } : a,
+                  ),
                 }
               : prev,
           )
@@ -94,9 +96,9 @@ export function Applications() {
     })
   }
 
-  function confirmerRefus() {
-    refus.confirm((siret, motif) => {
-      setDossiers((prev) => prev.map((d) => (d.siret === siret ? { ...d, statut: 'refusee', motifRefus: motif } : d)))
+  function confirmRejection() {
+    rejection.confirm((siret, reason) => {
+      setApplications((prev) => prev.map((a) => (a.siret === siret ? { ...a, status: 'rejected', rejectionReason: reason } : a)))
     })
   }
 
@@ -105,22 +107,22 @@ export function Applications() {
       <div className="flex flex-col gap-4">
         <ViewHeader
           title="Demandes d'agrément"
-          subtitle={`${dossiers.filter((d) => d.statut === 'a_instruire').length} partenaire(s) en attente d'instruction.`}
+          subtitle={`${applications.filter((a) => a.status === 'pending').length} partenaire(s) en attente d'instruction.`}
           action={
             <div className="flex gap-2">
-              {STATUT_FILTRES_DOSSIERS.map(({ key, label }) => (
-                <Chip key={key} active={key === filtreDossier} onClick={() => setFiltreDossier(key)}>
-                  {label} · {dossiers.filter((d) => d.statut === key).length}
+              {APPLICATION_STATUS_FILTERS.map(({ key, label }) => (
+                <Chip key={key} active={key === applicationFilter} onClick={() => setApplicationFilter(key)}>
+                  {label} · {applications.filter((a) => a.status === key).length}
                 </Chip>
               ))}
             </div>
           }
         />
-        {dossiersFiltres.length > 0 ? (
+        {filteredApplications.length > 0 ? (
           <DataTable
-            columns={dossierCompletColumns({ onAgreer: agreer, onDemanderRefus: refus.request })}
-            data={dossiersFiltres}
-            rowKey={(d) => d.siret}
+            columns={fullApplicationColumns({ onApprove: approve, onRequestRejection: rejection.request })}
+            data={filteredApplications}
+            rowKey={(a) => a.siret}
           />
         ) : (
           <div className="border border-line bg-white p-8 text-center font-serif text-base text-slate">
@@ -135,12 +137,12 @@ export function Applications() {
       <div className="flex flex-col gap-4">
         <ViewHeader
           title="Demandes de rattachement"
-          subtitle={`${demandes.filter((d) => d.statut === 'en_attente').length} salarié(s) en attente de décision.`}
+          subtitle={`${affiliationRequests.filter((a) => a.status === 'pending').length} salarié(s) en attente de décision.`}
           action={
             <div className="flex flex-wrap gap-2">
-              {STATUT_FILTRES_AFFILIATION.map(({ key, label }) => (
-                <Chip key={key} active={key === filtreAffiliation} onClick={() => setFiltreAffiliation(key)}>
-                  {label} · {demandes.filter((d) => d.statut === key).length}
+              {AFFILIATION_STATUS_FILTERS.map(({ key, label }) => (
+                <Chip key={key} active={key === affiliationFilter} onClick={() => setAffiliationFilter(key)}>
+                  {label} · {affiliationRequests.filter((a) => a.status === key).length}
                 </Chip>
               ))}
             </div>
@@ -164,11 +166,11 @@ export function Applications() {
         )}
 
         {loadingState.status === 'ready' &&
-          (demandesFiltrees.length > 0 ? (
+          (filteredAffiliationRequests.length > 0 ? (
             <DataTable
-              columns={rattachementEmployeurColumns({ onAccepter: accepterRattachement, onDemanderRefus: refusRattachement.request })}
-              data={demandesFiltrees}
-              rowKey={(d) => d.id}
+              columns={employerAffiliationRequestColumns({ onApprove: approveAffiliation, onRequestRejection: affiliationRejection.request })}
+              data={filteredAffiliationRequests}
+              rowKey={(a) => a.id}
             />
           ) : (
             <div className="border border-line bg-white p-8 text-center font-serif text-base text-slate">
@@ -182,36 +184,36 @@ export function Applications() {
       </div>
 
       <ConfirmDialog
-        open={refus.isOpen}
-        title={dossierEnRefus ? `Refuser le dossier de ${dossierEnRefus.nom}` : ''}
+        open={rejection.isOpen}
+        title={applicationBeingRejected ? `Refuser le dossier de ${applicationBeingRejected.name}` : ''}
         description="Cette action est notifiée au demandeur et conservée dans le journal des actions. Elle est irréversible."
         confirmLabel="Confirmer le refus"
-        confirmDisabled={!refus.reason.trim()}
-        onConfirm={confirmerRefus}
-        onCancel={refus.cancel}
+        confirmDisabled={!rejection.reason.trim()}
+        onConfirm={confirmRejection}
+        onCancel={rejection.cancel}
       >
         <Input
           label="Motif du refus"
           placeholder="Ex. : pièces manquantes, secteur non éligible…"
-          value={refus.reason}
-          onChange={(e) => refus.setReason(e.target.value)}
+          value={rejection.reason}
+          onChange={(e) => rejection.setReason(e.target.value)}
         />
       </ConfirmDialog>
 
       <ConfirmDialog
-        open={refusRattachement.isOpen}
-        title={demandeEnRefus ? `Refuser le rattachement de ${demandeEnRefus.salarieNom}` : ''}
+        open={affiliationRejection.isOpen}
+        title={affiliationRequestBeingRejected ? `Refuser le rattachement de ${affiliationRequestBeingRejected.employeeName}` : ''}
         description="Le salarié n'est pas rattaché à l'effectif de cet employeur. Il peut retenter une demande."
         confirmLabel="Confirmer le refus"
-        confirmDisabled={!refusRattachement.reason.trim()}
-        onConfirm={confirmerRefusRattachement}
-        onCancel={refusRattachement.cancel}
+        confirmDisabled={!affiliationRejection.reason.trim()}
+        onConfirm={confirmAffiliationRejection}
+        onCancel={affiliationRejection.cancel}
       >
         <Input
           label="Motif du refus"
           placeholder="Ex. : ne fait pas partie des effectifs déclarés…"
-          value={refusRattachement.reason}
-          onChange={(e) => refusRattachement.setReason(e.target.value)}
+          value={affiliationRejection.reason}
+          onChange={(e) => affiliationRejection.setReason(e.target.value)}
         />
       </ConfirmDialog>
     </div>

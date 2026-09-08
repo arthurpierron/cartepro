@@ -3,12 +3,12 @@ import { DataTable } from '../../components/datatable'
 import { ViewHeader } from '../../components/viewheader'
 import { fetchEmployeeTransactions } from '../../api/employee'
 import { ApiError } from '../../api/client'
-import { HISTORIQUE_COLUMNS } from './columns'
-import type { TransactionEmploye } from './types'
+import { HISTORY_COLUMNS } from './columns'
+import type { EmployeeTransaction } from './types'
 
 type LoadingState =
   | { status: 'loading' }
-  | { status: 'ready'; transactions: TransactionEmploye[] }
+  | { status: 'ready'; transactions: EmployeeTransaction[] }
   | { status: 'error'; message: string }
 
 export function History() {
@@ -38,7 +38,7 @@ export function History() {
       )}
 
       {loadingState.status === 'ready' && (
-        <DataTable columns={HISTORIQUE_COLUMNS} data={loadingState.transactions} rowKey={(t) => t.reference} />
+        <DataTable columns={HISTORY_COLUMNS} data={loadingState.transactions} rowKey={(t) => t.reference} />
       )}
     </div>
   )

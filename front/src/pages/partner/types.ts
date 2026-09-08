@@ -1,63 +1,57 @@
-import type { StatutTransaction } from '../../lib/transactionStatus'
+import type { TransactionStatus } from '../../lib/transactionStatus'
 
-export type { StatutTransaction } from '../../lib/transactionStatus'
-export { STATUT_TRANSACTION_COLOR } from '../../lib/transactionStatus'
+export type { TransactionStatus } from '../../lib/transactionStatus'
+export { TRANSACTION_STATUS_COLOR } from '../../lib/transactionStatus'
 
 export type PartnerView = 'cashIn' | 'dashboard' | 'account' | 'partners'
 
-export interface Transaction {
+export interface PartnerTransaction {
   reference: string
   date: string
-  salarie: string
-  montant: number
-  etat: StatutTransaction
+  employee: string
+  amount: number
+  status: TransactionStatus
 }
 
-export type Periode = 'mois' | 'trimestre' | 'annee'
+export type Period = 'month' | 'quarter' | 'year'
 
-export interface Tranche {
-  libelle: string
-  periode: string
-  nb: number
-  montant: number
+export interface Bracket {
+  label: string
+  period: string
+  count: number
+  amount: number
 }
 
-export interface StatsPeriode {
-  intitule: string
-  montantRecu: number
+export interface PeriodStats {
+  title: string
+  amountReceived: number
   evolution: string
   transactions: number
-  rythme: string
-  panierMoyen: number
-  verse: number
-  reste: number
-  granularite: string
-  tranches: Tranche[]
+  pace: string
+  averageBasket: number
+  paidOut: number
+  remaining: number
+  granularity: string
+  brackets: Bracket[]
 }
 
-export interface Etablissement {
-  raisonSociale: string
+export interface Establishment {
+  name: string
   siren: string
-  adresse: string
-  secteur: string
+  address: string
+  sector: string
   iban: string
-  courriel: string
+  email: string
 }
 
-export type StatutAgrement = 'Agréé' | 'En attente' | 'Refusé'
+export type AgreementStatus = 'Agréé' | 'En attente' | 'Refusé'
 
-export interface Agrement {
-  etat: StatutAgrement
-  delivreLe: string | null
-  renouvellementLe: string | null
-  referenceDossier: string | null
+export interface Agreement {
+  status: AgreementStatus
+  issuedOn: string | null
+  renewalOn: string | null
+  fileReference: string | null
 }
 
-export interface UtilisateurHabilite {
-  id: string
-  nom: string
-  role: string
-}
-
-export type { StatutCatalogue, PartenaireCatalogue } from '../../lib/catalog'
-export { STATUT_CATALOGUE_COLOR } from '../../lib/catalog'
+export type { CatalogStatus, CatalogPartner } from '../../lib/catalog'
+export { CATALOG_STATUS_COLOR } from '../../lib/catalog'

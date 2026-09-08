@@ -6,73 +6,65 @@ import { Amount } from '../../components/amount'
 import { SearchPicker } from '../../components/searchpicker'
 import { Chip } from '../../components/chip'
 import { InfoBanner } from '../../components/infobanner'
-import { beneficiaireColumns } from './columns'
+import { beneficiaryColumns } from './columns'
 import type { CreditState } from './columns'
 import { formatEuros } from '../../lib/format'
 import { AMOUNT_TIERS } from './mockData'
-import { creditEmployee, fetchApprovedEmployees } from '../../api/admin'
+import { creditEmployee, fetchApprovedEmployees, fetchCompanies } from '../../api/admin'
 import { ApiError } from '../../api/client'
-import type { Beneficiaire } from './types'
+import type { Beneficiary } from './types'
 
-interface EmployeurOption {
+interface EmployerOption {
   id: string
-  nom: string
+  name: string
 }
 
 type LoadingState =
   | { status: 'loading' }
-  | { status: 'ready'; beneficiaires: Beneficiaire[] }
+  | { status: 'ready'; employers: EmployerOption[]; beneficiaries: Beneficiary[] }
   | { status: 'error'; message: string }
 
-export function AbondementsView() {
+export function TopUpsView() {
   const [loadingState, setLoadingState] = useState<LoadingState>({ status: 'loading' })
-  const [employeurId, setEmployeurId] = useState<string | null>(null)
-  const [choixEmployeurOuvert, setChoixEmployeurOuvert] = useState(false)
-  const [montant, setMontant] = useState(150)
+  const [employerId, setEmployerId] = useState<string | null>(null)
+  const [employerPickerOpen, setEmployerPickerOpen] = useState(false)
+  const [amount, setAmount] = useState(150)
   const [creditStates, setCreditStates] = useState<Record<string, CreditState>>({})
 
-  async function crediter(beneficiaire: Beneficiaire) {
-    setCreditStates((prev) => ({ ...prev, [beneficiaire.id]: { status: 'loading' } }))
+  async function credit(beneficiary: Beneficiary) {
+    setCreditStates((prev) => ({ ...prev, [beneficiary.id]: { status: 'loading' } }))
     try {
-      await creditEmployee(beneficiaire.id, montant * 100)
-      setCreditStates((prev) => ({ ...prev, [beneficiaire.id]: { status: 'done', amountCents: montant * 100 } }))
+      await creditEmployee(beneficiary.id, amount * 100)
+      setCreditStates((prev) => ({ ...prev, [beneficiary.id]: { status: 'done', amountCents: amount * 100 } }))
     } catch (err) {
       const message = err instanceof ApiError ? err.message : "Le crédit n'a pas pu être enregistré."
-      setCreditStates((prev) => ({ ...prev, [beneficiaire.id]: { status: 'error', message } }))
+      setCreditStates((prev) => ({ ...prev, [beneficiary.id]: { status: 'error', message } }))
     }
   }
 
   useEffect(() => {
-    fetchApprovedEmployees()
-      .then((beneficiaires) => {
-        setLoadingState({ status: 'ready', beneficiaires })
-        setEmployeurId((prev) => prev ?? beneficiaires[0]?.employeurId ?? null)
+    Promise.all([fetchCompanies(), fetchApprovedEmployees()])
+      .then(([companies, beneficiaries]) => {
+        const employers = companies.map((c) => ({ id: c.id, name: c.companyName }))
+        setLoadingState({ status: 'ready', employers, beneficiaries })
+        setEmployerId((prev) => prev ?? employers[0]?.id ?? null)
       })
       .catch((err: unknown) => {
-        const message = err instanceof ApiError ? err.message : "Les salariés n'ont pas pu être chargés."
+        const message = err instanceof ApiError ? err.message : "Les employeurs n'ont pas pu être chargés."
         setLoadingState({ status: 'error', message })
       })
   }, [])
 
-  const tousLesBeneficiaires = useMemo(
-    () => (loadingState.status === 'ready' ? loadingState.beneficiaires : []),
+  const employers = loadingState.status === 'ready' ? loadingState.employers : []
+  const allBeneficiaries = useMemo(
+    () => (loadingState.status === 'ready' ? loadingState.beneficiaries : []),
     [loadingState],
   )
 
-  const employeurs = useMemo(() => {
-    const parEmployeur = new Map<string, EmployeurOption>()
-    for (const b of tousLesBeneficiaires) {
-      if (!parEmployeur.has(b.employeurId)) {
-        parEmployeur.set(b.employeurId, { id: b.employeurId, nom: b.employeurNom })
-      }
-    }
-    return [...parEmployeur.values()]
-  }, [tousLesBeneficiaires])
-
-  const employeur = employeurs.find((e) => e.id === employeurId) ?? null
-  const beneficiaires = tousLesBeneficiaires.filter((b) => b.employeurId === employeurId)
-  const totalACrediter = beneficiaires.length * montant
-  const beneficiairesCredites = beneficiaires.filter((b) => creditStates[b.id]?.status === 'done').length
+  const employer = employers.find((e) => e.id === employerId) ?? null
+  const beneficiaries = allBeneficiaries.filter((b) => b.employerId === employerId)
+  const totalToCredit = beneficiaries.length * amount
+  const creditedBeneficiaries = beneficiaries.filter((b) => creditStates[b.id]?.status === 'done').length
 
   if (loadingState.status === 'loading') {
     return <div className="font-serif p-8 text-center text-base text-slate">Chargement des salariés…</div>
@@ -86,10 +78,10 @@ export function AbondementsView() {
     )
   }
 
-  if (employeurs.length === 0) {
+  if (employers.length === 0) {
     return (
       <div className="font-serif border border-line bg-white p-8 text-center text-base text-slate">
-        Aucun salarié rattaché pour le moment : un employeur n'apparaît ici qu'une fois son premier rattachement validé.
+        Aucune entreprise pour le moment : créez-en une depuis « Gestion des comptes » pour commencer.
       </div>
     )
   }
@@ -113,13 +105,13 @@ export function AbondementsView() {
           <div className="flex flex-col gap-2">
             <span className="font-sans text-base font-bold text-blue-deep">Employeur</span>
             <div className="flex items-center justify-between gap-4 border border-line bg-white px-[1rem] py-[0.8125rem]">
-              <span className="font-sans text-[1.0625rem] text-ink">{employeur?.nom}</span>
-              <Button variant="tertiary" onClick={() => setChoixEmployeurOuvert(true)}>
+              <span className="font-sans text-[1.0625rem] text-ink">{employer?.name}</span>
+              <Button variant="tertiary" onClick={() => setEmployerPickerOpen(true)}>
                 Modifier
               </Button>
             </div>
             <span className="font-serif text-[0.9375rem] text-slate">
-              {beneficiaires.length} salarié(s) rattaché(s) et validé(s).
+              {beneficiaries.length} salarié(s) rattaché(s) et validé(s).
             </span>
           </div>
 
@@ -127,7 +119,7 @@ export function AbondementsView() {
             <span className="font-sans text-base font-bold text-blue-deep">Montant par salarié</span>
             <div className="flex flex-wrap gap-3">
               {AMOUNT_TIERS.map((tier) => (
-                <Chip key={tier} active={tier === montant} onClick={() => setMontant(tier)} size="md">
+                <Chip key={tier} active={tier === amount} onClick={() => setAmount(tier)} size="md">
                   {tier} €<span className="text-[0.6875rem] font-bold tracking-[0.04em] text-warning uppercase">Simulation</span>
                 </Chip>
               ))}
@@ -137,8 +129,8 @@ export function AbondementsView() {
               type="number"
               min={0}
               step={1}
-              value={montant}
-              onChange={(e) => setMontant(Number(e.target.value) || 0)}
+              value={amount}
+              onChange={(e) => setAmount(Number(e.target.value) || 0)}
               helperText="Ce montant est crédité immédiatement au clic sur « Créditer », salarié par salarié."
               className="max-w-[16rem]"
             />
@@ -148,14 +140,20 @@ export function AbondementsView() {
             <div className="flex items-baseline justify-between gap-4">
               <span className="font-sans text-base font-bold text-blue-deep">Bénéficiaires</span>
               <span className="font-sans text-sm text-slate">
-                {beneficiairesCredites} / {beneficiaires.length} crédité(s)
+                {creditedBeneficiaries} / {beneficiaries.length} crédité(s)
               </span>
             </div>
-            <DataTable
-              columns={beneficiaireColumns(montant, creditStates, crediter)}
-              data={beneficiaires}
-              rowKey={(b) => b.id}
-            />
+            {beneficiaries.length === 0 ? (
+              <div className="font-serif border border-line bg-white p-6 text-center text-base text-slate">
+                Aucun salarié approuvé pour cet employeur pour le moment.
+              </div>
+            ) : (
+              <DataTable
+                columns={beneficiaryColumns(amount, creditStates, credit)}
+                data={beneficiaries}
+                rowKey={(b) => b.id}
+              />
+            )}
           </div>
         </div>
 
@@ -167,12 +165,12 @@ export function AbondementsView() {
             <div className="font-sans flex flex-col gap-2 text-[0.9375rem]">
               <div className="flex justify-between gap-4">
                 <span className="text-slate">Bénéficiaires retenus</span>
-                <span className="font-medium text-blue-deep tabular-nums">{beneficiaires.length}</span>
+                <span className="font-medium text-blue-deep tabular-nums">{beneficiaries.length}</span>
               </div>
               <div className="flex justify-between gap-4">
                 <span className="text-slate">Montant unitaire</span>
                 <Amount className="justify-end">
-                  <span className="font-medium text-blue-deep tabular-nums">{formatEuros(montant)}</span>
+                  <span className="font-medium text-blue-deep tabular-nums">{formatEuros(amount)}</span>
                 </Amount>
               </div>
             </div>
@@ -182,7 +180,7 @@ export function AbondementsView() {
             <span className="font-sans text-sm text-slate">Total si tous crédités</span>
             <Amount>
               <span className="font-sans text-[1.75rem] font-bold text-blue-deep tabular-nums">
-                {formatEuros(totalACrediter)}
+                {formatEuros(totalToCredit)}
               </span>
             </Amount>
           </div>
@@ -195,19 +193,19 @@ export function AbondementsView() {
       </div>
 
       <SearchPicker
-        open={choixEmployeurOuvert}
+        open={employerPickerOpen}
         title="Choisir un employeur"
-        items={employeurs}
+        items={employers}
         getKey={(e) => e.id}
-        matches={(e, query) => e.nom.toLowerCase().includes(query)}
+        matches={(e, query) => e.name.toLowerCase().includes(query)}
         searchPlaceholder="Rechercher un employeur…"
         emptyMessage="Aucun employeur ne correspond à cette recherche."
         onSelect={(e) => {
-          setEmployeurId(e.id)
-          setChoixEmployeurOuvert(false)
+          setEmployerId(e.id)
+          setEmployerPickerOpen(false)
         }}
-        onClose={() => setChoixEmployeurOuvert(false)}
-        renderItem={(e) => <span className="text-[1.0625rem] text-ink">{e.nom}</span>}
+        onClose={() => setEmployerPickerOpen(false)}
+        renderItem={(e) => <span className="text-[1.0625rem] text-ink">{e.name}</span>}
       />
     </>
   )

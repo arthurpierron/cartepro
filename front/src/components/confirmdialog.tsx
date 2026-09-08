@@ -10,9 +10,8 @@ export interface ConfirmDialogProps {
   children?: ReactNode
   confirmLabel: string
   onConfirm: () => void
-  onCancel: () => void
+  onCancel?: () => void
   confirmDisabled?: boolean
-  /** `destructive` par défaut : la confirmation sert surtout à couvrir refus et suspensions. */
   confirmVariant?: ButtonVariant
 }
 
@@ -27,21 +26,23 @@ export function ConfirmDialog({
   confirmDisabled,
   confirmVariant = 'destructive',
 }: ConfirmDialogProps) {
+  const close = onCancel ?? onConfirm
+
   useEffect(() => {
     if (!open) return
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCancel()
+      if (e.key === 'Escape') close()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open, onCancel])
+  }, [open, close])
 
   if (!open) return null
 
   return (
     <div
       className="fixed inset-0 z-60 flex items-center justify-center bg-ink/50 p-4"
-      onClick={onCancel}
+      onClick={close}
     >
       <div
         role="dialog"
@@ -56,9 +57,11 @@ export function ConfirmDialog({
         {description && <div className="font-serif text-base text-slate">{description}</div>}
         {children}
         <div className="flex justify-end gap-2 pt-2">
-          <Button variant="secondary" onClick={onCancel}>
-            Annuler
-          </Button>
+          {onCancel && (
+            <Button variant="secondary" onClick={onCancel}>
+              Annuler
+            </Button>
+          )}
           <Button variant={confirmVariant} onClick={onConfirm} disabled={confirmDisabled}>
             {confirmLabel}
           </Button>

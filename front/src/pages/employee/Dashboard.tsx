@@ -3,11 +3,11 @@ import { Amount } from '../../components/amount'
 import { BalanceCard } from '../../components/balancecard'
 import { Button } from '../../components/button'
 import { StateLabel } from '../../components/stateLabel'
-import { formatMontantSigne } from '../../lib/format'
-import { fetchEmployeeBalance, fetchEmployeeTransactions } from '../../api/employee'
+import { formatSignedAmount } from '../../lib/format'
+import { fetchEmployeeBalance, fetchEmployeeName, fetchEmployeeTransactions } from '../../api/employee'
 import { ApiError } from '../../api/client'
-import { STATUT_TRANSACTION_EMPLOYE_COLOR } from './types'
-import type { TransactionEmploye } from './types'
+import { EMPLOYEE_TRANSACTION_STATUS_COLOR } from './types'
+import type { EmployeeTransaction } from './types'
 
 export interface DashboardProps {
   onPay: () => void
@@ -15,15 +15,17 @@ export interface DashboardProps {
 
 type LoadingState =
   | { status: 'loading' }
-  | { status: 'ready'; balanceCents: number; transactions: TransactionEmploye[] }
+  | { status: 'ready'; balanceCents: number; accountHolderName: string; transactions: EmployeeTransaction[] }
   | { status: 'error'; message: string }
 
 export function Dashboard({ onPay }: DashboardProps) {
   const [loadingState, setLoadingState] = useState<LoadingState>({ status: 'loading' })
 
   useEffect(() => {
-    Promise.all([fetchEmployeeBalance(), fetchEmployeeTransactions()])
-      .then(([balanceCents, transactions]) => setLoadingState({ status: 'ready', balanceCents, transactions }))
+    Promise.all([fetchEmployeeBalance(), fetchEmployeeName(), fetchEmployeeTransactions()])
+      .then(([balanceCents, accountHolderName, transactions]) =>
+        setLoadingState({ status: 'ready', balanceCents, accountHolderName, transactions }),
+      )
       .catch((err: unknown) => {
         const message = err instanceof ApiError ? err.message : "Votre solde n'a pas pu être chargé."
         setLoadingState({ status: 'error', message })
@@ -42,17 +44,13 @@ export function Dashboard({ onPay }: DashboardProps) {
     )
   }
 
-  const { balanceCents, transactions } = loadingState
-  const dernieres = transactions.slice(0, 4)
+  const { balanceCents, accountHolderName, transactions } = loadingState
+  const recentTransactions = transactions.slice(0, 4)
 
   return (
     <div className="flex flex-col justify-center items-center lg:flex-row lg:items-start gap-6">
       <div className="flex w-full max-w-lg flex-col items-center gap-4">
-        <BalanceCard
-          balance={balanceCents / 100}
-          lastMovementAmount={dernieres[0]?.montant}
-          lastMovementType={dernieres[0]?.type}
-        />
+        <BalanceCard balance={balanceCents / 100} accountHolderName={accountHolderName} />
         <Button variant="primary" onClick={onPay} fullWidth>
           Payer
         </Button>
@@ -62,20 +60,20 @@ export function Dashboard({ onPay }: DashboardProps) {
         <span className="text-lg font-bold text-blue-deep">
           Dernières transactions
           </span>
-        {dernieres.length === 0 && (
+        {recentTransactions.length === 0 && (
           <span className="font-serif text-slate">Aucune transaction pour le moment.</span>
         )}
-        {dernieres.map((t) => (
+        {recentTransactions.map((t) => (
           <div key={t.reference} className="flex items-center justify-between gap-4 border-t border-line pt-3">
             <div className="flex flex-col gap-0.5">
-              <span className="text-ink">{t.partenaire}</span>
-              <StateLabel color={STATUT_TRANSACTION_EMPLOYE_COLOR[t.etat]} className="text-sm">
-                {t.etat}
+              <span className="text-ink">{t.partner}</span>
+              <StateLabel color={EMPLOYEE_TRANSACTION_STATUS_COLOR[t.status]} className="text-sm">
+                {t.status}
               </StateLabel>
             </div>
             <Amount className="justify-end">
               <span className="font-medium text-blue-deep tabular-nums">
-                {formatMontantSigne(t.montant, t.type)}
+                {formatSignedAmount(t.amount, t.type)}
               </span>
             </Amount>
           </div>

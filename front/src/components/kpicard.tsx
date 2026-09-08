@@ -5,7 +5,6 @@ export interface KpiCardProps {
   value: string
   caption: string
   valueClassName?: string
-  /** Ajoute la mention « Simulation » : obligatoire dès qu'une valeur monétaire est affichée. */
   monetary?: boolean
 }
 

@@ -34,8 +34,6 @@ export function Checkbox({ label, id, helperText, error, className, disabled, ..
             aria-invalid={hasError || undefined}
             aria-describedby={message ? messageId : undefined}
             className={[
-              // `appearance-none` retire la case native pour la redessiner aux couleurs de la charte,
-              // sans perdre la sémantique ni le pilotage clavier de l'input réel.
               'peer h-full w-full cursor-pointer appearance-none bg-white transition-colors duration-150',
               'checked:border-copper checked:bg-copper',
               'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper',
@@ -45,7 +43,6 @@ export function Checkbox({ label, id, helperText, error, className, disabled, ..
             ].join(' ')}
             {...props}
           />
-          {/* Coche décorative : l'état est déjà porté par l'input, d'où aria-hidden. */}
           <svg
             aria-hidden="true"
             viewBox="0 0 16 16"

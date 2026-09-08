@@ -1,7 +1,7 @@
 import { api } from './client'
-import type { Agrement, Etablissement, StatutAgrement } from '../pages/partner/types'
+import type { Agreement, AgreementStatus, Establishment } from '../pages/partner/types'
 
-/** Ce que `GET /api/v1/partner/me` renvoie (voir back/src/services/partner.service.ts, PartnerMeProfile). */
+/** What `GET /api/v1/partner/me` returns (see back/src/services/partner.service.ts, PartnerMeProfile). */
 interface PartnerMeApiResponse {
   raisonSociale: string
   siren: string
@@ -17,34 +17,34 @@ interface PartnerMeApiResponse {
   }
 }
 
-const ETAT_TO_LABEL: Record<PartnerMeApiResponse['agrement']['etat'], StatutAgrement> = {
+const ETAT_TO_AGREEMENT_STATUS: Record<PartnerMeApiResponse['agrement']['etat'], AgreementStatus> = {
   approved: 'Agréé',
   pending: 'En attente',
   rejected: 'Refusé',
 }
 
 export interface PartnerProfile {
-  etablissement: Etablissement
-  agrement: Agrement
+  establishment: Establishment
+  agreement: Agreement
 }
 
 export async function fetchPartnerProfile(): Promise<PartnerProfile> {
   const response = await api.get<PartnerMeApiResponse>('/partner/me')
   const data = response.data
   return {
-    etablissement: {
-      raisonSociale: data.raisonSociale,
+    establishment: {
+      name: data.raisonSociale,
       siren: data.siren,
-      adresse: data.adresse,
-      secteur: data.secteur ?? '',
+      address: data.adresse,
+      sector: data.secteur ?? '',
       iban: data.iban ?? '',
-      courriel: data.courriel,
+      email: data.courriel,
     },
-    agrement: {
-      etat: ETAT_TO_LABEL[data.agrement.etat],
-      delivreLe: data.agrement.delivreLe,
-      renouvellementLe: data.agrement.renouvellementLe,
-      referenceDossier: data.agrement.referenceDossier,
+    agreement: {
+      status: ETAT_TO_AGREEMENT_STATUS[data.agrement.etat],
+      issuedOn: data.agrement.delivreLe,
+      renewalOn: data.agrement.renouvellementLe,
+      fileReference: data.agrement.referenceDossier,
     },
   }
 }
@@ -56,9 +56,9 @@ export interface CashOutResult {
 }
 
 /**
- * Débite réellement le salarié via le jeton de son QR (voir back/transaction.service :
- * chargeEmployeeByQr). Échoue tant que l'agrément du partenaire n'est pas approuvé
- * (partners_status), aucune route ne le permettant encore aujourd'hui.
+ * Really debits the employee via their QR token (see back/transaction.service:
+ * chargeEmployeeByQr). Fails as long as the partner's agreement isn't approved
+ * (partners_status) — no route allows that yet today.
  */
 export async function cashOut(qrToken: string, amountCents: number): Promise<CashOutResult> {
   const response = await api.post<CashOutResult>('/partner/cashout', { qrToken, amountCents })

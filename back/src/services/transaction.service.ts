@@ -66,6 +66,37 @@ export async function listEmployeeTransactions(
     };
 }
 
+export interface PartnerTransaction {
+    id: string;
+    createdAt: string;
+    employeeName: string;
+    amountCents: number;
+}
+
+/**
+ * Encaissements reçus par ce partenaire, triés par date puis id — ordre
+ * stable et déterministe (même jeu de données → même export CSV, toujours).
+ * Uniquement des débits : c'est le seul type de transaction qui porte un
+ * partner_id (cf. chargeEmployeeByQr).
+ */
+export async function listPartnerTransactions(partnerId: string): Promise<PartnerTransaction[]> {
+    const { rows } = await db.query(
+        `select t.id, t.created_at, t.amount_cents,
+                e.first_name || ' ' || e.last_name as employee_name
+         from transactions t
+         join employees e on e.user_id = t.employee_id
+         where t.partner_id = $1
+         order by t.created_at asc, t.id asc`,
+        [partnerId],
+    );
+    return rows.map((r) => ({
+        id: r.id,
+        createdAt: r.created_at,
+        employeeName: r.employee_name,
+        amountCents: Number(r.amount_cents),
+    }));
+}
+
 export class EmployeeNotFoundError extends Error {}
 export class EmployeeNotApprovedError extends Error {}
 export class PartnerNotApprovedError extends Error {}

@@ -3,6 +3,7 @@
 
 import type { NextFunction, Request, Response } from "express";
 import { badRequest, conflict, notFound, unprocessable } from "../lib/http-error";
+import { toCsv } from "../lib/csv";
 import { getPartnerProfile } from "../services/partner.service";
 import { InvalidQrError } from "../services/qr.service";
 import {
@@ -10,6 +11,7 @@ import {
     EmployeeNotApprovedError,
     EmployeeNotFoundError,
     InsufficientBalanceError,
+    listPartnerTransactions,
     PartnerNotApprovedError,
     QrAlreadyUsedError,
 } from "../services/transaction.service";
@@ -20,6 +22,33 @@ export async function getMe(req: Request, res: Response) {
         return res.status(404).json({ error: "Fiche partenaire introuvable" });
     }
     res.json(profile);
+}
+
+/** Date fixe DD/MM/YYYY (UTC) — jamais dépendante du fuseau du serveur qui exporte. */
+function formatDate(value: string): string {
+    const d = new Date(value);
+    const day = String(d.getUTCDate()).padStart(2, "0");
+    const month = String(d.getUTCMonth() + 1).padStart(2, "0");
+    return `${day}/${month}/${d.getUTCFullYear()}`;
+}
+
+function formatEuros(amountCents: number): string {
+    return (amountCents / 100).toFixed(2).replace(".", ",");
+}
+
+export async function exportTransactionsCsv(req: Request, res: Response, next: NextFunction) {
+    try {
+        const transactions = await listPartnerTransactions(req.session.userId!);
+        const csv = toCsv(
+            ["Référence", "Date", "Salarié", "Montant (€)"],
+            transactions.map((t) => [t.id, formatDate(t.createdAt), t.employeeName, formatEuros(t.amountCents)]),
+        );
+        res.setHeader("Content-Type", "text/csv; charset=utf-8");
+        res.setHeader("Content-Disposition", 'attachment; filename="transactions.csv"');
+        res.send(csv);
+    } catch (err) {
+        next(err);
+    }
 }
 
 export async function cashout(req: Request, res: Response, next: NextFunction) {

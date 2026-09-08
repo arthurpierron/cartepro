@@ -1,3 +1,6 @@
+// Entreprises, rattachement salarié↔entreprise (approbation) et comptes
+// (suspension/réactivation). Le circuit d'agrément partenaire vit à part.
+
 import type { NextFunction, Request, Response } from "express";
 import { pageParams, paginate } from "../lib/pagination";
 import { badRequest, conflict, notFound, unprocessable } from "../lib/http-error";
@@ -12,6 +15,11 @@ import {
     type AdminAccountStatus,
 } from "../services/admin.service";
 import { createCompany } from "../services/company.service";
+import {
+    creditEmployee,
+    EmployeeNotApprovedError,
+    EmployeeNotFoundError as TransactionEmployeeNotFoundError,
+} from "../services/transaction.service";
 
 const SIREN_RE = /^\d{9}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -84,6 +92,31 @@ export function approveEmployee(req: Request, res: Response, next: NextFunction)
 
 export function rejectEmployee(req: Request, res: Response, next: NextFunction) {
     return decideEmployee(req, res, next, "rejected");
+}
+
+export async function creditEmployeeBalance(req: Request, res: Response, next: NextFunction) {
+    const amountCents = req.body?.amountCents;
+    if (!Number.isInteger(amountCents) || amountCents <= 0) {
+        return next(badRequest("amountCents doit être un entier positif"));
+    }
+    const motif = typeof req.body?.motif === "string" ? req.body.motif : undefined;
+    try {
+        const result = await creditEmployee(
+            req.params.id as string,
+            amountCents,
+            req.session.userId!,
+            motif,
+        );
+        res.status(201).json(result);
+    } catch (err) {
+        if (err instanceof TransactionEmployeeNotFoundError) {
+            return next(notFound("Aucun salarié trouvé"));
+        }
+        if (err instanceof EmployeeNotApprovedError) {
+            return next(unprocessable("Le rattachement de ce salarié n'est pas encore approuvé"));
+        }
+        next(err);
+    }
 }
 
 export async function getUsers(req: Request, res: Response, next: NextFunction) {

@@ -1,3 +1,7 @@
+// Deux domaines distincts dans ce fichier : le rattachement salarié↔entreprise
+// (listEmployees/setEmployeeApproval) et la gestion des comptes utilisateurs
+// (listUsers/setUserStatus). Les deux journalisent dans audit_log.
+
 import { db } from "../config/database";
 import type { ApprovalStatus } from "./auth.service";
 import type { PageParams } from "../lib/pagination";
@@ -105,7 +109,6 @@ function toIsoDate(value: unknown): string {
     return date.toISOString().slice(0, 10);
 }
 
-/** `/admin/users` = salariés + partenaires uniquement (décision c) — pas d'employeur. */
 function baseFilter(filters: Pick<AdminUserFilters, "q" | "role">, params: unknown[]): string {
     const conditions = ["u.role in ('employee', 'partner')"];
     if (filters.role) {
@@ -174,7 +177,6 @@ export async function listUsers(
 export class UserNotFoundError extends Error {}
 export class AlreadyInStatusError extends Error {}
 
-/** Bascule `users.user_status` + trace `audit_log` (décisions 3/4 de la spec). */
 export async function setUserStatus(
     targetId: string,
     status: AdminAccountStatus,

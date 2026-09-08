@@ -25,7 +25,11 @@ test("POST /admin/companies — sans session → 401", async () => {
 });
 
 test("POST /admin/companies — connecté en tant que salarié → 403", async () => {
-    const employee = await makeEmployee({ email: "employee@example.test", password: "passphrase-employee" });
+    const employee = await makeEmployee({
+        email: "employee@example.test",
+        password: "passphrase-employee",
+        employeeStatus: "approved",
+    });
     const agent = await loginAs(employee.email, employee.password);
 
     const res = await agent.post(COMPANIES).send({ siren: "812456789", companyName: "ACME" });
@@ -90,9 +94,10 @@ test("POST /admin/employees/:id/reject — fait passer le salarié en rejected",
     const res = await agent.post(`${EMPLOYEES}/${employee.id}/reject`);
     assert.equal(res.status, 204);
 
-    const me = await loginAs(employee.email, employee.password);
-    const meRes = await me.get("/api/v1/auth/me");
-    assert.equal(meRes.body.employee.status, "rejected");
+    const { rows } = await db.query("select employee_status from employees where user_id = $1", [
+        employee.id,
+    ]);
+    assert.equal(rows[0].employee_status, "rejected");
 });
 
 test("POST /admin/employees/:id/approve — connecté en tant que partenaire → 403", async () => {
@@ -104,13 +109,57 @@ test("POST /admin/employees/:id/approve — connecté en tant que partenaire →
     assert.equal(res.status, 403);
 });
 
+test("POST /admin/employees/:id/credit — salarié non approuvé → 422", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const employee = await makeEmployee({ email: "employee@example.test" });
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.post(`${EMPLOYEES}/${employee.id}/credit`).send({ amountCents: 5000 });
+    assert.equal(res.status, 422);
+});
+
+test("POST /admin/employees/:id/credit — crédite le salarié et journalise", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const employee = await makeEmployee({ email: "employee@example.test", employeeStatus: "approved" });
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent
+        .post(`${EMPLOYEES}/${employee.id}/credit`)
+        .send({ amountCents: 5000, motif: "abondement mensuel" });
+
+    assert.equal(res.status, 201);
+    assert.equal(res.body.balanceCents, 5000);
+
+    const { rows } = await db.query(
+        "select agent_user_id, action, target_id, motif from audit_log where target_id = $1",
+        [employee.id],
+    );
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].agent_user_id, admin.id);
+    assert.equal(rows[0].action, "employee.credit");
+    assert.equal(rows[0].motif, "abondement mensuel");
+});
+
+test("POST /admin/employees/:id/credit — montant invalide → 400", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const employee = await makeEmployee({ email: "employee@example.test", employeeStatus: "approved" });
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.post(`${EMPLOYEES}/${employee.id}/credit`).send({ amountCents: -100 });
+    assert.equal(res.status, 400);
+});
+
 test("GET /admin/users — sans session → 401", async () => {
     const res = await request(app).get(USERS);
     assert.equal(res.status, 401);
 });
 
 test("GET /admin/users — connecté en tant que salarié → 403", async () => {
-    const employee = await makeEmployee({ email: "employee@example.test", password: "passphrase-employee" });
+    const employee = await makeEmployee({
+        email: "employee@example.test",
+        password: "passphrase-employee",
+        employeeStatus: "approved",
+    });
     const agent = await loginAs(employee.email, employee.password);
 
     const res = await agent.get(USERS);
@@ -198,9 +247,11 @@ test("POST /admin/users/:id/suspend — motif manquant → 422", async () => {
 
 test("POST /admin/users/:id/suspend — suspend, journalise, coupe l'accès à la requête suivante", async () => {
     const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
-    const employee = await makeEmployee({ email: "employee@example.test", password: "passphrase-employee" });
-    // Session ouverte AVANT la suspension : checkAccountActive doit la couper
-    // à la requête suivante, pas seulement empêcher une future connexion.
+    const employee = await makeEmployee({
+        email: "employee@example.test",
+        password: "passphrase-employee",
+        employeeStatus: "approved",
+    });
     const employeeAgent = await loginAs(employee.email, employee.password);
 
     const adminAgent = await loginAs(admin.email, admin.password);

@@ -12,7 +12,7 @@ export async function listCategories(): Promise<CategoryDTO[]> {
     return rows.map((r) => ({ id: r.id, nom: r.name }));
 }
 
-export type CatalogEtat = "approved" | "pending" | "suspended";
+export type CatalogEtat = "approved" | "pending" | "suspended" | "archived";
 
 export interface CatalogItemDTO {
     nom: string;
@@ -30,6 +30,7 @@ export interface CatalogFilters {
 const ETAT_SQL = `
     case
         when u.user_status = 'suspended' then 'suspended'
+        when p.partners_status = 'archived' then 'archived'
         when p.partners_status = 'approved' then 'approved'
         else 'pending'
     end

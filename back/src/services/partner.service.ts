@@ -4,8 +4,10 @@
 import { db } from "../config/database";
 import type { ApprovalStatus } from "./auth.service";
 
+export type PartnerAgreementStatus = ApprovalStatus | "archived";
+
 export interface PartnerAgreement {
-    etat: ApprovalStatus;
+    etat: PartnerAgreementStatus;
     delivreLe: string | null;
     renouvellementLe: string | null;
     referenceDossier: string | null;

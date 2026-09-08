@@ -3,7 +3,13 @@
 // "me" serait capturé comme un id.
 
 import { Router } from "express";
-import { generateQrCode, getBalance, getBalanceById, getTransactions, updateMe } from "../controllers/employee.controller";
+import {
+    generateQrCode,
+    getBalance,
+    getBalanceById,
+    getTransactions,
+    updateMe,
+} from "../controllers/employee.controller";
 import { authenticated } from "../middleware/auth.middleware";
 
 export const employeeRouter = Router();

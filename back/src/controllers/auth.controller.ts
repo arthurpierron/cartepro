@@ -1,3 +1,6 @@
+// Inscription, connexion, session. Un salarié non approuvé par l'admin ne
+// peut pas se connecter (cf. login) même si son compte est actif.
+
 import type { NextFunction, Request, Response } from "express";
 import { verifyPassword } from "../services/password";
 import {
@@ -6,7 +9,6 @@ import {
     findUserById,
     registerEmployee,
     registerPartner,
-    type PublicUser,
 } from "../services/auth.service";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -14,6 +16,12 @@ const SIREN_RE = /^\d{9}$/;
 
 function pgErrorCode(err: unknown): string | undefined {
     return typeof err === "object" && err !== null && "code" in err ? (err as { code: string }).code : undefined;
+}
+
+function pgConstraint(err: unknown): string | undefined {
+    return typeof err === "object" && err !== null && "constraint" in err
+        ? (err as { constraint: string }).constraint
+        : undefined;
 }
 
 function isUniqueViolation(err: unknown): boolean {
@@ -24,17 +32,7 @@ function isForeignKeyViolation(err: unknown): boolean {
     return pgErrorCode(err) === "23503";
 }
 
-/** Ouvre la session pour un utilisateur qui vient de s'inscrire, comme le fait login. */
-function establishSession(req: Request, res: Response, next: NextFunction, user: PublicUser) {
-    req.session.regenerate((err) => {
-        if (err) return next(err);
-        req.session.userId = user.id;
-        req.session.role = user.role;
-        res.status(201).json(user);
-    });
-}
-
-export async function register(req: Request, res: Response, next: NextFunction) {
+export async function register(req: Request, res: Response) {
     const body = req.body ?? {};
     const { email, password, role } = body;
 
@@ -63,7 +61,7 @@ export async function register(req: Request, res: Response, next: NextFunction) 
                 lastName: body.lastName,
                 companySiren: body.companySiren,
             });
-            return establishSession(req, res, next, user);
+            return res.status(201).json(await findUserById(user.id));
         }
 
         if (role === "partner") {
@@ -86,12 +84,15 @@ export async function register(req: Request, res: Response, next: NextFunction) 
                 siren: body.siren,
                 socialPurpose: body.socialPurpose,
             });
-            return establishSession(req, res, next, user);
+            return res.status(201).json(await findUserById(user.id));
         }
 
         return res.status(400).json({ error: "role doit être 'employee' ou 'partner'" });
     } catch (err) {
         if (isUniqueViolation(err)) {
+            if (pgConstraint(err) === "partners_siren_key") {
+                return res.status(409).json({ error: "Un partenaire existe déjà avec ce SIREN" });
+            }
             return res.status(409).json({ error: "Un compte existe déjà avec cet email" });
         }
         if (err instanceof CompanyNotFoundError || isForeignKeyViolation(err)) {
@@ -115,6 +116,15 @@ export async function login(req: Request, res: Response, next: NextFunction) {
 
     if (user.status !== "active") {
         return res.status(403).json({ error: "Compte suspendu" });
+    }
+
+    if (user.role === "employee") {
+        const profile = await findUserById(user.id);
+        if (profile?.employee && profile.employee.status !== "approved") {
+            return res.status(403).json({
+                error: "Votre rattachement à l'entreprise n'a pas encore été validé par un administrateur",
+            });
+        }
     }
 
     req.session.regenerate((err) => {

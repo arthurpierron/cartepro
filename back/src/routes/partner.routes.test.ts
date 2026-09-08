@@ -2,13 +2,16 @@ import assert from "node:assert/strict";
 import { after, beforeEach, test } from "node:test";
 import request from "supertest";
 import app from "../app";
-import { closeDb, makeCategory, makeEmployee, makePartner, resetDb } from "../test/helpers";
+import { creditEmployee } from "../services/transaction.service";
+import { generateEmployeeQr } from "../services/qr.service";
+import { closeDb, makeAdmin, makeCategory, makeEmployee, makePartner, resetDb } from "../test/helpers";
 
 after(closeDb);
 beforeEach(resetDb);
 
 const LOGIN = "/api/v1/auth/login";
 const ME = "/api/v1/partner/me";
+const CASHOUT = "/api/v1/partner/cashout";
 
 async function loginAs(email: string, password: string) {
     const agent = request.agent(app);
@@ -22,7 +25,11 @@ test("GET /partner/me — sans session → 401", async () => {
 });
 
 test("GET /partner/me — connecté en tant que salarié → 403", async () => {
-    const employee = await makeEmployee({ email: "employee@example.test", password: "passphrase-employee" });
+    const employee = await makeEmployee({
+        email: "employee@example.test",
+        password: "passphrase-employee",
+        employeeStatus: "approved",
+    });
     const agent = await loginAs(employee.email, employee.password);
 
     const res = await agent.get(ME);
@@ -80,4 +87,75 @@ test("GET /partner/me — champs optionnels à null pour un partenaire pré-exis
         renouvellementLe: null,
         referenceDossier: null,
     });
+});
+
+test("POST /partner/cashout — sans session → 401", async () => {
+    const res = await request(app).post(CASHOUT).send({ qrToken: "x", amountCents: 100 });
+    assert.equal(res.status, 401);
+});
+
+test("POST /partner/cashout — partenaire non approuvé → 422", async () => {
+    const admin = await makeAdmin();
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const employee = await makeEmployee({ email: "employee@example.test", employeeStatus: "approved" });
+    await creditEmployee(employee.id, 5000, admin.id);
+    const qr = await generateEmployeeQr(employee.id);
+
+    const agent = await loginAs(partner.email, partner.password);
+    const res = await agent.post(CASHOUT).send({ qrToken: qr.token, amountCents: 1000 });
+    assert.equal(res.status, 422);
+});
+
+test("POST /partner/cashout — débite le salarié, crédite la transaction, renvoie le nouveau solde", async () => {
+    const admin = await makeAdmin();
+    const partner = await makePartner({
+        email: "partner@example.test",
+        password: "passphrase-partner",
+        partnerStatus: "approved",
+    });
+    const employee = await makeEmployee({ email: "employee@example.test", employeeStatus: "approved" });
+    await creditEmployee(employee.id, 5000, admin.id);
+    const qr = await generateEmployeeQr(employee.id);
+
+    const agent = await loginAs(partner.email, partner.password);
+    const res = await agent.post(CASHOUT).send({ qrToken: qr.token, amountCents: 1500 });
+
+    assert.equal(res.status, 201);
+    assert.equal(res.body.employeeId, employee.id);
+    assert.equal(res.body.balanceCents, 3500);
+});
+
+test("POST /partner/cashout — QR déjà utilisé → 409", async () => {
+    const admin = await makeAdmin();
+    const partner = await makePartner({
+        email: "partner@example.test",
+        password: "passphrase-partner",
+        partnerStatus: "approved",
+    });
+    const employee = await makeEmployee({ email: "employee@example.test", employeeStatus: "approved" });
+    await creditEmployee(employee.id, 5000, admin.id);
+    const qr = await generateEmployeeQr(employee.id);
+
+    const agent = await loginAs(partner.email, partner.password);
+    await agent.post(CASHOUT).send({ qrToken: qr.token, amountCents: 1000 });
+    const res = await agent.post(CASHOUT).send({ qrToken: qr.token, amountCents: 1000 });
+
+    assert.equal(res.status, 409);
+});
+
+test("POST /partner/cashout — solde insuffisant → 422", async () => {
+    const admin = await makeAdmin();
+    const partner = await makePartner({
+        email: "partner@example.test",
+        password: "passphrase-partner",
+        partnerStatus: "approved",
+    });
+    const employee = await makeEmployee({ email: "employee@example.test", employeeStatus: "approved" });
+    await creditEmployee(employee.id, 1000, admin.id);
+    const qr = await generateEmployeeQr(employee.id);
+
+    const agent = await loginAs(partner.email, partner.password);
+    const res = await agent.post(CASHOUT).send({ qrToken: qr.token, amountCents: 5000 });
+
+    assert.equal(res.status, 422);
 });

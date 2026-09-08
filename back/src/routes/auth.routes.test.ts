@@ -3,7 +3,7 @@ import { after, beforeEach, test } from "node:test";
 import request from "supertest";
 import app from "../app";
 import { db } from "../config/database";
-import { closeDb, makeUser, resetDb } from "../test/helpers";
+import { closeDb, makeEmployee, makeUser, resetDb } from "../test/helpers";
 
 after(closeDb);
 beforeEach(resetDb);
@@ -65,6 +65,21 @@ test("POST /login — compte suspendu → 403", async () => {
     });
 
     assert.equal(res.status, 403);
+});
+
+test("POST /login — salarié pas encore approuvé par l'admin → connexion refusée", async () => {
+    const employee = await makeEmployee({
+        email: "en-attente@example.test",
+        password: "passphrase-attente",
+        employeeStatus: "pending",
+    });
+
+    const res = await request(app).post(LOGIN).send({
+        email: employee.email,
+        password: employee.password,
+    });
+
+    assert.notEqual(res.status, 200);
 });
 
 test("GET /me — sans session → 401", async () => {

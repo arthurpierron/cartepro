@@ -1,3 +1,7 @@
+// Fabriques de fixtures pour les tests d'intégration (insertion directe en
+// base, sans passer par les routes HTTP). resetDb tronque toutes les tables
+// de données entre chaque test.
+
 import { randomUUID } from "node:crypto";
 import { db } from "../config/database";
 import { hashPassword } from "../services/password";
@@ -14,8 +18,6 @@ const DATA_TABLES = [
     "companies",
     "categories",
     "audit_log",
-    "admins",
-    "ministers_pick",
     "transactions",
     "session",
 ];
@@ -83,7 +85,6 @@ interface MakeCompanyOptions {
     companyName?: string;
 }
 
-/** companies n'a pas de compte associé (pas de login) — juste une fiche créée par un admin. */
 export async function makeCompany(options: MakeCompanyOptions = {}): Promise<TestCompany> {
     const { rows } = await db.query(
         `insert into companies (siren, company_name)
@@ -97,7 +98,6 @@ export async function makeCompany(options: MakeCompanyOptions = {}): Promise<Tes
 interface MakeEmployeeOptions extends MakeUserOptions {
     firstName?: string;
     lastName?: string;
-    /** Entreprise à laquelle rattacher le salarié. Une entreprise est créée si omise. */
     employerId?: string;
     employeeStatus?: "pending" | "approved" | "rejected";
 }
@@ -137,7 +137,6 @@ export async function makePartner(options: MakePartnerOptions = {}): Promise<Tes
     const user = await makeUser({ ...options, role: "partner" });
     const siren = options.siren ?? randomSiren();
     const companyName = options.companyName ?? "ACME Corp";
-    // Un partner est toujours aussi un employeur — même règle qu'en prod (registerPartner).
     const { rows } = await db.query(
         `insert into companies (siren, company_name) values ($1, $2)
          on conflict (siren) do update set company_name = excluded.company_name

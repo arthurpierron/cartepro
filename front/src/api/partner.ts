@@ -27,9 +27,7 @@ export interface PartnerProfile {
   agreementStatus: AgreementStatus
 }
 
-export async function fetchPartnerProfile(): Promise<PartnerProfile> {
-  const response = await api.get<PartnerMeApiResponse>('/partner/me')
-  const data = response.data
+function mapPartnerProfile(data: PartnerMeApiResponse): PartnerProfile {
   return {
     establishment: {
       name: data.raisonSociale,
@@ -41,6 +39,29 @@ export async function fetchPartnerProfile(): Promise<PartnerProfile> {
     },
     agreementStatus: ETAT_TO_AGREEMENT_STATUS[data.etat],
   }
+}
+
+export async function fetchPartnerProfile(): Promise<PartnerProfile> {
+  const response = await api.get<PartnerMeApiResponse>('/partner/me')
+  return mapPartnerProfile(response.data)
+}
+
+/**
+ * Le back autorise le partenaire à modifier email/companyName/companyTag/location/category (tout
+ * sauf siren et objet social). Côté front, on verrouille aussi companyName (raison sociale) : ni
+ * elle ni le siren ne sont envoyés — l'identité légale de l'établissement reste fixe une fois le
+ * dossier créé, seule l'enseigne/les coordonnées/le secteur sont modifiables au fil de l'eau.
+ */
+export interface PartnerProfileUpdate {
+  email: string
+  companyTag: string
+  location: string
+  category: string
+}
+
+export async function updatePartnerProfile(updates: PartnerProfileUpdate): Promise<PartnerProfile> {
+  const response = await api.patch<PartnerMeApiResponse>('/partner/me', updates)
+  return mapPartnerProfile(response.data)
 }
 
 export interface CashOutResult {

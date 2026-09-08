@@ -4,18 +4,17 @@ import type { BadgeVariant } from '../../components/badge'
 import { Button } from '../../components/button'
 import { InfoBanner } from '../../components/infobanner'
 import { Input } from '../../components/input'
+import { Select } from '../../components/select'
 import { ViewHeader } from '../../components/viewheader'
 import type { AgreementStatus, Establishment } from './types'
-import { fetchPartnerProfile } from '../../api/partner'
+import { fetchPartnerProfile, updatePartnerProfile } from '../../api/partner'
+import { fetchCategories } from '../../api/categories'
+import { REGIONS } from '../../lib/regions'
 import { ApiError } from '../../api/client'
 
-const FIELDS: { key: keyof Omit<Establishment, 'siren'>; label: string; type?: string }[] = [
-  { key: 'name', label: 'Raison sociale' },
-  { key: 'commercialName', label: 'Nom commercial (enseigne)' },
-  { key: 'region', label: 'Région' },
-  { key: 'sector', label: 'Secteur référencé' },
-  { key: 'email', label: 'Courriel de contact', type: 'email' },
-]
+type EditableField = 'commercialName' | 'region' | 'sector' | 'email'
+
+const EDITABLE_FIELDS: EditableField[] = ['commercialName', 'region', 'sector', 'email']
 
 const AGREEMENT_BADGE: Record<AgreementStatus, BadgeVariant> = {
   Agréé: 'success',
@@ -32,6 +31,9 @@ type LoadingState =
 export function Account() {
   const [loadingState, setLoadingState] = useState<LoadingState>({ status: 'loading' })
   const [draftEdits, setDraftEdits] = useState<Establishment | null>(null)
+  const [categories, setCategories] = useState<string[]>([])
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
 
   useEffect(() => {
     fetchPartnerProfile()
@@ -42,6 +44,14 @@ export function Account() {
       .catch((err: unknown) => {
         const message = err instanceof ApiError ? err.message : "La fiche établissement n'a pas pu être chargée."
         setLoadingState({ status: 'error', message })
+      })
+  }, [])
+
+  useEffect(() => {
+    fetchCategories()
+      .then((cats) => setCategories(cats.map((c) => c.nom)))
+      .catch(() => {
+        // Filtre secondaire à l'affichage : une erreur ici n'empêche pas de consulter ou modifier le reste.
       })
   }, [])
 
@@ -59,10 +69,30 @@ export function Account() {
 
   const { establishment: saved, agreementStatus } = loadingState
   const draft = draftEdits ?? saved
-  const isModified = FIELDS.some(({ key }) => draft[key] !== saved[key])
+  const isModified = EDITABLE_FIELDS.some((key) => draft[key] !== saved[key])
 
-  function saveChanges() {
-    setLoadingState((prev) => (prev.status === 'ready' && draftEdits ? { ...prev, establishment: draftEdits } : prev))
+  function updateDraft(patch: Partial<Establishment>) {
+    setSaveError(null)
+    setDraftEdits({ ...draft, ...patch })
+  }
+
+  async function saveChanges() {
+    setSaveError(null)
+    setSaving(true)
+    try {
+      const updated = await updatePartnerProfile({
+        email: draft.email,
+        companyTag: draft.commercialName,
+        location: draft.region,
+        category: draft.sector,
+      })
+      setLoadingState({ status: 'ready', ...updated })
+      setDraftEdits(updated.establishment)
+    } catch (err) {
+      setSaveError(err instanceof ApiError ? err.message : "Les modifications n'ont pas pu être enregistrées.")
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -77,28 +107,51 @@ export function Account() {
             saveChanges()
           }}
         >
+          {saveError && <InfoBanner color="danger">{saveError}</InfoBanner>}
+
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <Input label="SIREN" value={saved.siren} readOnly disabled helperText="Non modifiable en ligne." />
-            {FIELDS.map(({ key, label, type }) => (
-              <Input
-                key={key}
-                label={label}
-                type={type}
-                value={draft[key]}
-                onChange={(e) => setDraftEdits({ ...draft, [key]: e.target.value })}
-              />
-            ))}
+            <Input
+              label="Raison sociale"
+              value={saved.name}
+              readOnly
+              disabled
+              helperText="Non modifiable en ligne."
+            />
+            <Input
+              label="Nom commercial (enseigne)"
+              value={draft.commercialName}
+              onChange={(e) => updateDraft({ commercialName: e.target.value })}
+            />
+            <Select
+              label="Région"
+              options={REGIONS.map((region) => ({ value: region, label: region }))}
+              value={draft.region}
+              onChange={(e) => updateDraft({ region: e.target.value })}
+            />
+            <Select
+              label="Secteur référencé"
+              options={categories.map((category) => ({ value: category, label: category }))}
+              value={draft.sector}
+              onChange={(e) => updateDraft({ sector: e.target.value })}
+            />
+            <Input
+              label="Courriel de contact"
+              type="email"
+              value={draft.email}
+              onChange={(e) => updateDraft({ email: e.target.value })}
+            />
           </div>
 
           <div className="flex flex-col gap-2 border-t border-line pt-5">
-            <Button type="submit" variant="primary" disabled={!isModified}>
-              Enregistrer les modifications
+            <Button type="submit" variant="primary" disabled={!isModified || saving}>
+              {saving ? 'Enregistrement…' : 'Enregistrer les modifications'}
             </Button>
           </div>
         </form>
 
         <aside className="flex flex-col gap-6">
-          <div className="flex flex-col gap-3 border border-line bg-white p-5.5">
+          <div className="flex flex-col gap-3">
             <span className="font-sans text-[0.8125rem] font-medium tracking-[0.06em] text-slate uppercase">
               Statut du compte
             </span>

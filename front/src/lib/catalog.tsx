@@ -14,6 +14,7 @@ export const CATALOG_STATUS_COLOR: Record<CatalogStatus, StateColor> = {
 
 export interface CatalogEntry {
   name: string
+  enseigne: string | null
   sector: string
   region: string
   status: CatalogStatus
@@ -21,6 +22,7 @@ export interface CatalogEntry {
 
 interface CatalogApiItem {
   nom: string
+  enseigne: string | null
   secteur: string
   region: string
   etat: 'approved' | 'pending' | 'suspended' | 'archived'
@@ -28,6 +30,9 @@ interface CatalogApiItem {
 
 interface CatalogApiPage {
   data: CatalogApiItem[]
+  total: number
+  page: number
+  limit: number
 }
 
 const API_STATUS_TO_LABEL: Record<CatalogApiItem['etat'], CatalogStatus> = {
@@ -37,18 +42,44 @@ const API_STATUS_TO_LABEL: Record<CatalogApiItem['etat'], CatalogStatus> = {
   archived: 'Archivé',
 }
 
-export async function fetchCatalog(): Promise<CatalogEntry[]> {
-  const response = await api.get<CatalogApiPage>('/catalog')
-  return response.data.data.map((item) => ({
-    name: item.nom,
-    sector: item.secteur,
-    region: item.region,
-    status: API_STATUS_TO_LABEL[item.etat],
-  }))
+export interface CatalogFilters {
+  sector?: string
+  q?: string
+}
+
+/** Le back filtre et pagine déjà (une page = 10, fixe) : on ne demande que la page courante. */
+export async function fetchCatalog(filters: CatalogFilters, page: number): Promise<{ entries: CatalogEntry[]; total: number }> {
+  const response = await api.get<CatalogApiPage>('/catalog', {
+    params: {
+      page,
+      ...(filters.sector ? { secteur: filters.sector } : {}),
+      ...(filters.q ? { q: filters.q } : {}),
+    },
+  })
+  return {
+    entries: response.data.data.map((item) => ({
+      name: item.nom,
+      enseigne: item.enseigne,
+      sector: item.secteur,
+      region: item.region,
+      status: API_STATUS_TO_LABEL[item.etat],
+    })),
+    total: response.data.total,
+  }
 }
 
 export const CATALOG_COLUMNS: Column<CatalogEntry>[] = [
-  { key: 'name', header: 'Partenaire', width: '1fr', render: (p) => <span className="text-ink">{p.name}</span> },
+  {
+    key: 'name',
+    header: 'Partenaire',
+    width: '1fr',
+    render: (p) => (
+      <div className="flex flex-col gap-0.5">
+        <span className="text-ink">{p.enseigne || p.name}</span>
+        {p.enseigne && <span className="text-[0.8125rem] text-slate">{p.name}</span>}
+      </div>
+    ),
+  },
   { key: 'sector', header: 'Secteur', width: '12.5rem', render: (p) => <span className="text-sm text-slate">{p.sector}</span> },
   { key: 'region', header: 'Région', width: '9rem', render: (p) => <span className="text-sm text-slate">{p.region}</span> },
   {

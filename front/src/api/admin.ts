@@ -16,6 +16,19 @@ export async function addEmployer(data: EmployerData): Promise<Employer> {
   return response.data
 }
 
+interface ApiPage<T> {
+  data: T[]
+  total: number
+  page: number
+  limit: number
+}
+
+/** Récupère une seule page — la taille de page est fixe côté back (non ajustable par l'appelant). */
+async function fetchPage<T>(path: string, params: Record<string, string | number> = {}): Promise<{ items: T[]; total: number }> {
+  const response = await api.get<ApiPage<T>>(path, { params })
+  return { items: response.data.data, total: response.data.total }
+}
+
 /**
  * All companies: those created manually by an admin, and those
  * created/reused automatically when a partner registers (a partner is
@@ -28,15 +41,14 @@ export async function fetchCompanies(): Promise<Employer[]> {
 
 interface AdminUserApiItem {
   id: string
-  nom: string
-  identifiant: string
   type: 'employee' | 'partner'
   cree: string
   etat: 'active' | 'suspended'
-}
-
-interface AdminUsersApiPage {
-  data: AdminUserApiItem[]
+  firstName?: string
+  lastName?: string
+  email?: string
+  companyName?: string
+  siren?: string
 }
 
 const TYPE_TO_LABEL: Record<AdminUserApiItem['type'], string> = {
@@ -49,16 +61,19 @@ const ETAT_TO_ACCOUNT_STATUS: Record<AdminUserApiItem['etat'], AccountStatus> = 
   suspended: 'Suspendu',
 }
 
-export async function fetchAccounts(): Promise<Account[]> {
-  const response = await api.get<AdminUsersApiPage>('/admin/users', { params: { limit: 100 } })
-  return response.data.data.map((item) => ({
-    id: item.id,
-    name: item.nom,
-    identifier: item.identifiant,
-    type: TYPE_TO_LABEL[item.type],
-    createdAt: formatDateFr(new Date(item.cree)),
-    status: ETAT_TO_ACCOUNT_STATUS[item.etat],
-  }))
+export async function fetchAccounts(page: number): Promise<{ accounts: Account[]; total: number }> {
+  const { items, total } = await fetchPage<AdminUserApiItem>('/admin/users', { page })
+  return {
+    accounts: items.map((item) => ({
+      id: item.id,
+      name: item.type === 'employee' ? `${item.firstName} ${item.lastName}` : item.companyName!,
+      identifier: item.type === 'employee' ? item.email! : formatSiren(item.siren!),
+      type: TYPE_TO_LABEL[item.type],
+      createdAt: formatDateFr(new Date(item.cree)),
+      status: ETAT_TO_ACCOUNT_STATUS[item.etat],
+    })),
+    total,
+  }
 }
 
 export async function suspendAccount(id: string, reason: string): Promise<void> {
@@ -85,15 +100,21 @@ const STATUS_TO_AFFILIATION_STATUS: Record<EmployeeApiItem['status'], Affiliatio
   rejected: 'rejected',
 }
 
-export async function fetchEmployeeAffiliations(): Promise<EmployerAffiliationRequest[]> {
-  const response = await api.get<EmployeeApiItem[]>('/admin/employees')
-  return response.data.map((item) => ({
-    id: item.id,
-    employerName: item.companyName,
-    employeeName: `${item.firstName} ${item.lastName}`,
-    employeeEmail: item.email,
-    status: STATUS_TO_AFFILIATION_STATUS[item.status],
-  }))
+export async function fetchEmployeeAffiliations(
+  status: AffiliationStatus,
+  page: number,
+): Promise<{ requests: EmployerAffiliationRequest[]; total: number }> {
+  const { items, total } = await fetchPage<EmployeeApiItem>('/admin/employees', { status, page })
+  return {
+    requests: items.map((item) => ({
+      id: item.id,
+      employerName: item.companyName,
+      employeeName: `${item.firstName} ${item.lastName}`,
+      employeeEmail: item.email,
+      status: STATUS_TO_AFFILIATION_STATUS[item.status],
+    })),
+    total,
+  }
 }
 
 export async function approveEmployeeAffiliation(id: string): Promise<void> {
@@ -104,16 +125,31 @@ export async function rejectEmployeeAffiliation(id: string, reason: string): Pro
   await api.post(`/admin/employees/${id}/reject`, { motif: reason })
 }
 
-/** Employees already affiliated (approved) — used to target a top-up by employer. */
-export async function fetchApprovedEmployees(): Promise<Beneficiary[]> {
-  const response = await api.get<EmployeeApiItem[]>('/admin/employees', { params: { status: 'approved' } })
-  return response.data.map((item) => ({
-    id: item.id,
-    name: `${item.firstName} ${item.lastName}`,
-    email: item.email,
-    employerId: item.companyId,
-    employerName: item.companyName,
-  }))
+interface CompanyEmployeeApiItem {
+  id: string
+  firstName: string
+  lastName: string
+  email: string
+}
+
+/**
+ * Salariés d'un employeur donné, tout statut confondu (pas seulement
+ * approuvés) — pour l'écran d'abondement. Créditer un salarié non approuvé
+ * échoue côté back (422), affiché comme erreur sur sa ligne.
+ */
+export async function fetchCompanyEmployees(
+  companyId: string,
+  page: number,
+): Promise<{ beneficiaries: Beneficiary[]; total: number }> {
+  const { items, total } = await fetchPage<CompanyEmployeeApiItem>(`/admin/companies/${companyId}/employees`, { page })
+  return {
+    beneficiaries: items.map((item) => ({
+      id: item.id,
+      name: `${item.firstName} ${item.lastName}`,
+      email: item.email,
+    })),
+    total,
+  }
 }
 
 export async function fetchEmployeeBalance(employeeId: string): Promise<number> {
@@ -143,10 +179,11 @@ interface PartnerApplicationApiItem {
   category: string
   createdAt: string
   status: ApplicationStatus
+  rejectionReason?: string
 }
 
-export async function fetchPartnerApplications(): Promise<FullApplication[]> {
-  const response = await api.get<PartnerApplicationApiItem[]>('/admin/partners')
+export async function fetchPartnerApplications(status: ApplicationStatus): Promise<FullApplication[]> {
+  const response = await api.get<PartnerApplicationApiItem[]>('/admin/partners', { params: { status } })
   return response.data.map((item) => ({
     id: item.id,
     name: item.companyName,
@@ -156,6 +193,7 @@ export async function fetchPartnerApplications(): Promise<FullApplication[]> {
     socialPurpose: item.socialPurpose,
     submittedOn: formatDateFr(new Date(item.createdAt)),
     status: item.status,
+    rejectionReason: item.rejectionReason,
   }))
 }
 

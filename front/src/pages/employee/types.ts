@@ -25,4 +25,5 @@ export interface QrPayment {
   jti: string
   expiresIn: number
   qrImage: string
+  code: string
 }

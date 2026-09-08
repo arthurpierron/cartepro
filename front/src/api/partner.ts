@@ -1,11 +1,12 @@
 import { api } from './client'
 import { formatDateFr } from '../lib/format'
 import { triggerCsvDownload } from '../lib/csv'
-import type { AgreementStatus, Establishment, PartnerTransaction } from '../pages/partner/types'
+import type { AgreementStatus, Establishment, PartnerTransaction, TransactionStatus } from '../pages/partner/types'
 
 /** What `GET /api/v1/partner/me` returns (see back/src/services/partner.service.ts, PartnerMeProfile). */
 interface PartnerMeApiResponse {
   raisonSociale: string
+  nomCommercial: string | null
   siren: string
   region: string
   secteur: string
@@ -31,6 +32,7 @@ export async function fetchPartnerProfile(): Promise<PartnerProfile> {
   return {
     establishment: {
       name: data.raisonSociale,
+      commercialName: data.nomCommercial ?? '',
       siren: data.siren,
       region: data.region,
       sector: data.secteur,
@@ -46,33 +48,54 @@ export interface CashOutResult {
   balanceCents: number
 }
 
+const MANUAL_CODE_RE = /^\d{8}$/
+
 /**
- * Really debits the employee via their QR token (see back/transaction.service:
- * chargeEmployeeByQr). Fails until an admin approves the partner's agreement
- * (POST /admin/partners/:id/approve).
+ * Really debits the employee via son QR token, ou son code de secours à 8
+ * chiffres (mode dégradé, cf. back/transaction.service: chargeEmployeeByQr /
+ * chargeEmployeeByCode — le back n'accepte que l'un des deux). Fails until
+ * an admin approves the partner's agreement (POST /admin/partners/:id/approve).
  */
-export async function cashOut(qrToken: string, amountCents: number): Promise<CashOutResult> {
-  const response = await api.post<CashOutResult>('/partner/cashout', { qrToken, amountCents })
+export async function cashOut(qrTokenOrCode: string, amountCents: number): Promise<CashOutResult> {
+  const value = qrTokenOrCode.trim()
+  const payload = MANUAL_CODE_RE.test(value) ? { code: value } : { qrToken: value }
+  const response = await api.post<CashOutResult>('/partner/cashout', { ...payload, amountCents })
   return response.data
 }
 
 interface PartnerTransactionApiItem {
   id: string
   createdAt: string
-  employeeName: string
+  employeeName: string | null
   amountCents: number
+  etat: 'validated' | 'refused'
 }
 
-/** Uniquement des encaissements réussis : rien n'est jamais persisté pour un QR invalide ou un solde insuffisant. */
-export async function fetchPartnerTransactions(): Promise<PartnerTransaction[]> {
-  const response = await api.get<PartnerTransactionApiItem[]>('/partner/transactions')
-  return response.data.map((item) => ({
-    reference: item.id,
-    date: formatDateFr(new Date(item.createdAt)),
-    employee: item.employeeName,
-    amount: item.amountCents / 100,
-    status: 'Validée',
-  }))
+interface PartnerTransactionsApiPage {
+  data: PartnerTransactionApiItem[]
+  total: number
+  page: number
+  limit: number
+}
+
+const ETAT_TO_TRANSACTION_STATUS: Record<PartnerTransactionApiItem['etat'], TransactionStatus> = {
+  validated: 'Validée',
+  refused: 'Refusée',
+}
+
+/** Historique du partenaire : encaissements réussis et tentatives refusées (solde insuffisant, etc.). */
+export async function fetchPartnerTransactions(page: number): Promise<{ transactions: PartnerTransaction[]; total: number }> {
+  const response = await api.get<PartnerTransactionsApiPage>('/partner/transactions', { params: { page } })
+  return {
+    transactions: response.data.data.map((item) => ({
+      reference: item.id,
+      date: formatDateFr(new Date(item.createdAt)),
+      employee: item.employeeName ?? 'Salarié inconnu',
+      amount: item.amountCents / 100,
+      status: ETAT_TO_TRANSACTION_STATUS[item.etat],
+    })),
+    total: response.data.total,
+  }
 }
 
 export async function downloadPartnerTransactionsCsv(filename: string): Promise<void> {

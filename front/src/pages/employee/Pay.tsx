@@ -21,6 +21,10 @@ function formatCountdown(seconds: number) {
   return `${m}:${String(s).padStart(2, '0')}`
 }
 
+function formatCode(code: string) {
+  return `${code.slice(0, 4)} ${code.slice(4)}`
+}
+
 export function Pay() {
   const [state, setState] = useState<QrState>({ state: 'loading' })
   const [secondsRemaining, setSecondsRemaining] = useState(0)
@@ -50,7 +54,7 @@ export function Pay() {
   async function copyCode() {
     if (state.state !== 'ready')
       return
-    await navigator.clipboard.writeText(state.qr.token)
+    await navigator.clipboard.writeText(state.qr.code)
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }
@@ -115,8 +119,17 @@ export function Pay() {
           </div>
 
           <span className="font-serif">
-            Présentez ce code à l'appareil du partenaire. Il se renouvelle automatiquement à expiration.
+            Présentez ce QR à l'appareil du partenaire. Il se renouvelle automatiquement à expiration.
           </span>
+
+          <div className="flex flex-col items-center gap-1 border border-line bg-paper px-6 py-3">
+            <span className="font-sans text-[0.6875rem] font-bold tracking-[0.08em] text-slate uppercase">
+              Code de secours
+            </span>
+            <span className="font-sans text-2xl font-bold text-blue-deep tabular-nums">
+              {formatCode(state.qr.code)}
+            </span>
+          </div>
 
           <div className="flex flex-wrap items-center justify-center gap-2">
             <Button variant="secondary" size="sm" onClick={generateQr}>
@@ -127,7 +140,7 @@ export function Pay() {
             </Button>
           </div>
           <span className="font-serif text-[0.8125rem] text-slate">
-            Pas de scanner côté partenaire pour l'instant : transmettez-lui ce code copié.
+            Pas de scanner côté partenaire pour l'instant : communiquez-lui ce code à 8 chiffres, ou copiez-le.
           </span>
         </>
       )}

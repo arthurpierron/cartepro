@@ -16,7 +16,7 @@ import type { Account } from './types'
 
 type LoadingState =
   | { status: 'loading' }
-  | { status: 'ready'; accounts: Account[] }
+  | { status: 'ready'; accounts: Account[]; total: number }
   | { status: 'error'; message: string }
 
 export function AccountsView() {
@@ -27,18 +27,21 @@ export function AccountsView() {
   const [loadingState, setLoadingState] = useState<LoadingState>({ status: 'loading' })
   const [actionError, setActionError] = useState<string | null>(null)
   const [viewedAccount, setViewedAccount] = useState<Account | null>(null)
+  const [page, setPage] = useState(1)
   const suspension = useConfirmAction<string>()
 
   useEffect(() => {
-    fetchAccounts()
-      .then((accounts) => setLoadingState({ status: 'ready', accounts }))
+    setLoadingState({ status: 'loading' })
+    fetchAccounts(page)
+      .then(({ accounts, total }) => setLoadingState({ status: 'ready', accounts, total }))
       .catch((err: unknown) => {
         const message = err instanceof ApiError ? err.message : "Les comptes n'ont pas pu être chargés."
         setLoadingState({ status: 'error', message })
       })
-  }, [])
+  }, [page])
 
   const accounts = loadingState.status === 'ready' ? loadingState.accounts : []
+  const total = loadingState.status === 'ready' ? loadingState.total : 0
   const accountBeingSuspended = accounts.find((a) => a.id === suspension.pendingId) ?? null
 
   async function confirmSuspension() {
@@ -48,7 +51,7 @@ export function AccountsView() {
         await suspendAccount(id, reason)
         setLoadingState((prev) =>
           prev.status === 'ready'
-            ? { status: 'ready', accounts: prev.accounts.map((a) => (a.id === id ? { ...a, status: 'Suspendu' } : a)) }
+            ? { ...prev, accounts: prev.accounts.map((a) => (a.id === id ? { ...a, status: 'Suspendu' } : a)) }
             : prev,
         )
       } catch (err) {
@@ -63,7 +66,7 @@ export function AccountsView() {
       await reactivateAccount(id)
       setLoadingState((prev) =>
         prev.status === 'ready'
-          ? { status: 'ready', accounts: prev.accounts.map((a) => (a.id === id ? { ...a, status: 'Actif' } : a)) }
+          ? { ...prev, accounts: prev.accounts.map((a) => (a.id === id ? { ...a, status: 'Actif' } : a)) }
           : prev,
       )
     } catch (err) {
@@ -121,6 +124,8 @@ export function AccountsView() {
         <DataTable
           columns={accountColumns({ onView: setViewedAccount, onRequestSuspension: suspension.request, onReactivate: reactivate })}
           data={accounts}
+          pageSize={10}
+          pagination={{ page, totalItems: total, onPageChange: setPage }}
           rowKey={(a) => a.id}
         />
       )}

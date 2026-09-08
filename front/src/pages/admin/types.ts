@@ -60,8 +60,6 @@ export interface Beneficiary {
   id: string
   name: string
   email: string
-  employerId: string
-  employerName: string
 }
 
 export interface EmployerAffiliationRequest {

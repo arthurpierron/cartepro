@@ -12,6 +12,12 @@ export interface Column<T> {
   cardFullWidth?: boolean
 }
 
+export interface ServerPagination {
+  page: number
+  totalItems: number
+  onPageChange: (page: number) => void
+}
+
 export interface DataTableProps<T> {
   columns: Column<T>[]
   data: T[]
@@ -21,6 +27,12 @@ export interface DataTableProps<T> {
   onSort?: (key: string) => void
   className?: string
   pageSize?: number
+  /**
+   * When provided, `data` is assumed to already be just the current page's
+   * rows (fetched from the back for that page only) — DataTable renders the
+   * pagination footer from `totalItems` instead of slicing `data` itself.
+   */
+  pagination?: ServerPagination
 }
 
 export function DataTable<T>({
@@ -32,19 +44,22 @@ export function DataTable<T>({
   onSort,
   className,
   pageSize = 10,
+  pagination,
 }: DataTableProps<T>) {
-  const [page, setPage] = useState(1)
+  const [internalPage, setInternalPage] = useState(1)
 
   const [previousData, setPreviousData] = useState(data)
-  if (data !== previousData) {
+  if (!pagination && data !== previousData) {
     setPreviousData(data)
-    setPage(1)
+    setInternalPage(1)
   }
 
-  const totalPages = Math.max(1, Math.ceil(data.length / pageSize))
-  const currentPage = Math.min(page, totalPages)
+  const totalItems = pagination ? pagination.totalItems : data.length
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize))
+  const currentPage = pagination ? pagination.page : Math.min(internalPage, totalPages)
+  const setPage = pagination ? pagination.onPageChange : setInternalPage
   const start = (currentPage - 1) * pageSize
-  const pageData = data.slice(start, start + pageSize)
+  const pageData = pagination ? data : data.slice(start, start + pageSize)
 
   const gridTemplateColumns = columns.map((column) => column.width ?? '1fr').join(' ')
   const [titleColumn, ...otherColumns] = columns
@@ -116,7 +131,7 @@ export function DataTable<T>({
       {totalPages > 1 && (
         <div className="font-sans mt-3 flex flex-wrap items-center justify-between gap-3 text-[0.8125rem] text-slate">
           <span>
-            {start + 1}–{Math.min(start + pageSize, data.length)} sur {data.length}
+            {start + 1}–{Math.min(start + pageSize, totalItems)} sur {totalItems}
           </span>
           <div className="flex items-center gap-2">
             <Button

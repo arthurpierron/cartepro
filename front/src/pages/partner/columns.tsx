@@ -10,12 +10,7 @@ export const TRANSACTION_COLUMNS: Column<PartnerTransaction>[] = [
     key: 'date',
     header: 'Date',
     width: '8.125rem',
-    render: (t) => (
-      <div className="flex flex-col gap-0.5">
-        <span className="text-ink tabular-nums">{t.date}</span>
-        <span className="text-[0.8125rem] text-slate tabular-nums">{t.reference}</span>
-      </div>
-    ),
+    render: (t) => <span className="text-ink tabular-nums">{t.date}</span>,
   },
   { key: 'employee', header: 'Salarié', width: '1fr', render: (t) => <span className="text-ink">{t.employee}</span> },
   {

@@ -19,28 +19,31 @@ type CashInState =
 
 type TransactionsState =
   | { status: 'loading' }
-  | { status: 'ready'; transactions: PartnerTransaction[] }
+  | { status: 'ready'; transactions: PartnerTransaction[]; total: number }
   | { status: 'error'; message: string }
 
 export function EncaisserView() {
   const [transactionsState, setTransactionsState] = useState<TransactionsState>({ status: 'loading' })
+  const [page, setPage] = useState(1)
   const [amount, setAmount] = useState('')
   const [qrToken, setQrToken] = useState('')
   const [confirmationOpen, setConfirmationOpen] = useState(false)
   const [cashInState, setCashInState] = useState<CashInState>({ status: 'idle' })
   const [exportError, setExportError] = useState<string | null>(null)
 
-  function loadTransactions() {
-    fetchPartnerTransactions()
-      .then((transactions) => setTransactionsState({ status: 'ready', transactions }))
+  function loadTransactions(pageToLoad: number) {
+    setTransactionsState({ status: 'loading' })
+    fetchPartnerTransactions(pageToLoad)
+      .then(({ transactions, total }) => setTransactionsState({ status: 'ready', transactions, total }))
       .catch((err: unknown) => {
         const message = err instanceof ApiError ? err.message : "L'historique n'a pas pu être chargé."
         setTransactionsState({ status: 'error', message })
       })
   }
 
-  useEffect(loadTransactions, [])
+  useEffect(() => loadTransactions(page), [page])
 
+  const total = transactionsState.status === 'ready' ? transactionsState.total : 0
   const enteredAmount = Number(amount.replace(',', '.'))
   const amountValid = Number.isFinite(enteredAmount) && enteredAmount > 0
   const tokenValid = qrToken.trim().length > 0
@@ -53,7 +56,8 @@ export function EncaisserView() {
       setCashInState({ status: 'success', result, amount: enteredAmount })
       setAmount('')
       setQrToken('')
-      loadTransactions()
+      setPage(1)
+      loadTransactions(1)
     } catch (err) {
       const message = err instanceof ApiError ? err.message : "L'encaissement n'a pas pu être enregistré."
       setCashInState({ status: 'error', message })
@@ -84,11 +88,11 @@ export function EncaisserView() {
 
           <div className="flex flex-col gap-2">
             <Input
-              label="Jeton QR du salarié"
-              placeholder="Collez ici le code affiché sous le QR du salarié"
+              label="Jeton QR ou code du salarié"
+              placeholder="Collez le jeton scanné ou saisissez le code à 8 chiffres"
               value={qrToken}
               onChange={(e) => setQrToken(e.target.value)}
-              helperText="Pas encore de scanner caméra : le salarié vous transmet le code depuis son écran de paiement."
+              helperText="Pas encore de scanner caméra : le salarié vous transmet le jeton affiché sous son QR, ou son code de secours à 8 chiffres."
             />
           </div>
 
@@ -112,7 +116,6 @@ export function EncaisserView() {
                 </span>
                 <span className="text-[0.6875rem] font-bold tracking-[0.04em] text-warning uppercase">Simulation</span>
               </div>
-              <span className="font-serif text-[0.8125rem] text-slate">Référence : {cashInState.result.id}</span>
             </div>
           )}
 
@@ -149,7 +152,13 @@ export function EncaisserView() {
 
           {transactionsState.status === 'ready' &&
             (transactionsState.transactions.length > 0 ? (
-              <DataTable columns={TRANSACTION_COLUMNS} data={transactionsState.transactions} rowKey={(t) => t.reference} />
+              <DataTable
+                columns={TRANSACTION_COLUMNS}
+                data={transactionsState.transactions}
+                pageSize={10}
+                pagination={{ page, totalItems: total, onPageChange: setPage }}
+                rowKey={(t) => t.reference}
+              />
             ) : (
               <div className="border border-line bg-white p-8 text-center font-serif text-base text-slate">
                 Aucun encaissement pour le moment.

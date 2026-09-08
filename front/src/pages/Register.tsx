@@ -33,6 +33,7 @@ function Register({ type }: { type: RegisterType }) {
 			email: '',
 			password: '',
 			companyName: '',
+			companyTag: '',
 			companyDescription: '',
 			category: '',
 			location: '',
@@ -48,6 +49,11 @@ function Register({ type }: { type: RegisterType }) {
 			.catch((err: unknown) => console.error('Error loading categories:', err));
 	}, [type]);
 
+	function updateRegisterData(patch: Partial<Employee & Partner>) {
+		setError(null);
+		setRegisterData({ ...registerData, ...patch } as RegisterData);
+	}
+
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
 		setError(null);
@@ -55,7 +61,8 @@ function Register({ type }: { type: RegisterType }) {
 			if (type === 'employee') {
 				await registerEmployee(registerData as Employee);
 			} else {
-				await registerPartner(registerData as Partner);
+				const partnerData = registerData as Partner;
+				await registerPartner({ ...partnerData, companyTag: partnerData.companyTag?.trim() || undefined });
 			}
 			setRegistered(true);
 		} catch (error) {
@@ -109,7 +116,7 @@ function Register({ type }: { type: RegisterType }) {
 					type="email"
 					placeholder="jean.dupont@example.com"
 					value={registerData.email}
-					onChange={(e) => setRegisterData({...registerData, email: e.target.value})}
+					onChange={(e) => updateRegisterData({ email: e.target.value })}
 				/>
 				<div className="flex flex-col gap-2">
 					<Input
@@ -119,7 +126,7 @@ function Register({ type }: { type: RegisterType }) {
 						type={showPassword ? "text" : "password"}
 						placeholder="Mot de passe"
 						value={registerData.password}
-						onChange={(e) => setRegisterData({...registerData, password: e.target.value})}
+						onChange={(e) => updateRegisterData({ password: e.target.value })}
 					/>
 					<Button
 						onClick={() => setShowPassword(!showPassword)}
@@ -140,7 +147,7 @@ function Register({ type }: { type: RegisterType }) {
 						type="text"
 						placeholder="Jean"
 						value={(registerData as Employee).firstName}
-						onChange={(e) => setRegisterData({...registerData, firstName: e.target.value})}
+						onChange={(e) => updateRegisterData({ firstName: e.target.value })}
 					/>
 					<Input
 						label="Nom de famille"
@@ -149,7 +156,7 @@ function Register({ type }: { type: RegisterType }) {
 						type="text"
 						placeholder="Dupont"
 						value={(registerData as Employee).lastName}
-						onChange={(e) => setRegisterData({...registerData, lastName: e.target.value})}
+						onChange={(e) => updateRegisterData({ lastName: e.target.value })}
 					/>
 				</>)}
 				{type === 'partner' && (<>
@@ -160,7 +167,16 @@ function Register({ type }: { type: RegisterType }) {
 						type="text"
 						placeholder="Entreprise Dupont"
 						value={(registerData as Partner).companyName}
-						onChange={(e) => setRegisterData({...registerData, companyName: e.target.value})}
+						onChange={(e) => updateRegisterData({ companyName: e.target.value })}
+					/>
+					<Input
+						label="Nom commercial (enseigne)"
+						id="company-tag"
+						name="company-tag"
+						type="text"
+						placeholder="Facultatif, si différent du nom de l'entreprise"
+						value={(registerData as Partner).companyTag ?? ''}
+						onChange={(e) => updateRegisterData({ companyTag: e.target.value })}
 					/>
 					<Input
 						label="Description de l'entreprise"
@@ -169,7 +185,7 @@ function Register({ type }: { type: RegisterType }) {
 						type="text"
 						placeholder="Entreprise spécialisée dans la vente de produits électroniques."
 						value={(registerData as Partner).companyDescription}
-						onChange={(e) => setRegisterData({...registerData, companyDescription: e.target.value})}
+						onChange={(e) => updateRegisterData({ companyDescription: e.target.value })}
 					/>
 				</>)}
 				{type === 'partner' && (<>
@@ -180,7 +196,7 @@ function Register({ type }: { type: RegisterType }) {
 						type="text"
 						placeholder="Entreprise Dupont SARL"
 						value={(registerData as Partner).socialPurpose}
-						onChange={(e) => setRegisterData({...registerData, socialPurpose: e.target.value})}
+						onChange={(e) => updateRegisterData({ socialPurpose: e.target.value })}
 					/>
 					<Select
 						label="Catégorie"
@@ -189,7 +205,7 @@ function Register({ type }: { type: RegisterType }) {
 						placeholder="Sélectionner une catégorie"
 						options={categories.map((c) => ({ value: c.nom, label: c.nom }))}
 						value={(registerData as Partner).category}
-						onChange={(e) => setRegisterData({...registerData, category: e.target.value})}
+						onChange={(e) => updateRegisterData({ category: e.target.value })}
 					/>
 				</>)}
 				<Input
@@ -199,7 +215,7 @@ function Register({ type }: { type: RegisterType }) {
 					type="text"
 					placeholder="000000000"
 					value={type === 'partner' ? (registerData as Partner).siren : (registerData as Employee).companySiren}
-					onChange={(e) => type === 'partner' ? setRegisterData({...registerData, siren: e.target.value}) : setRegisterData({...registerData, companySiren: e.target.value})}
+					onChange={(e) => type === 'partner' ? updateRegisterData({ siren: e.target.value }) : updateRegisterData({ companySiren: e.target.value })}
 				/>
 				{type === 'partner' && (
 					<Select
@@ -209,7 +225,7 @@ function Register({ type }: { type: RegisterType }) {
 						placeholder="Sélectionner une région"
 						options={REGIONS.map((region) => ({ value: region, label: region }))}
 						value={(registerData as Partner).location}
-						onChange={(e) => setRegisterData({...registerData, location: e.target.value})}
+						onChange={(e) => updateRegisterData({ location: e.target.value })}
 					/>
 				)}
 			</main>

@@ -11,6 +11,7 @@ import { ApiError } from '../../api/client'
 
 const FIELDS: { key: keyof Omit<Establishment, 'siren'>; label: string; type?: string }[] = [
   { key: 'name', label: 'Raison sociale' },
+  { key: 'commercialName', label: 'Nom commercial (enseigne)' },
   { key: 'region', label: 'Région' },
   { key: 'sector', label: 'Secteur référencé' },
   { key: 'email', label: 'Courriel de contact', type: 'email' },

@@ -79,6 +79,52 @@ export async function listEmployees(
     };
 }
 
+export interface CompanyEmployee {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+}
+
+/** Une page = 5 salariés (fixe, pas configurable par l'appelant) — écran
+ * d'abondement, affichage à part de EMPLOYEES_PAGE_SIZE (10, l'écran de
+ * revue des rattachements). */
+export const COMPANY_EMPLOYEES_PAGE_SIZE = 5;
+
+/** Pour l'écran d'abondement : une fois l'entreprise choisie (listCompanies),
+ * tous ses salariés (tout statut confondu — pas seulement approved, l'admin
+ * doit pouvoir voir qui n'est pas encore rattaché). */
+export async function listCompanyEmployees(
+    companyId: string,
+    page = 1,
+): Promise<{ data: CompanyEmployee[]; total: number }> {
+    const { rows: countRows } = await db.query(
+        "select count(*)::int as total from employees where employer_id = $1",
+        [companyId],
+    );
+    const total = countRows[0].total;
+
+    const offset = (page - 1) * COMPANY_EMPLOYEES_PAGE_SIZE;
+    const { rows } = await db.query(
+        `select u.id, e.first_name, e.last_name, u.email
+         from employees e
+         join users u on u.id = e.user_id
+         where e.employer_id = $1
+         order by e.last_name, e.first_name
+         limit $2 offset $3`,
+        [companyId, COMPANY_EMPLOYEES_PAGE_SIZE, offset],
+    );
+    return {
+        total,
+        data: rows.map((r) => ({
+            id: r.id,
+            firstName: r.first_name,
+            lastName: r.last_name,
+            email: r.email,
+        })),
+    };
+}
+
 export class EmployeeNotFoundError extends Error {}
 
 export async function setEmployeeApproval(

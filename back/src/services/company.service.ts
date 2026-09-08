@@ -18,3 +18,15 @@ export async function createCompany(siren: string, companyName: string): Promise
     );
     return rows[0];
 }
+
+/** Pour l'écran d'abondement : le front regroupe les salariés par
+ * entreprise, il lui faut d'abord la liste des entreprises (avec leur id,
+ * pour ensuite appeler listCompanyEmployees ci-dessous). */
+export async function listCompanies(): Promise<Company[]> {
+    const { rows } = await db.query(
+        `select company_id as id, siren, company_name as "companyName"
+         from companies
+         order by company_name`,
+    );
+    return rows;
+}

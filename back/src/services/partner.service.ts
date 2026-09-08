@@ -36,8 +36,19 @@ export async function getPartnerProfile(userId: string): Promise<PartnerMeProfil
     };
 }
 
-/** Tout sauf siren et social_purpose (objet social) — figés une fois le
- * dossier agréé, pas éditables par le partenaire lui-même. */
+export class PartnerNotFoundError extends Error {}
+
+/**
+ * Champs mutables d'une fiche partenaire. siren/socialPurpose sont figés
+ * pour le partenaire lui-même (cf. PATCH /partner/me, qui les bloque avant
+ * d'appeler cette fonction) mais restent modifiables ici pour l'admin
+ * (PATCH /admin/partners/:id) — correction d'un dossier mal saisi,
+ * changement de raison sociale suite à un rachat, etc. partners_status
+ * n'est délibérément PAS ici : ce n'est pas un champ de fiche, c'est une
+ * décision du circuit d'agrément (setPartnerApproval, motif obligatoire,
+ * tracée dans partner_validations) — l'admin ne doit pas pouvoir la
+ * contourner via une simple modification de champ.
+ */
 export interface UpdatePartnerProfileInput {
     email?: string;
     companyName?: string;
@@ -45,6 +56,8 @@ export interface UpdatePartnerProfileInput {
     companyDescription?: string;
     location?: string;
     category?: string;
+    siren?: string;
+    socialPurpose?: string;
 }
 
 const PARTNER_COLUMN_BY_FIELD: Record<string, string> = {
@@ -53,16 +66,29 @@ const PARTNER_COLUMN_BY_FIELD: Record<string, string> = {
     companyDescription: "company_description",
     location: "location",
     category: "category",
+    siren: "siren",
+    socialPurpose: "social_purpose",
 };
+
+export interface ProfileUpdateActor {
+    actorId: string;
+    actorRole: "partner" | "admin";
+}
 
 export async function updatePartnerProfile(
     userId: string,
     input: UpdatePartnerProfileInput,
+    actor: ProfileUpdateActor,
     ip?: string,
-): Promise<PartnerMeProfile | null> {
+): Promise<PartnerMeProfile> {
     const client = await db.connect();
     try {
         await client.query("begin");
+
+        const { rowCount } = await client.query("select 1 from partners where user_id = $1 for update", [userId]);
+        if (rowCount === 0) {
+            throw new PartnerNotFoundError("Aucun partenaire trouvé");
+        }
 
         if (input.email !== undefined) {
             await client.query("update users set email = $1 where id = $2", [input.email, userId]);
@@ -84,8 +110,8 @@ export async function updatePartnerProfile(
 
         await recordAuditLog(
             {
-                actorId: userId,
-                actorRole: "partner",
+                actorId: actor.actorId,
+                actorRole: actor.actorRole,
                 action: "account.update",
                 targetType: "user",
                 targetId: userId,
@@ -103,5 +129,9 @@ export async function updatePartnerProfile(
         client.release();
     }
 
-    return getPartnerProfile(userId);
+    const profile = await getPartnerProfile(userId);
+    if (!profile) {
+        throw new PartnerNotFoundError("Aucun partenaire trouvé");
+    }
+    return profile;
 }

@@ -117,7 +117,12 @@ export async function updateMe(req: Request, res: Response, next: NextFunction) 
     }
 
     try {
-        const profile = await updatePartnerProfile(req.session.userId!, updates, req.ip);
+        const profile = await updatePartnerProfile(
+            req.session.userId!,
+            updates,
+            { actorId: req.session.userId!, actorRole: "partner" },
+            req.ip,
+        );
         res.json(profile);
     } catch (err) {
         if (typeof err === "object" && err !== null && "code" in err && (err as { code: string }).code === "23505") {

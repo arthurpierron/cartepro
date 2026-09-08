@@ -18,6 +18,8 @@ import {
     rejectEmployee,
     rejectPartner,
     suspendUser,
+    updateEmployee,
+    updatePartner,
 } from "../controllers/admin.controller";
 import { authenticated } from "../middleware/auth.middleware";
 
@@ -29,11 +31,13 @@ adminRouter.get("/companies", ...authenticated("admin"), getCompanies);
 adminRouter.get("/companies/:id/employees", ...authenticated("admin"), getCompanyEmployees);
 adminRouter.get("/employees", ...authenticated("admin"), listEmployees);
 adminRouter.get("/employees/:id", ...authenticated("admin"), getEmployee);
+adminRouter.patch("/employees/:id", ...authenticated("admin"), updateEmployee);
 adminRouter.post("/employees/:id/approve", ...authenticated("admin"), approveEmployee);
 adminRouter.post("/employees/:id/reject", ...authenticated("admin"), rejectEmployee);
 adminRouter.post("/employees/:id/credit", ...authenticated("admin"), creditEmployeeBalance);
 adminRouter.get("/partners", ...authenticated("admin"), listPartners);
 adminRouter.get("/partners/:id", ...authenticated("admin"), getPartner);
+adminRouter.patch("/partners/:id", ...authenticated("admin"), updatePartner);
 adminRouter.post("/partners/:id/approve", ...authenticated("admin"), approvePartner);
 adminRouter.post("/partners/:id/reject", ...authenticated("admin"), rejectPartner);
 adminRouter.get("/users", ...authenticated("admin"), getUsers);

@@ -20,11 +20,17 @@ import {
     setEmployeeApproval,
     setPartnerApproval,
     setUserStatus,
+    updateEmployeeProfile,
     UserNotFoundError,
     USERS_PAGE_SIZE,
     type AdminAccountStatus,
 } from "../services/admin.service";
+import { PARTNER_CATEGORIES } from "../services/catalog.service";
 import { createCompany, listCompanies } from "../services/company.service";
+import {
+    PartnerNotFoundError as PartnerProfileNotFoundError,
+    updatePartnerProfile,
+} from "../services/partner.service";
 import {
     creditEmployee,
     EmployeeNotApprovedError,
@@ -35,11 +41,41 @@ import {
 
 const SIREN_RE = /^\d{9}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const VALID_STATUSES = ["pending", "approved", "rejected"];
 const VALID_PERIODS = ["mois", "trimestre", "annee"];
+// Doit rester synchronisé avec le type french_region (init.sql) — même
+// liste que auth.controller.ts / partner.controller.ts (dupliquée
+// volontairement, cf. ces fichiers-là).
+const FRENCH_REGIONS = [
+    "Auvergne-Rhône-Alpes",
+    "Bourgogne-Franche-Comté",
+    "Bretagne",
+    "Centre-Val de Loire",
+    "Corse",
+    "Grand Est",
+    "Hauts-de-France",
+    "Île-de-France",
+    "Normandie",
+    "Nouvelle-Aquitaine",
+    "Occitanie",
+    "Pays de la Loire",
+    "Provence-Alpes-Côte d'Azur",
+    "Guadeloupe",
+    "Guyane",
+    "Martinique",
+    "La Réunion",
+    "Mayotte",
+];
 
 function pgErrorCode(err: unknown): string | undefined {
     return typeof err === "object" && err !== null && "code" in err ? (err as { code: string }).code : undefined;
+}
+
+function pgConstraint(err: unknown): string | undefined {
+    return typeof err === "object" && err !== null && "constraint" in err
+        ? (err as { constraint: string }).constraint
+        : undefined;
 }
 
 export async function postCompany(req: Request, res: Response, next: NextFunction) {
@@ -142,6 +178,63 @@ export async function getEmployee(req: Request, res: Response, next: NextFunctio
     }
 }
 
+/** Admin uniquement : tous les champs de la fiche salarié, y compris la
+ * réaffectation d'entreprise (employerId) — employee_status reste sur le
+ * circuit d'approbation dédié (approve/reject), pas ici. */
+export async function updateEmployee(req: Request, res: Response, next: NextFunction) {
+    const id = req.params.id as string;
+    if (!UUID_RE.test(id)) {
+        return next(badRequest("id doit être un identifiant valide"));
+    }
+
+    const body = req.body ?? {};
+    const updates: { email?: string; firstName?: string; lastName?: string; employerId?: string } = {};
+
+    if (body.email !== undefined) {
+        if (typeof body.email !== "string" || !EMAIL_RE.test(body.email)) {
+            return next(badRequest("email invalide"));
+        }
+        updates.email = body.email;
+    }
+    if (body.firstName !== undefined) {
+        if (typeof body.firstName !== "string" || body.firstName.trim() === "") {
+            return next(badRequest("firstName ne peut pas être vide"));
+        }
+        updates.firstName = body.firstName;
+    }
+    if (body.lastName !== undefined) {
+        if (typeof body.lastName !== "string" || body.lastName.trim() === "") {
+            return next(badRequest("lastName ne peut pas être vide"));
+        }
+        updates.lastName = body.lastName;
+    }
+    if (body.employerId !== undefined) {
+        if (typeof body.employerId !== "string" || !UUID_RE.test(body.employerId)) {
+            return next(badRequest("employerId doit être un identifiant valide"));
+        }
+        updates.employerId = body.employerId;
+    }
+
+    if (Object.keys(updates).length === 0) {
+        return next(badRequest("au moins un champ à modifier est requis"));
+    }
+
+    try {
+        res.json(await updateEmployeeProfile(id, updates, req.session.userId!, req.ip));
+    } catch (err) {
+        if (err instanceof EmployeeNotFoundError) {
+            return next(notFound("Aucun salarié trouvé"));
+        }
+        if (pgErrorCode(err) === "23505") {
+            return next(conflict("Un compte existe déjà avec cet email"));
+        }
+        if (pgErrorCode(err) === "23503") {
+            return next(badRequest("Aucune entreprise trouvée pour ce employerId"));
+        }
+        next(err);
+    }
+}
+
 async function decideEmployee(
     req: Request,
     res: Response,
@@ -193,6 +286,104 @@ export async function getPartner(req: Request, res: Response, next: NextFunction
     } catch (err) {
         if (err instanceof PartnerNotFoundError) {
             return next(notFound("Aucun partenaire trouvé"));
+        }
+        next(err);
+    }
+}
+
+/** Admin uniquement : absolument tous les champs de la fiche partenaire, y
+ * compris siren et socialPurpose (figés pour le partenaire lui-même, cf.
+ * PATCH /partner/me) — correction d'un dossier mal saisi, changement de
+ * raison sociale, etc. partners_status reste sur le circuit d'agrément
+ * dédié (approve/reject, motif obligatoire), pas ici. */
+export async function updatePartner(req: Request, res: Response, next: NextFunction) {
+    const id = req.params.id as string;
+    if (!UUID_RE.test(id)) {
+        return next(badRequest("id doit être un identifiant valide"));
+    }
+
+    const body = req.body ?? {};
+    const updates: {
+        email?: string;
+        companyName?: string;
+        companyTag?: string;
+        companyDescription?: string;
+        location?: string;
+        category?: string;
+        siren?: string;
+        socialPurpose?: string;
+    } = {};
+
+    if (body.email !== undefined) {
+        if (typeof body.email !== "string" || !EMAIL_RE.test(body.email)) {
+            return next(badRequest("email invalide"));
+        }
+        updates.email = body.email;
+    }
+    if (body.companyName !== undefined) {
+        if (typeof body.companyName !== "string" || body.companyName.trim() === "") {
+            return next(badRequest("companyName ne peut pas être vide"));
+        }
+        updates.companyName = body.companyName;
+    }
+    if (body.companyTag !== undefined) {
+        if (typeof body.companyTag !== "string") {
+            return next(badRequest("companyTag doit être une chaîne"));
+        }
+        updates.companyTag = body.companyTag;
+    }
+    if (body.companyDescription !== undefined) {
+        if (typeof body.companyDescription !== "string" || body.companyDescription.trim() === "") {
+            return next(badRequest("companyDescription ne peut pas être vide"));
+        }
+        updates.companyDescription = body.companyDescription;
+    }
+    if (body.location !== undefined) {
+        if (!FRENCH_REGIONS.includes(body.location)) {
+            return next(badRequest("location doit être une région française valide"));
+        }
+        updates.location = body.location;
+    }
+    if (body.category !== undefined) {
+        if (!PARTNER_CATEGORIES.includes(body.category)) {
+            return next(badRequest("category doit être une catégorie valide"));
+        }
+        updates.category = body.category;
+    }
+    if (body.siren !== undefined) {
+        if (typeof body.siren !== "string" || !SIREN_RE.test(body.siren)) {
+            return next(badRequest("siren doit contenir exactement 9 chiffres"));
+        }
+        updates.siren = body.siren;
+    }
+    if (body.socialPurpose !== undefined) {
+        if (typeof body.socialPurpose !== "string" || body.socialPurpose.trim() === "") {
+            return next(badRequest("socialPurpose ne peut pas être vide"));
+        }
+        updates.socialPurpose = body.socialPurpose;
+    }
+
+    if (Object.keys(updates).length === 0) {
+        return next(badRequest("au moins un champ à modifier est requis"));
+    }
+
+    try {
+        const profile = await updatePartnerProfile(
+            id,
+            updates,
+            { actorId: req.session.userId!, actorRole: "admin" },
+            req.ip,
+        );
+        res.json(profile);
+    } catch (err) {
+        if (err instanceof PartnerProfileNotFoundError) {
+            return next(notFound("Aucun partenaire trouvé"));
+        }
+        if (pgErrorCode(err) === "23505") {
+            if (pgConstraint(err) === "partners_siren_key") {
+                return next(conflict("Un partenaire existe déjà avec ce SIREN"));
+            }
+            return next(conflict("Un compte existe déjà avec cet email"));
         }
         next(err);
     }

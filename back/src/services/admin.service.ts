@@ -120,6 +120,83 @@ export async function getEmployeeDetail(userId: string): Promise<EmployeeDetail>
     };
 }
 
+export interface UpdateEmployeeProfileInput {
+    email?: string;
+    firstName?: string;
+    lastName?: string;
+    employerId?: string;
+}
+
+const EMPLOYEE_COLUMN_BY_FIELD: Record<string, string> = {
+    firstName: "first_name",
+    lastName: "last_name",
+    employerId: "employer_id",
+};
+
+/**
+ * Champs mutables d'une fiche salarié, côté admin uniquement (pas d'auto-
+ * édition salarié pour l'instant). employee_status n'est délibérément pas
+ * ici — même raison que partners_status côté partenaire (cf.
+ * partner.service.ts) : c'est une décision du circuit d'approbation
+ * (setEmployeeApproval), pas un champ de fiche à modifier au fil de l'eau.
+ */
+export async function updateEmployeeProfile(
+    userId: string,
+    input: UpdateEmployeeProfileInput,
+    agentUserId: string,
+    ip?: string,
+): Promise<EmployeeDetail> {
+    const client = await db.connect();
+    try {
+        await client.query("begin");
+
+        const { rowCount } = await client.query("select 1 from employees where user_id = $1 for update", [userId]);
+        if (rowCount === 0) {
+            throw new EmployeeNotFoundError("Aucun salarié trouvé");
+        }
+
+        if (input.email !== undefined) {
+            await client.query("update users set email = $1 where id = $2", [input.email, userId]);
+        }
+
+        const sets: string[] = [];
+        const params: unknown[] = [];
+        for (const [field, column] of Object.entries(EMPLOYEE_COLUMN_BY_FIELD)) {
+            const value = (input as Record<string, unknown>)[field];
+            if (value !== undefined) {
+                params.push(value);
+                sets.push(`${column} = $${params.length}`);
+            }
+        }
+        if (sets.length > 0) {
+            params.push(userId);
+            await client.query(`update employees set ${sets.join(", ")} where user_id = $${params.length}`, params);
+        }
+
+        await recordAuditLog(
+            {
+                actorId: agentUserId,
+                actorRole: "admin",
+                action: "account.update",
+                targetType: "user",
+                targetId: userId,
+                payload: { ...input },
+                ...(ip !== undefined ? { ip } : {}),
+            },
+            client,
+        );
+
+        await client.query("commit");
+    } catch (err) {
+        await client.query("rollback");
+        throw err;
+    } finally {
+        client.release();
+    }
+
+    return getEmployeeDetail(userId);
+}
+
 export interface CompanyEmployee {
     id: string;
     firstName: string;

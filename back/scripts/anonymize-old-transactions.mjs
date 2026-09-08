@@ -16,6 +16,7 @@
 
 import "dotenv/config";
 import pg from "pg";
+import { recordAuditLog } from "./lib/audit-log.mjs";
 
 const [, , adminEmail] = process.argv;
 const RETENTION_MONTHS = 13;
@@ -56,15 +57,24 @@ try {
   if (updated.length === 0) {
     console.log("anonymize-old-transactions: aucune transaction à anonymiser");
   } else {
-    await client.query(
-      `insert into audit_log (agent_user_id, action, target_type, motif, metadata)
-       values ($1, 'transactions.anonymize', 'transaction', $2, $3)`,
-      [
-        agentId,
-        `Anonymisation RGPD — rétention ${RETENTION_MONTHS} mois dépassée, partner_id retiré (montant et salarié conservés pour la comptabilité).`,
-        JSON.stringify({ count: updated.length, retentionMonths: RETENTION_MONTHS }),
-      ],
-    );
+    await client.query("begin");
+    try {
+      await recordAuditLog(client, {
+        actorId: agentId,
+        actorRole: "admin",
+        action: "transactions.anonymize",
+        targetType: "transaction",
+        payload: {
+          motif: `Anonymisation RGPD — rétention ${RETENTION_MONTHS} mois dépassée, partner_id retiré (montant et salarié conservés pour la comptabilité).`,
+          count: updated.length,
+          retentionMonths: RETENTION_MONTHS,
+        },
+      });
+      await client.query("commit");
+    } catch (err) {
+      await client.query("rollback");
+      throw err;
+    }
     console.log(`anonymize-old-transactions: ${updated.length} transaction(s) anonymisée(s)`);
   }
 } finally {

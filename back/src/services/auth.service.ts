@@ -4,6 +4,7 @@
 
 import { db } from "../config/database";
 import { hashPassword } from "./password";
+import { recordAuditLog } from "../lib/audit-log";
 
 export type UserRole = "employee" | "partner" | "admin";
 export type UserStatus = "active" | "suspended";
@@ -114,7 +115,7 @@ export async function findUserById(id: string): Promise<PublicUserWithProfile | 
     return user;
 }
 
-export async function registerEmployee(input: RegisterEmployeeInput): Promise<PublicUser> {
+export async function registerEmployee(input: RegisterEmployeeInput, ip?: string): Promise<PublicUser> {
     const passwordHash = await hashPassword(input.password);
     const client = await db.connect();
     try {
@@ -138,6 +139,18 @@ export async function registerEmployee(input: RegisterEmployeeInput): Promise<Pu
             "insert into employees (user_id, first_name, last_name, employer_id) values ($1, $2, $3, $4)",
             [user.id, input.firstName, input.lastName, employerId],
         );
+        await recordAuditLog(
+            {
+                actorId: user.id,
+                actorRole: "employee",
+                action: "account.create",
+                targetType: "user",
+                targetId: user.id,
+                payload: { email: input.email, role: "employee" },
+                ...(ip !== undefined ? { ip } : {}),
+            },
+            client,
+        );
         await client.query("commit");
         return user;
     } catch (err) {
@@ -148,7 +161,7 @@ export async function registerEmployee(input: RegisterEmployeeInput): Promise<Pu
     }
 }
 
-export async function registerPartner(input: RegisterPartnerInput): Promise<PublicUser> {
+export async function registerPartner(input: RegisterPartnerInput, ip?: string): Promise<PublicUser> {
     const passwordHash = await hashPassword(input.password);
     const client = await db.connect();
     try {
@@ -182,6 +195,18 @@ export async function registerPartner(input: RegisterPartnerInput): Promise<Publ
                 input.socialPurpose,
                 input.category,
             ],
+        );
+        await recordAuditLog(
+            {
+                actorId: user.id,
+                actorRole: "partner",
+                action: "account.create",
+                targetType: "user",
+                targetId: user.id,
+                payload: { email: input.email, role: "partner" },
+                ...(ip !== undefined ? { ip } : {}),
+            },
+            client,
         );
         await client.query("commit");
         return user;

@@ -184,13 +184,13 @@ test("POST /admin/employees/:id/credit — crédite le salarié et journalise", 
     assert.equal(res.body.balanceCents, 5000);
 
     const { rows } = await db.query(
-        "select agent_user_id, action, target_id, motif from audit_log where target_id = $1",
+        "select actor_id, action, target_id, payload from audit_log where target_id = $1",
         [employee.id],
     );
     assert.equal(rows.length, 1);
-    assert.equal(rows[0].agent_user_id, admin.id);
+    assert.equal(rows[0].actor_id, admin.id);
     assert.equal(rows[0].action, "employee.credit");
-    assert.equal(rows[0].motif, "abondement mensuel");
+    assert.equal(rows[0].payload.motif, "abondement mensuel");
 });
 
 test("POST /admin/employees/:id/credit — montant invalide → 400", async () => {
@@ -411,14 +411,14 @@ test("POST /admin/users/:id/suspend — suspend, journalise, coupe l'accès à l
     assert.deepEqual(res.body, { id: employee.id, etat: "suspended" });
 
     const { rows } = await db.query(
-        "select agent_user_id, action, target_type, target_id, motif from audit_log where target_id = $1",
+        "select actor_id, action, target_type, target_id, payload from audit_log where target_id = $1",
         [employee.id],
     );
     assert.equal(rows.length, 1);
-    assert.equal(rows[0].agent_user_id, admin.id);
+    assert.equal(rows[0].actor_id, admin.id);
     assert.equal(rows[0].action, "account.suspend");
     assert.equal(rows[0].target_type, "user");
-    assert.equal(rows[0].motif, "fraude suspectée");
+    assert.equal(rows[0].payload.motif, "fraude suspectée");
 
     const me = await employeeAgent.get("/api/v1/auth/me");
     assert.equal(me.status, 403);

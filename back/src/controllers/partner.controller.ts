@@ -5,6 +5,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { badRequest, conflict, notFound, unprocessable } from "../lib/http-error";
 import { toCsv } from "../lib/csv";
+import { pageParams, paginate, type PageParams } from "../lib/pagination";
 import { getPartnerProfile } from "../services/partner.service";
 import { InvalidQrError } from "../services/qr.service";
 import {
@@ -13,8 +14,10 @@ import {
     EmployeeNotApprovedError,
     EmployeeNotFoundError,
     InsufficientBalanceError,
+    listPartnerTransactionHistory,
     listPartnerTransactions,
     PartnerNotApprovedError,
+    PARTNER_TRANSACTIONS_PAGE_SIZE,
     QrAlreadyUsedError,
 } from "../services/transaction.service";
 
@@ -38,6 +41,24 @@ function formatDate(value: string): string {
 
 function formatEuros(amountCents: number): string {
     return (amountCents / 100).toFixed(2).replace(".", ",");
+}
+
+/** Historique consulté depuis l'espace partenaire : encaissements réussis
+ * et refusés (etat), là où transactions.csv (comptable) ne garde que les
+ * encaissements réussis — cf. listPartnerTransactionHistory. */
+export async function getTransactionHistory(req: Request, res: Response, next: NextFunction) {
+    try {
+        const { page } = pageParams(req.query);
+        const params: PageParams = {
+            page,
+            limit: PARTNER_TRANSACTIONS_PAGE_SIZE,
+            offset: (page - 1) * PARTNER_TRANSACTIONS_PAGE_SIZE,
+        };
+        const { data, total } = await listPartnerTransactionHistory(req.session.userId!, params);
+        res.json(paginate(data, total, params));
+    } catch (err) {
+        next(err);
+    }
 }
 
 export async function exportTransactionsCsv(req: Request, res: Response, next: NextFunction) {
@@ -74,8 +95,8 @@ export async function cashout(req: Request, res: Response, next: NextFunction) {
 
     try {
         const result = hasToken
-            ? await chargeEmployeeByQr(req.session.userId!, qrToken, amountCents)
-            : await chargeEmployeeByCode(req.session.userId!, code, amountCents);
+            ? await chargeEmployeeByQr(req.session.userId!, qrToken, amountCents, req.ip)
+            : await chargeEmployeeByCode(req.session.userId!, code, amountCents, req.ip);
         res.status(201).json(result);
     } catch (err) {
         if (err instanceof InvalidQrError) return next(badRequest(err.message));

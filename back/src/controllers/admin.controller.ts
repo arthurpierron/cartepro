@@ -81,7 +81,7 @@ async function decideEmployee(
 ) {
     try {
         const motif = typeof req.body?.motif === "string" ? req.body.motif : undefined;
-        await setEmployeeApproval(req.params.id as string, decision, req.session.userId!, motif);
+        await setEmployeeApproval(req.params.id as string, decision, req.session.userId!, motif, req.ip);
         res.status(204).end();
     } catch (err) {
         if (err instanceof EmployeeNotFoundError) {
@@ -125,7 +125,7 @@ async function decidePartner(
         return next(unprocessable("motif est requis — pas de validation en un clic"));
     }
     try {
-        await setPartnerApproval(req.params.id as string, decision, req.session.userId!, motif);
+        await setPartnerApproval(req.params.id as string, decision, req.session.userId!, motif, req.ip);
         res.status(204).end();
     } catch (err) {
         if (err instanceof PartnerNotFoundError) {
@@ -155,6 +155,7 @@ export async function creditEmployeeBalance(req: Request, res: Response, next: N
             amountCents,
             req.session.userId!,
             motif,
+            req.ip,
         );
         res.status(201).json(result);
     } catch (err) {
@@ -206,7 +207,7 @@ async function changeStatus(
             throw unprocessable("motif est requis");
         }
 
-        const result = await setUserStatus(req.params.id as string, status, req.session.userId!, motif);
+        const result = await setUserStatus(req.params.id as string, status, req.session.userId!, motif, req.ip);
         res.json(result);
     } catch (err) {
         if (err instanceof UserNotFoundError) return next(notFound("Utilisateur introuvable"));

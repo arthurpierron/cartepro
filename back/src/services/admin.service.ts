@@ -86,6 +86,7 @@ export async function setEmployeeApproval(
     decision: "approved" | "rejected",
     agentUserId: string,
     motif?: string,
+    ip?: string,
 ): Promise<void> {
     const { rowCount } = await db.query(
         "update employees set employee_status = $1 where user_id = $2",
@@ -95,11 +96,13 @@ export async function setEmployeeApproval(
         throw new EmployeeNotFoundError("Aucun salarié trouvé");
     }
     await recordAuditLog({
-        agentUserId,
+        actorId: agentUserId,
+        actorRole: "admin",
         action: decision === "approved" ? "employee.approve" : "employee.reject",
         targetType: "employee",
         targetId: employeeUserId,
-        ...(motif !== undefined ? { motif } : {}),
+        payload: { ...(motif !== undefined ? { motif } : {}) },
+        ...(ip !== undefined ? { ip } : {}),
     });
 }
 
@@ -154,6 +157,7 @@ export async function setPartnerApproval(
     decision: "approved" | "rejected",
     agentUserId: string,
     motif: string,
+    ip?: string,
 ): Promise<void> {
     const client = await db.connect();
     try {
@@ -169,6 +173,18 @@ export async function setPartnerApproval(
             `insert into partner_validations (partner_id, agent_id, decision, motif)
              values ($1, $2, $3, $4)`,
             [partnerUserId, agentUserId, decision, motif],
+        );
+        await recordAuditLog(
+            {
+                actorId: agentUserId,
+                actorRole: "admin",
+                action: decision === "approved" ? "partner.approve" : "partner.reject",
+                targetType: "partner",
+                targetId: partnerUserId,
+                payload: { motif },
+                ...(ip !== undefined ? { ip } : {}),
+            },
+            client,
         );
         await client.query("commit");
     } catch (err) {
@@ -281,6 +297,7 @@ export async function setUserStatus(
     status: AdminAccountStatus,
     agentUserId: string,
     motif?: string,
+    ip?: string,
 ): Promise<{ id: string; etat: AdminAccountStatus }> {
     const { rows } = await db.query("select user_status from users where id = $1", [targetId]);
     if (!rows[0]) {
@@ -292,11 +309,13 @@ export async function setUserStatus(
 
     await db.query("update users set user_status = $1 where id = $2", [status, targetId]);
     await recordAuditLog({
-        agentUserId,
+        actorId: agentUserId,
+        actorRole: "admin",
         action: status === "suspended" ? "account.suspend" : "account.reactivate",
         targetType: "user",
         targetId,
-        ...(motif !== undefined ? { motif } : {}),
+        payload: { ...(motif !== undefined ? { motif } : {}) },
+        ...(ip !== undefined ? { ip } : {}),
     });
 
     return { id: targetId, etat: status };

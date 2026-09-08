@@ -2,7 +2,10 @@
 // Chaque fichier tourne dans sa transaction et est inscrit dans schema_migrations.
 // Forward-only : pour défaire, ajouter une nouvelle migration.
 //
-// Base ciblée : TEST_DATABASE_URL si NODE_ENV=test, sinon DATABASE_URL.
+// Base ciblée : MIGRATE_TEST_DATABASE_URL si NODE_ENV=test, sinon
+// MIGRATE_DATABASE_URL — le rôle superuser, jamais DATABASE_URL (rôle
+// applicatif restreint, sans les droits CREATE ROLE/GRANT dont ce script
+// a besoin pour audit_log.sql).
 // Usage : node scripts/migrate.mjs  (npm run db:migrate)
 
 import "dotenv/config";
@@ -15,12 +18,12 @@ const MIGRATIONS_DIR = fileURLToPath(new URL("../db/migrations/", import.meta.ur
 async function main() {
   const url =
     process.env.NODE_ENV === "test"
-      ? (process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL)
-      : process.env.DATABASE_URL;
+      ? (process.env.MIGRATE_TEST_DATABASE_URL ?? process.env.MIGRATE_DATABASE_URL)
+      : process.env.MIGRATE_DATABASE_URL;
 
   if (!url) {
     console.error(
-      "migrate: DATABASE_URL manquant (ou TEST_DATABASE_URL si NODE_ENV=test)",
+      "migrate: MIGRATE_DATABASE_URL manquant (ou MIGRATE_TEST_DATABASE_URL si NODE_ENV=test)",
     );
     process.exit(1);
   }

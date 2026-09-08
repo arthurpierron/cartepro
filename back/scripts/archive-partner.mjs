@@ -11,6 +11,7 @@
 
 import "dotenv/config";
 import pg from "pg";
+import { recordAuditLog } from "./lib/audit-log.mjs";
 
 const [, , siren, adminEmail, motif] = process.argv;
 
@@ -65,11 +66,14 @@ try {
     await client.query("update partners set partners_status = 'archived' where user_id = $1", [
       partner.user_id,
     ]);
-    await client.query(
-      `insert into audit_log (agent_user_id, action, target_type, target_id, motif)
-       values ($1, 'partner.archive', 'partner', $2, $3)`,
-      [agentId, partner.user_id, motif],
-    );
+    await recordAuditLog(client, {
+      actorId: agentId,
+      actorRole: "admin",
+      action: "partner.archive",
+      targetType: "partner",
+      targetId: partner.user_id,
+      payload: { motif },
+    });
     await client.query("commit");
   } catch (err) {
     await client.query("rollback");

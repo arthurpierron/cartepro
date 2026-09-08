@@ -97,6 +97,70 @@ export async function listPartnerTransactions(partnerId: string): Promise<Partne
     }));
 }
 
+/** Une page = 10 lignes (fixe, pas configurable par l'appelant) — même
+ * convention que EMPLOYEES_PAGE_SIZE / CATALOG_PAGE_SIZE. */
+export const PARTNER_TRANSACTIONS_PAGE_SIZE = 10;
+
+export type PartnerTransactionEtat = "validated" | "refused";
+
+export interface PartnerTransactionHistoryItem {
+    id: string;
+    createdAt: string;
+    employeeName: string | null;
+    amountCents: number;
+    etat: PartnerTransactionEtat;
+}
+
+/**
+ * Historique complet vu par le partenaire : encaissements réussis (table
+ * transactions) + tentatives refusées (audit_log — aucune ligne n'est créée
+ * dans transactions pour un refus, cf. chargeEmployeeByJti). employeeName
+ * peut être null pour un refus "salarié introuvable" (EmployeeNotFoundError) :
+ * aucun salarié à joindre.
+ */
+export async function listPartnerTransactionHistory(
+    partnerId: string,
+    { limit, offset }: PageParams,
+): Promise<{ data: PartnerTransactionHistoryItem[]; total: number }> {
+    const unionQuery = `
+        select t.id, t.created_at, e.first_name || ' ' || e.last_name as employee_name,
+               t.amount_cents, 'validated' as etat
+        from transactions t
+        join employees e on e.user_id = t.employee_id
+        where t.partner_id = $1
+        union all
+        select a.id, a.occurred_at as created_at,
+               e.first_name || ' ' || e.last_name as employee_name,
+               (a.payload ->> 'amountCents')::bigint as amount_cents, 'refused' as etat
+        from audit_log a
+        left join employees e on e.user_id = (a.payload ->> 'employeeId')::uuid
+        where a.actor_id = $1 and a.action = 'transaction.refused'
+    `;
+
+    const { rows: countRows } = await db.query(
+        `select count(*)::int as total from (${unionQuery}) combined`,
+        [partnerId],
+    );
+
+    const { rows } = await db.query(
+        `select * from (${unionQuery}) combined
+         order by created_at desc
+         limit $2 offset $3`,
+        [partnerId, limit, offset],
+    );
+
+    return {
+        total: countRows[0].total,
+        data: rows.map((r) => ({
+            id: r.id,
+            createdAt: r.created_at,
+            employeeName: r.employee_name,
+            amountCents: Number(r.amount_cents),
+            etat: r.etat,
+        })),
+    };
+}
+
 export class EmployeeNotFoundError extends Error {}
 export class EmployeeNotApprovedError extends Error {}
 export class PartnerNotApprovedError extends Error {}
@@ -108,6 +172,7 @@ export async function creditEmployee(
     amountCents: number,
     agentUserId: string,
     motif?: string,
+    ip?: string,
 ): Promise<{ id: string; balanceCents: number }> {
     const { rows } = await db.query("select employee_status from employees where user_id = $1", [
         employeeId,
@@ -127,12 +192,13 @@ export async function creditEmployee(
     );
 
     await recordAuditLog({
-        agentUserId,
+        actorId: agentUserId,
+        actorRole: "admin",
         action: "employee.credit",
         targetType: "employee",
         targetId: employeeId,
-        metadata: { amountCents },
-        ...(motif !== undefined ? { motif } : {}),
+        payload: { amountCents, ...(motif !== undefined ? { motif } : {}) },
+        ...(ip !== undefined ? { ip } : {}),
     });
 
     return { id: inserted[0].id, balanceCents: await getEmployeeBalance(employeeId) };
@@ -142,6 +208,7 @@ export async function chargeEmployeeByQr(
     partnerId: string,
     qrToken: string,
     amountCents: number,
+    ip?: string,
 ): Promise<{ id: string; employeeId: string; balanceCents: number }> {
     let employeeId: string;
     let jti: string;
@@ -151,7 +218,7 @@ export async function chargeEmployeeByQr(
         if (err instanceof InvalidQrError) throw err;
         throw new InvalidQrError("QR invalide ou expiré");
     }
-    return chargeEmployeeByJti(partnerId, employeeId, jti, amountCents);
+    return chargeEmployeeByJti(partnerId, employeeId, jti, amountCents, ip);
 }
 
 /** Mode dégradé : identique à chargeEmployeeByQr, mais identifié par le code
@@ -161,9 +228,29 @@ export async function chargeEmployeeByCode(
     partnerId: string,
     code: string,
     amountCents: number,
+    ip?: string,
 ): Promise<{ id: string; employeeId: string; balanceCents: number }> {
     const { employeeId, jti } = await verifyEmployeeCode(code);
-    return chargeEmployeeByJti(partnerId, employeeId, jti, amountCents);
+    return chargeEmployeeByJti(partnerId, employeeId, jti, amountCents, ip);
+}
+
+/** Journalise un encaissement refusé — hors transaction (celle-ci vient
+ * d'être annulée) donc via une connexion à part, jamais avec `client`. */
+async function recordChargeRefused(
+    partnerId: string,
+    employeeId: string,
+    amountCents: number,
+    reason: string,
+    ip?: string,
+): Promise<void> {
+    await recordAuditLog({
+        actorId: partnerId,
+        actorRole: "partner",
+        action: "transaction.refused",
+        targetType: "transaction",
+        payload: { employeeId, partnerId, amountCents, reason },
+        ...(ip !== undefined ? { ip } : {}),
+    });
 }
 
 async function chargeEmployeeByJti(
@@ -171,6 +258,7 @@ async function chargeEmployeeByJti(
     employeeId: string,
     jti: string,
     amountCents: number,
+    ip?: string,
 ): Promise<{ id: string; employeeId: string; balanceCents: number }> {
     const client = await db.connect();
     try {
@@ -207,11 +295,42 @@ async function chargeEmployeeByJti(
             [employeeId, partnerId, amountCents, jti],
         );
 
+        await recordAuditLog(
+            {
+                actorId: partnerId,
+                actorRole: "partner",
+                action: "transaction.validated",
+                targetType: "transaction",
+                targetId: inserted[0].id,
+                payload: { employeeId, partnerId, amountCents },
+                ...(ip !== undefined ? { ip } : {}),
+            },
+            client,
+        );
+
         await client.query("commit");
         return { id: inserted[0].id, employeeId, balanceCents: await getEmployeeBalance(employeeId) };
     } catch (err) {
         await client.query("rollback");
-        if (typeof err === "object" && err !== null && "code" in err && (err as { code: string }).code === "23505") {
+        const isQrReplay =
+            typeof err === "object" && err !== null && "code" in err && (err as { code: string }).code === "23505";
+        const reason = isQrReplay
+            ? "qr-already-used"
+            : err instanceof EmployeeNotFoundError
+              ? "employee-not-found"
+              : err instanceof EmployeeNotApprovedError
+                ? "employee-not-approved"
+                : err instanceof PartnerNotApprovedError
+                  ? "partner-not-approved"
+                  : err instanceof InsufficientBalanceError
+                    ? "insufficient-balance"
+                    : "unknown";
+        try {
+            await recordChargeRefused(partnerId, employeeId, amountCents, reason, ip);
+        } catch {
+            // Ne masque jamais l'erreur métier d'origine avec un échec d'écriture d'audit.
+        }
+        if (isQrReplay) {
             throw new QrAlreadyUsedError();
         }
         throw err;

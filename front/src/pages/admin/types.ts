@@ -34,13 +34,64 @@ export const ACCOUNT_STATUS_COLOR: Record<AccountStatus, StateColor> = {
   Suspendu: 'neutral',
 }
 
+export type AccountRole = 'employee' | 'partner'
+
 export interface Account {
   id: string
+  role: AccountRole
   name: string
   identifier: string
   type: string
   createdAt: string
   status: AccountStatus
+}
+
+export interface EmployeeAccountDetail {
+  role: 'employee'
+  id: string
+  email: string
+  firstName: string
+  lastName: string
+  status: ApplicationStatus
+  companyId: string
+  companyName: string
+  companySiren: string
+  createdAt: string
+}
+
+export interface PartnerAccountDetail {
+  role: 'partner'
+  id: string
+  email: string
+  companyName: string
+  companyTag: string | null
+  companyDescription: string
+  location: string
+  siren: string
+  socialPurpose: string
+  category: string
+  status: ApplicationStatus
+  createdAt: string
+}
+
+export type AccountDetail = EmployeeAccountDetail | PartnerAccountDetail
+
+export interface EmployeeAccountUpdate {
+  email?: string
+  firstName?: string
+  lastName?: string
+  employerId?: string
+}
+
+export interface PartnerAccountUpdate {
+  email?: string
+  companyName?: string
+  companyTag?: string
+  companyDescription?: string
+  location?: string
+  category?: string
+  siren?: string
+  socialPurpose?: string
 }
 
 export type TopUpStatus = 'Virement reçu' | 'En attente de virement'

@@ -6,8 +6,12 @@ import type {
   AffiliationStatus,
   ApplicationStatus,
   Beneficiary,
+  EmployeeAccountDetail,
+  EmployeeAccountUpdate,
   EmployerAffiliationRequest,
   FullApplication,
+  PartnerAccountDetail,
+  PartnerAccountUpdate,
 } from '../pages/admin/types'
 import type { Period } from '../pages/partner/types'
 import type { StatsBreakdownBucket } from '../lib/statsBreakdown'
@@ -68,6 +72,7 @@ export async function fetchAccounts(page: number): Promise<{ accounts: Account[]
   return {
     accounts: items.map((item) => ({
       id: item.id,
+      role: item.type,
       name: item.type === 'employee' ? `${item.firstName} ${item.lastName}` : item.companyName!,
       identifier: item.type === 'employee' ? item.email! : formatSiren(item.siren!),
       type: TYPE_TO_LABEL[item.type],
@@ -84,6 +89,67 @@ export async function suspendAccount(id: string, reason: string): Promise<void> 
 
 export async function reactivateAccount(id: string): Promise<void> {
   await api.post(`/admin/users/${id}/reactivate`)
+}
+
+/** What `GET /api/v1/admin/employees/:id` returns (see back/admin.service: EmployeeDetail). */
+interface EmployeeDetailApiResponse {
+  id: string
+  email: string
+  firstName: string
+  lastName: string
+  status: 'pending' | 'approved' | 'rejected'
+  companyId: string
+  companyName: string
+  companySiren: string
+  createdAt: string
+}
+
+export async function fetchEmployeeAccount(id: string): Promise<EmployeeAccountDetail> {
+  const response = await api.get<EmployeeDetailApiResponse>(`/admin/employees/${id}`)
+  return { role: 'employee', ...response.data }
+}
+
+/**
+ * `PATCH /admin/employees/:id` renvoie déjà la fiche complète, mais on
+ * refetch quand même via fetchEmployeeAccount pour ne dépendre que d'une
+ * seule source de vérité pour la forme de la réponse (cf. updatePartnerAccount
+ * ci-dessous, où ce n'est pas le cas côté back).
+ */
+export async function updateEmployeeAccount(id: string, updates: EmployeeAccountUpdate): Promise<EmployeeAccountDetail> {
+  await api.patch(`/admin/employees/${id}`, updates)
+  return fetchEmployeeAccount(id)
+}
+
+/** What `GET /api/v1/admin/partners/:id` returns (see back/admin.service: PartnerDetail). */
+interface PartnerDetailApiResponse {
+  id: string
+  email: string
+  companyName: string
+  companyTag: string | null
+  companyDescription: string
+  location: string
+  siren: string
+  socialPurpose: string
+  category: string
+  status: 'pending' | 'approved' | 'rejected'
+  createdAt: string
+}
+
+export async function fetchPartnerAccount(id: string): Promise<PartnerAccountDetail> {
+  const response = await api.get<PartnerDetailApiResponse>(`/admin/partners/${id}`)
+  return { role: 'partner', ...response.data }
+}
+
+/**
+ * `PATCH /admin/partners/:id` ne renvoie PAS la forme PartnerDetail : il
+ * réutilise updatePartnerProfile (partagée avec PATCH /partner/me), qui
+ * renvoie raisonSociale/courriel/etat/... (sans companyDescription,
+ * socialPurpose ni createdAt). On refetch donc la fiche complète après
+ * l'écriture plutôt que de dépendre de la forme de cette réponse.
+ */
+export async function updatePartnerAccount(id: string, updates: PartnerAccountUpdate): Promise<PartnerAccountDetail> {
+  await api.patch(`/admin/partners/${id}`, updates)
+  return fetchPartnerAccount(id)
 }
 
 interface EmployeeApiItem {

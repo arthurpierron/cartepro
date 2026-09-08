@@ -3,15 +3,14 @@ import { Button } from '../../components/button'
 import { Input } from '../../components/input'
 import { DataTable } from '../../components/datatable'
 import { ConfirmDialog } from '../../components/confirmdialog'
-import { StateLabel } from '../../components/stateLabel'
 import { useConfirmAction } from '../../hooks/useConfirmAction'
 import { ViewHeader } from '../../components/viewheader'
 import { accountColumns } from './columns'
+import { AccountDetailDialog } from './AccountDetailDialog'
 import { InfoBanner } from '../../components/infobanner'
 import { addEmployer, fetchAccounts, reactivateAccount, suspendAccount } from '../../api/admin'
 import { ApiError } from '../../api/client'
 import type { EmployerData } from '../../types/employer'
-import { ACCOUNT_STATUS_COLOR } from './types'
 import type { Account } from './types'
 
 type LoadingState =
@@ -58,6 +57,14 @@ export function AccountsView() {
         setActionError(err instanceof ApiError ? err.message : "La suspension n'a pas pu être enregistrée.")
       }
     })
+  }
+
+  function handleAccountSaved(id: string, patch: Partial<Account>) {
+    setLoadingState((prev) =>
+      prev.status === 'ready'
+        ? { ...prev, accounts: prev.accounts.map((a) => (a.id === id ? { ...a, ...patch } : a)) }
+        : prev,
+    )
   }
 
   async function reactivate(id: string) {
@@ -130,34 +137,11 @@ export function AccountsView() {
         />
       )}
 
-      <ConfirmDialog
-        open={viewedAccount !== null}
-        title={viewedAccount ? viewedAccount.name : ''}
-        confirmLabel="Fermer"
-        confirmVariant="secondary"
-        onConfirm={() => setViewedAccount(null)}
-      >
-        {viewedAccount && (
-          <div className="font-sans flex flex-col gap-3 text-[0.9375rem]">
-            <div className="flex justify-between gap-4 border-t border-line pt-3">
-              <span className="text-slate">Identifiant</span>
-              <span className="font-medium text-ink">{viewedAccount.identifier}</span>
-            </div>
-            <div className="flex justify-between gap-4 border-t border-line pt-3">
-              <span className="text-slate">Type</span>
-              <span className="font-medium text-ink">{viewedAccount.type}</span>
-            </div>
-            <div className="flex justify-between gap-4 border-t border-line pt-3">
-              <span className="text-slate">Créé le</span>
-              <span className="font-medium text-ink tabular-nums">{viewedAccount.createdAt}</span>
-            </div>
-            <div className="flex justify-between gap-4 border-t border-line pt-3">
-              <span className="text-slate">État</span>
-              <StateLabel color={ACCOUNT_STATUS_COLOR[viewedAccount.status]}>{viewedAccount.status}</StateLabel>
-            </div>
-          </div>
-        )}
-      </ConfirmDialog>
+      <AccountDetailDialog
+        account={viewedAccount}
+        onClose={() => setViewedAccount(null)}
+        onSaved={handleAccountSaved}
+      />
 
       <ConfirmDialog
         open={suspension.isOpen}

@@ -12,22 +12,17 @@ export const APPLICATION_STATUS_COLOR: Record<ApplicationStatus, StateColor> = {
   rejected: 'danger',
 }
 
-export type DocumentsStatus = 'Complet' | 'Incomplet'
-
-export const DOCUMENTS_STATUS_COLOR: Record<DocumentsStatus, StateColor> = {
-  Complet: 'success',
-  Incomplet: 'warning',
-}
-
 export interface Application {
+  id: string
   name: string
+  email: string
   sector: string
-  siret: string
+  siren: string
+  socialPurpose: string
   submittedOn: string
 }
 
 export interface FullApplication extends Application {
-  documents: DocumentsStatus
   status: ApplicationStatus
   rejectionReason?: string
 }

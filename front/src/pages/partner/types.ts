@@ -38,20 +38,12 @@ export interface PeriodStats {
 export interface Establishment {
   name: string
   siren: string
-  address: string
+  region: string
   sector: string
-  iban: string
   email: string
 }
 
-export type AgreementStatus = 'Agréé' | 'En attente' | 'Refusé'
+export type AgreementStatus = 'Agréé' | 'En attente' | 'Refusé' | 'Archivé'
 
-export interface Agreement {
-  status: AgreementStatus
-  issuedOn: string | null
-  renewalOn: string | null
-  fileReference: string | null
-}
-
-export type { CatalogStatus, CatalogPartner } from '../../lib/catalog'
+export type { CatalogEntry, CatalogStatus } from '../../lib/catalog'
 export { CATALOG_STATUS_COLOR } from '../../lib/catalog'

@@ -1,6 +1,14 @@
 import { api } from './client'
-import { formatDateFr } from '../lib/format'
-import type { Account, AccountStatus, AffiliationStatus, Beneficiary, EmployerAffiliationRequest } from '../pages/admin/types'
+import { formatDateFr, formatSiren } from '../lib/format'
+import type {
+  Account,
+  AccountStatus,
+  AffiliationStatus,
+  ApplicationStatus,
+  Beneficiary,
+  EmployerAffiliationRequest,
+  FullApplication,
+} from '../pages/admin/types'
 import type { Employer, EmployerData } from '../types/employer'
 
 export async function addEmployer(data: EmployerData): Promise<Employer> {
@@ -96,10 +104,7 @@ export async function rejectEmployeeAffiliation(id: string, reason: string): Pro
   await api.post(`/admin/employees/${id}/reject`, { motif: reason })
 }
 
-/**
- * Employees already affiliated (approved) — used to target a top-up by employer.
- * No balance here: no route provides it since transactions don't exist yet.
- */
+/** Employees already affiliated (approved) — used to target a top-up by employer. */
 export async function fetchApprovedEmployees(): Promise<Beneficiary[]> {
   const response = await api.get<EmployeeApiItem[]>('/admin/employees', { params: { status: 'approved' } })
   return response.data.map((item) => ({
@@ -109,6 +114,11 @@ export async function fetchApprovedEmployees(): Promise<Beneficiary[]> {
     employerId: item.companyId,
     employerName: item.companyName,
   }))
+}
+
+export async function fetchEmployeeBalance(employeeId: string): Promise<number> {
+  const response = await api.get<{ balanceCents: number }>(`/employees/${employeeId}/balance`)
+  return response.data.balanceCents
 }
 
 /** Really credits an employee's balance (one route = one employee, no bulk credit). */
@@ -122,4 +132,38 @@ export async function creditEmployee(
     ...(reason ? { motif: reason } : {}),
   })
   return response.data
+}
+
+interface PartnerApplicationApiItem {
+  id: string
+  email: string
+  companyName: string
+  siren: string
+  socialPurpose: string
+  category: string
+  createdAt: string
+  status: ApplicationStatus
+}
+
+export async function fetchPartnerApplications(): Promise<FullApplication[]> {
+  const response = await api.get<PartnerApplicationApiItem[]>('/admin/partners')
+  return response.data.map((item) => ({
+    id: item.id,
+    name: item.companyName,
+    email: item.email,
+    sector: item.category,
+    siren: formatSiren(item.siren),
+    socialPurpose: item.socialPurpose,
+    submittedOn: formatDateFr(new Date(item.createdAt)),
+    status: item.status,
+  }))
+}
+
+/** Décision motivée obligatoire des deux côtés : pas de validation en un clic (cf. back/src/services/admin.service.ts). */
+export async function approvePartnerApplication(id: string, reason: string): Promise<void> {
+  await api.post(`/admin/partners/${id}/approve`, { motif: reason })
+}
+
+export async function rejectPartnerApplication(id: string, reason: string): Promise<void> {
+  await api.post(`/admin/partners/${id}/reject`, { motif: reason })
 }

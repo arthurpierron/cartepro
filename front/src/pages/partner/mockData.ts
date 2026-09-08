@@ -1,16 +1,4 @@
-import type { PartnerTransaction, PartnerView, Period, PeriodStats } from './types'
-
-export const TRANSACTIONS: PartnerTransaction[] = [
-  { reference: 'TX-20826-0412', date: '28/08/2026', employee: 'M. Bertaud — Solaris SA', amount: 12.4, status: 'Validée' },
-  { reference: 'TX-20826-0411', date: '28/08/2026', employee: 'Mme Kacem — Groupe Ferney', amount: 6.8, status: 'Validée' },
-  { reference: 'TX-20726-0408', date: '27/08/2026', employee: 'M. Oury — Solaris SA', amount: 22.1, status: 'En attente' },
-  { reference: 'TX-20726-0407', date: '27/08/2026', employee: 'Mme Leclou — Atelier Nord', amount: 9.5, status: 'Refusée' },
-  { reference: 'TX-20626-0403', date: '26/08/2026', employee: 'M. Sadaoui — Solaris SA', amount: 18.5, status: 'Validée' },
-  { reference: 'TX-20626-0401', date: '26/08/2026', employee: 'Mme Perrin — Glaces Artisanales Corrèze', amount: 7.2, status: 'En attente' },
-  { reference: 'TX-20526-0396', date: '25/08/2026', employee: 'M. Delahaye — Groupe Ferney', amount: 31.0, status: 'Validée' },
-  { reference: 'TX-20526-0394', date: '25/08/2026', employee: 'Mme Nguyen — Atelier Nord', amount: 14.6, status: 'En attente' },
-  { reference: 'TX-20426-0388', date: '24/08/2026', employee: 'M. Bertaud — Solaris SA', amount: 5.9, status: 'Validée' },
-]
+import type { PartnerView, Period, PeriodStats } from './types'
 
 export const PERIODS: { key: Period; label: string }[] = [
   { key: 'month', label: 'Mois' },

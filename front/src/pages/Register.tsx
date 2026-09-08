@@ -34,8 +34,8 @@ function Register({ type }: { type: RegisterType }) {
 			password: '',
 			companyName: '',
 			companyDescription: '',
-			categoryId: '',
-			companyLocation: '',
+			category: '',
+			location: '',
 			siren: '',
 			socialPurpose: ''
 		}
@@ -187,9 +187,9 @@ function Register({ type }: { type: RegisterType }) {
 						id="category"
 						name="category"
 						placeholder="Sélectionner une catégorie"
-						options={categories.map((c) => ({ value: c.id, label: c.nom }))}
-						value={(registerData as Partner).categoryId}
-						onChange={(e) => setRegisterData({...registerData, categoryId: e.target.value})}
+						options={categories.map((c) => ({ value: c.nom, label: c.nom }))}
+						value={(registerData as Partner).category}
+						onChange={(e) => setRegisterData({...registerData, category: e.target.value})}
 					/>
 				</>)}
 				<Input
@@ -208,8 +208,8 @@ function Register({ type }: { type: RegisterType }) {
 						name="region"
 						placeholder="Sélectionner une région"
 						options={REGIONS.map((region) => ({ value: region, label: region }))}
-						value={(registerData as Partner).companyLocation}
-						onChange={(e) => setRegisterData({...registerData, companyLocation: e.target.value})}
+						value={(registerData as Partner).location}
+						onChange={(e) => setRegisterData({...registerData, location: e.target.value})}
 					/>
 				)}
 			</main>

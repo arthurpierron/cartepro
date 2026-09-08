@@ -3,32 +3,27 @@ import type { StateColor } from '../components/stateLabel'
 import type { Column } from '../components/datatable'
 import { api } from '../api/client'
 
-export type CatalogStatus = 'Agréé' | 'En attente' | 'Suspendu'
+export type CatalogStatus = 'Agréé' | 'En attente' | 'Suspendu' | 'Archivé'
 
 export const CATALOG_STATUS_COLOR: Record<CatalogStatus, StateColor> = {
   Agréé: 'success',
   'En attente': 'warning',
   Suspendu: 'neutral',
+  Archivé: 'neutral',
 }
 
-export interface CatalogEmployer {
+export interface CatalogEntry {
   name: string
-  siren: string
-  agreementSigned: string
-  registeredEmployees: number
-}
-
-export interface CatalogPartner extends CatalogEmployer {
   sector: string
-  city: string
+  region: string
   status: CatalogStatus
 }
 
 interface CatalogApiItem {
   nom: string
-  secteur: string | null
-  commune: string
-  etat: 'approved' | 'pending' | 'suspended'
+  secteur: string
+  region: string
+  etat: 'approved' | 'pending' | 'suspended' | 'archived'
 }
 
 interface CatalogApiPage {
@@ -39,15 +34,15 @@ const API_STATUS_TO_LABEL: Record<CatalogApiItem['etat'], CatalogStatus> = {
   approved: 'Agréé',
   pending: 'En attente',
   suspended: 'Suspendu',
+  archived: 'Archivé',
 }
-export type CatalogEntry = Pick<CatalogPartner, 'name' | 'sector' | 'city' | 'status'>
 
 export async function fetchCatalog(): Promise<CatalogEntry[]> {
   const response = await api.get<CatalogApiPage>('/catalog')
   return response.data.data.map((item) => ({
     name: item.nom,
-    sector: item.secteur ?? 'Non classé',
-    city: item.commune,
+    sector: item.secteur,
+    region: item.region,
     status: API_STATUS_TO_LABEL[item.etat],
   }))
 }
@@ -55,7 +50,7 @@ export async function fetchCatalog(): Promise<CatalogEntry[]> {
 export const CATALOG_COLUMNS: Column<CatalogEntry>[] = [
   { key: 'name', header: 'Partenaire', width: '1fr', render: (p) => <span className="text-ink">{p.name}</span> },
   { key: 'sector', header: 'Secteur', width: '12.5rem', render: (p) => <span className="text-sm text-slate">{p.sector}</span> },
-  { key: 'city', header: 'Commune', width: '9rem', render: (p) => <span className="text-sm text-slate">{p.city}</span> },
+  { key: 'region', header: 'Région', width: '9rem', render: (p) => <span className="text-sm text-slate">{p.region}</span> },
   {
     key: 'status',
     header: 'État',

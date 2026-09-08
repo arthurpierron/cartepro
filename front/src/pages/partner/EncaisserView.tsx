@@ -1,16 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '../../components/button'
 import { Input } from '../../components/input'
 import { Amount } from '../../components/amount'
 import { DataTable } from '../../components/datatable'
 import { ConfirmDialog } from '../../components/confirmdialog'
-import { downloadCsv } from '../../lib/csv'
 import { formatEuros } from '../../lib/format'
-import { cashOut } from '../../api/partner'
+import { cashOut, downloadPartnerTransactionsCsv, fetchPartnerTransactions } from '../../api/partner'
 import { ApiError } from '../../api/client'
 import { TRANSACTION_COLUMNS } from './columns'
-import { TRANSACTIONS } from './mockData'
 import type { CashOutResult } from '../../api/partner'
+import type { PartnerTransaction } from './types'
 
 type CashInState =
   | { status: 'idle' }
@@ -18,12 +17,29 @@ type CashInState =
   | { status: 'success'; result: CashOutResult; amount: number }
   | { status: 'error'; message: string }
 
+type TransactionsState =
+  | { status: 'loading' }
+  | { status: 'ready'; transactions: PartnerTransaction[] }
+  | { status: 'error'; message: string }
+
 export function EncaisserView() {
-  const [transactions] = useState(TRANSACTIONS)
+  const [transactionsState, setTransactionsState] = useState<TransactionsState>({ status: 'loading' })
   const [amount, setAmount] = useState('')
   const [qrToken, setQrToken] = useState('')
   const [confirmationOpen, setConfirmationOpen] = useState(false)
   const [cashInState, setCashInState] = useState<CashInState>({ status: 'idle' })
+  const [exportError, setExportError] = useState<string | null>(null)
+
+  function loadTransactions() {
+    fetchPartnerTransactions()
+      .then((transactions) => setTransactionsState({ status: 'ready', transactions }))
+      .catch((err: unknown) => {
+        const message = err instanceof ApiError ? err.message : "L'historique n'a pas pu être chargé."
+        setTransactionsState({ status: 'error', message })
+      })
+  }
+
+  useEffect(loadTransactions, [])
 
   const enteredAmount = Number(amount.replace(',', '.'))
   const amountValid = Number.isFinite(enteredAmount) && enteredAmount > 0
@@ -37,18 +53,18 @@ export function EncaisserView() {
       setCashInState({ status: 'success', result, amount: enteredAmount })
       setAmount('')
       setQrToken('')
+      loadTransactions()
     } catch (err) {
       const message = err instanceof ApiError ? err.message : "L'encaissement n'a pas pu être enregistré."
       setCashInState({ status: 'error', message })
     }
   }
 
-  function exportPeriod() {
-    downloadCsv(
-      'transactions-aout-2026.csv',
-      ['Référence', 'Date', 'Salarié', 'Montant (€)', 'État'],
-      transactions.map((t) => [t.reference, t.date, t.employee, t.amount.toFixed(2).replace('.', ','), t.status]),
-    )
+  function exportHistory() {
+    setExportError(null)
+    downloadPartnerTransactionsCsv('transactions.csv').catch((err: unknown) => {
+      setExportError(err instanceof ApiError ? err.message : "L'export n'a pas pu être généré.")
+    })
   }
 
   return (
@@ -110,14 +126,35 @@ export function EncaisserView() {
         <div className="flex flex-col gap-4 lg:order-1">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <span className="font-sans text-[1.75rem] font-bold text-blue-deep">Transactions reçues</span>
-            <Button variant="secondary" size="sm" onClick={exportPeriod}>
-              Exporter la période
+            <Button variant="secondary" size="sm" onClick={exportHistory} disabled={transactionsState.status !== 'ready'}>
+              Exporter l'historique
             </Button>
           </div>
-          <span className="font-serif text-[0.9375rem] text-slate">
-            Historique de démonstration — aucune route ne permet encore à un partenaire de relire ses encaissements réels.
-          </span>
-          <DataTable columns={TRANSACTION_COLUMNS} data={transactions} rowKey={(t) => t.reference} />
+
+          {exportError && (
+            <div className="font-serif border border-danger bg-danger-light p-4 text-sm text-danger">{exportError}</div>
+          )}
+
+          {transactionsState.status === 'loading' && (
+            <div className="border border-line bg-white p-8 text-center font-serif text-base text-slate">
+              Chargement de l'historique…
+            </div>
+          )}
+
+          {transactionsState.status === 'error' && (
+            <div className="border border-danger bg-danger-light p-8 text-center font-serif text-base text-danger">
+              {transactionsState.message}
+            </div>
+          )}
+
+          {transactionsState.status === 'ready' &&
+            (transactionsState.transactions.length > 0 ? (
+              <DataTable columns={TRANSACTION_COLUMNS} data={transactionsState.transactions} rowKey={(t) => t.reference} />
+            ) : (
+              <div className="border border-line bg-white p-8 text-center font-serif text-base text-slate">
+                Aucun encaissement pour le moment.
+              </div>
+            ))}
         </div>
       </div>
 

@@ -10,7 +10,7 @@ import { beneficiaryColumns } from './columns'
 import type { CreditState } from './columns'
 import { formatEuros } from '../../lib/format'
 import { AMOUNT_TIERS } from './mockData'
-import { creditEmployee, fetchApprovedEmployees, fetchCompanies } from '../../api/admin'
+import { creditEmployee, fetchApprovedEmployees, fetchCompanies, fetchEmployeeBalance } from '../../api/admin'
 import { ApiError } from '../../api/client'
 import type { Beneficiary } from './types'
 
@@ -30,12 +30,14 @@ export function TopUpsView() {
   const [employerPickerOpen, setEmployerPickerOpen] = useState(false)
   const [amount, setAmount] = useState(150)
   const [creditStates, setCreditStates] = useState<Record<string, CreditState>>({})
+  const [balances, setBalances] = useState<Record<string, number>>({})
 
   async function credit(beneficiary: Beneficiary) {
     setCreditStates((prev) => ({ ...prev, [beneficiary.id]: { status: 'loading' } }))
     try {
-      await creditEmployee(beneficiary.id, amount * 100)
+      const result = await creditEmployee(beneficiary.id, amount * 100)
       setCreditStates((prev) => ({ ...prev, [beneficiary.id]: { status: 'done', amountCents: amount * 100 } }))
+      setBalances((prev) => ({ ...prev, [beneficiary.id]: result.balanceCents }))
     } catch (err) {
       const message = err instanceof ApiError ? err.message : "Le crédit n'a pas pu être enregistré."
       setCreditStates((prev) => ({ ...prev, [beneficiary.id]: { status: 'error', message } }))
@@ -48,6 +50,12 @@ export function TopUpsView() {
         const employers = companies.map((c) => ({ id: c.id, name: c.companyName }))
         setLoadingState({ status: 'ready', employers, beneficiaries })
         setEmployerId((prev) => prev ?? employers[0]?.id ?? null)
+
+        Promise.all(beneficiaries.map((b) => fetchEmployeeBalance(b.id).then((balanceCents) => [b.id, balanceCents] as const)))
+          .then((entries) => setBalances(Object.fromEntries(entries)))
+          .catch(() => {
+            // Solde secondaire à l'affichage : une erreur ici n'empêche pas de créditer.
+          })
       })
       .catch((err: unknown) => {
         const message = err instanceof ApiError ? err.message : "Les employeurs n'ont pas pu être chargés."
@@ -149,7 +157,7 @@ export function TopUpsView() {
               </div>
             ) : (
               <DataTable
-                columns={beneficiaryColumns(amount, creditStates, credit)}
+                columns={beneficiaryColumns(amount, creditStates, balances, credit)}
                 data={beneficiaries}
                 rowKey={(b) => b.id}
               />

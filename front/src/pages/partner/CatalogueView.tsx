@@ -38,7 +38,7 @@ export function CatalogueView() {
     return catalog.filter(
       (p) =>
         (sector === ALL_SECTORS || p.sector === sector) &&
-        (query === '' || p.name.toLowerCase().includes(query) || p.city.toLowerCase().includes(query)),
+        (query === '' || p.name.toLowerCase().includes(query) || p.region.toLowerCase().includes(query)),
     )
   }, [catalog, sector, search])
 
@@ -61,9 +61,9 @@ export function CatalogueView() {
         subtitle={`${results.length} partenaire(s) référencé(s). Consultation seule.`}
         action={
           <Input
-            label="Rechercher un partenaire ou une commune"
+            label="Rechercher un partenaire ou une région"
             hideLabel
-            placeholder="Rechercher un partenaire, une commune"
+            placeholder="Rechercher un partenaire, une région"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full sm:w-[22.5rem]"

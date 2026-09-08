@@ -6,6 +6,7 @@ import { pageParams, paginate } from "../lib/pagination";
 import { badRequest, conflict, notFound, unprocessable } from "../lib/http-error";
 import {
     AlreadyInStatusError,
+    EMPLOYEES_PAGE_SIZE,
     EmployeeNotFoundError,
     listEmployees as listEmployeesForReview,
     listPartners as listPartnersForReview,
@@ -60,12 +61,13 @@ export async function listEmployees(req: Request, res: Response, next: NextFunct
     if (companyId !== undefined && (typeof companyId !== "string" || !UUID_RE.test(companyId))) {
         return next(badRequest("companyId doit être un identifiant valide"));
     }
+    const { page } = pageParams(req.query);
     try {
         const filter: { status?: "pending" | "approved" | "rejected"; companyId?: string } = {};
         if (status !== undefined) filter.status = status as "pending" | "approved" | "rejected";
         if (companyId !== undefined) filter.companyId = companyId as string;
-        const employees = await listEmployeesForReview(filter);
-        res.json(employees);
+        const { data, total } = await listEmployeesForReview(filter, page);
+        res.json({ data, total, page, limit: EMPLOYEES_PAGE_SIZE });
     } catch (err) {
         next(err);
     }

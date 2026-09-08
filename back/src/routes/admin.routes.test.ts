@@ -69,9 +69,61 @@ test("GET /admin/employees?status=pending — liste les salariés en attente, to
     const res = await agent.get(`${EMPLOYEES}?status=pending`);
 
     assert.equal(res.status, 200);
-    assert.equal(res.body.length, 2);
-    const emails = res.body.map((e: { email: string }) => e.email).sort();
+    assert.equal(res.body.total, 2);
+    assert.equal(res.body.data.length, 2);
+    const emails = res.body.data.map((e: { email: string }) => e.email).sort();
     assert.deepEqual(emails, ["pending-a@example.test", "pending-b@example.test"]);
+});
+
+test("GET /admin/employees — sans status, renvoie tous les salariés quel que soit leur statut", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    await makeEmployee({ email: "pending@example.test", employeeStatus: "pending" });
+    await makeEmployee({ email: "approved@example.test", employeeStatus: "approved" });
+    await makeEmployee({ email: "rejected@example.test", employeeStatus: "rejected" });
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.get(EMPLOYEES);
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.total, 3);
+    assert.equal(res.body.data.length, 3);
+});
+
+test("GET /admin/employees — pagination : 10 par page, page 2 renvoie le reste", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    for (let i = 0; i < 12; i++) {
+        await makeEmployee({ email: `salarie-${i}@example.test`, employeeStatus: "pending" });
+    }
+
+    const agent = await loginAs(admin.email, admin.password);
+
+    const page1 = await agent.get(`${EMPLOYEES}?status=pending&page=1`);
+    assert.equal(page1.status, 200);
+    assert.equal(page1.body.total, 12);
+    assert.equal(page1.body.page, 1);
+    assert.equal(page1.body.limit, 10);
+    assert.equal(page1.body.data.length, 10);
+
+    const page2 = await agent.get(`${EMPLOYEES}?status=pending&page=2`);
+    assert.equal(page2.status, 200);
+    assert.equal(page2.body.total, 12);
+    assert.equal(page2.body.page, 2);
+    assert.equal(page2.body.data.length, 2);
+
+    const idsPage1 = page1.body.data.map((e: { id: string }) => e.id);
+    const idsPage2 = page2.body.data.map((e: { id: string }) => e.id);
+    assert.equal(idsPage1.filter((id: string) => idsPage2.includes(id)).length, 0);
+});
+
+test("GET /admin/employees — page absente → page 1 par défaut", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    await makeEmployee({ email: "salarie@example.test", employeeStatus: "pending" });
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.get(`${EMPLOYEES}?status=pending`);
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.page, 1);
 });
 
 test("POST /admin/employees/:id/approve — fait passer le salarié en approved", async () => {

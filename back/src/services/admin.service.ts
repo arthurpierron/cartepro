@@ -22,7 +22,13 @@ export interface ListEmployeesFilter {
     companyId?: string;
 }
 
-export async function listEmployees(filter: ListEmployeesFilter = {}): Promise<EmployeeForReview[]> {
+/** Une page = 10 salariés (fixe, pas configurable par l'appelant). */
+export const EMPLOYEES_PAGE_SIZE = 10;
+
+export async function listEmployees(
+    filter: ListEmployeesFilter = {},
+    page = 1,
+): Promise<{ data: EmployeeForReview[]; total: number }> {
     const conditions: string[] = [];
     const params: string[] = [];
     if (filter.status) {
@@ -35,6 +41,18 @@ export async function listEmployees(filter: ListEmployeesFilter = {}): Promise<E
     }
     const where = conditions.length > 0 ? `where ${conditions.join(" and ")}` : "";
 
+    const { rows: countRows } = await db.query(
+        `select count(*)::int as total
+         from employees e
+         join users u on u.id = e.user_id
+         join companies c on c.company_id = e.employer_id
+         ${where}`,
+        params,
+    );
+    const total = countRows[0].total;
+
+    const offset = (page - 1) * EMPLOYEES_PAGE_SIZE;
+    const dataParams = [...params, EMPLOYEES_PAGE_SIZE, offset];
     const { rows } = await db.query(
         `select u.id, u.email, e.first_name, e.last_name, e.employee_status,
                 c.company_id, c.company_name
@@ -42,18 +60,23 @@ export async function listEmployees(filter: ListEmployeesFilter = {}): Promise<E
          join users u on u.id = e.user_id
          join companies c on c.company_id = e.employer_id
          ${where}
-         order by u.created_at`,
-        params,
+         order by u.created_at
+         limit $${dataParams.length - 1} offset $${dataParams.length}`,
+        dataParams,
     );
-    return rows.map((r) => ({
-        id: r.id,
-        email: r.email,
-        firstName: r.first_name,
-        lastName: r.last_name,
-        status: r.employee_status,
-        companyId: r.company_id,
-        companyName: r.company_name,
-    }));
+
+    return {
+        total,
+        data: rows.map((r) => ({
+            id: r.id,
+            email: r.email,
+            firstName: r.first_name,
+            lastName: r.last_name,
+            status: r.employee_status,
+            companyId: r.company_id,
+            companyName: r.company_name,
+        })),
+    };
 }
 
 export class EmployeeNotFoundError extends Error {}

@@ -13,12 +13,93 @@ const COMPANIES = "/api/v1/admin/companies";
 const EMPLOYEES = "/api/v1/admin/employees";
 const PARTNERS = "/api/v1/admin/partners";
 const USERS = "/api/v1/admin/users";
+const STATS = "/api/v1/admin/stats";
 
 async function loginAs(email: string, password: string) {
     const agent = request.agent(app);
     await agent.post(LOGIN).send({ email, password });
     return agent;
 }
+
+test("GET /admin/stats — sans session → 401", async () => {
+    const res = await request(app).get(`${STATS}?periode=mois`);
+    assert.equal(res.status, 401);
+});
+
+test("GET /admin/stats — periode invalide → 400", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const agent = await loginAs(admin.email, admin.password);
+
+    const res = await agent.get(`${STATS}?periode=semaine`);
+    assert.equal(res.status, 400);
+});
+
+test("GET /admin/stats?periode=mois — crédits donnés/consommés du mois, ignore le hors-période", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const employee = await makeEmployee({ email: "employee@example.test", employeeStatus: "approved" });
+    const partner = await makePartner({ email: "partner@example.test", partnerStatus: "approved" });
+
+    // abondement ce mois-ci (credit)
+    await db.query(
+        `insert into transactions (employee_id, amount_cents, type, created_at)
+         values ($1, 5000, 'credit', now())`,
+        [employee.id],
+    );
+    // encaissement ce mois-ci (debit)
+    await db.query(
+        `insert into transactions (employee_id, partner_id, amount_cents, type, created_at)
+         values ($1, $2, 1200, 'debit', now())`,
+        [employee.id, partner.id],
+    );
+    // les deux, mais hors période (mois dernier) — ne doivent pas compter
+    await db.query(
+        `insert into transactions (employee_id, amount_cents, type, created_at)
+         values ($1, 99999, 'credit', now() - interval '2 months')`,
+        [employee.id],
+    );
+    await db.query(
+        `insert into transactions (employee_id, partner_id, amount_cents, type, created_at)
+         values ($1, $2, 88888, 'debit', now() - interval '2 months')`,
+        [employee.id, partner.id],
+    );
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.get(`${STATS}?periode=mois`);
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.periode, "mois");
+    assert.equal(res.body.creditsGivenCents, 5000);
+    assert.equal(res.body.creditsConsumedCents, 1200);
+});
+
+test("GET /admin/stats — partnersTotal ne compte que les partenaires agréés, employeesTotal les compte tous, sans filtre de période", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    await makePartner({ email: "approved1@example.test", partnerStatus: "approved" });
+    await makePartner({ email: "approved2@example.test", partnerStatus: "approved" });
+    await makePartner({ email: "pending@example.test", partnerStatus: "pending" });
+    await makeEmployee({ email: "pending-emp@example.test", employeeStatus: "pending" });
+    await makeEmployee({ email: "approved-emp@example.test", employeeStatus: "approved" });
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.get(`${STATS}?periode=annee`);
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.partnersTotal, 2);
+    assert.equal(res.body.employeesTotal, 2);
+});
+
+test("GET /admin/stats?periode=trimestre — 200, réponse bien formée", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const agent = await loginAs(admin.email, admin.password);
+
+    const res = await agent.get(`${STATS}?periode=trimestre`);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.periode, "trimestre");
+    assert.equal(res.body.creditsGivenCents, 0);
+    assert.equal(res.body.creditsConsumedCents, 0);
+    assert.equal(res.body.partnersTotal, 0);
+    assert.equal(res.body.employeesTotal, 0);
+});
 
 test("POST /admin/companies — sans session → 401", async () => {
     const res = await request(app).post(COMPANIES).send({ siren: "812456789", companyName: "ACME" });
@@ -159,6 +240,57 @@ test("GET /admin/companies/:id/employees — entreprise sans salarié → liste 
     assert.equal(res.status, 200);
     assert.deepEqual(res.body.data, []);
     assert.equal(res.body.total, 0);
+});
+
+test("GET /admin/employees/:id — sans session → 401", async () => {
+    const employee = await makeEmployee();
+    const res = await request(app).get(`${EMPLOYEES}/${employee.id}`);
+    assert.equal(res.status, 401);
+});
+
+test("GET /admin/employees/:id — fiche complète du salarié", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const company = await makeCompany({ siren: "812456789", companyName: "ACME Corp" });
+    const employee = await makeEmployee({
+        email: "employee@example.test",
+        firstName: "Jean",
+        lastName: "Dupont",
+        employerId: company.id,
+        employeeStatus: "approved",
+    });
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.get(`${EMPLOYEES}/${employee.id}`);
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, {
+        id: employee.id,
+        email: "employee@example.test",
+        firstName: "Jean",
+        lastName: "Dupont",
+        status: "approved",
+        companyId: company.id,
+        companyName: "ACME Corp",
+        companySiren: "812456789",
+        createdAt: res.body.createdAt,
+    });
+    assert.ok(res.body.createdAt);
+});
+
+test("GET /admin/employees/:id — id malformé → 400", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const agent = await loginAs(admin.email, admin.password);
+
+    const res = await agent.get(`${EMPLOYEES}/not-a-uuid`);
+    assert.equal(res.status, 400);
+});
+
+test("GET /admin/employees/:id — inconnu → 404", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const agent = await loginAs(admin.email, admin.password);
+
+    const res = await agent.get(`${EMPLOYEES}/00000000-0000-0000-0000-000000000000`);
+    assert.equal(res.status, 404);
 });
 
 test("GET /admin/employees?status=pending — liste les salariés en attente, toutes entreprises confondues", async () => {
@@ -309,6 +441,61 @@ test("POST /admin/employees/:id/credit — montant invalide → 400", async () =
 test("GET /admin/partners — sans session → 401", async () => {
     const res = await request(app).get(PARTNERS);
     assert.equal(res.status, 401);
+});
+
+test("GET /admin/partners/:id — sans session → 401", async () => {
+    const partner = await makePartner();
+    const res = await request(app).get(`${PARTNERS}/${partner.id}`);
+    assert.equal(res.status, 401);
+});
+
+test("GET /admin/partners/:id — fiche complète du partenaire", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const partner = await makePartner({
+        email: "partner@example.test",
+        companyName: "Boulangerie Vasseur",
+        companyDescription: "Pains et viennoiseries artisanales.",
+        location: "Auvergne-Rhône-Alpes",
+        siren: "812456789",
+        socialPurpose: "Boulangerie-pâtisserie.",
+        category: "Alimentation",
+        partnerStatus: "approved",
+    });
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.get(`${PARTNERS}/${partner.id}`);
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, {
+        id: partner.id,
+        email: "partner@example.test",
+        companyName: "Boulangerie Vasseur",
+        companyTag: null,
+        companyDescription: "Pains et viennoiseries artisanales.",
+        location: "Auvergne-Rhône-Alpes",
+        siren: "812456789",
+        socialPurpose: "Boulangerie-pâtisserie.",
+        category: "Alimentation",
+        status: "approved",
+        createdAt: res.body.createdAt,
+    });
+    assert.ok(res.body.createdAt);
+});
+
+test("GET /admin/partners/:id — id malformé → 400", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const agent = await loginAs(admin.email, admin.password);
+
+    const res = await agent.get(`${PARTNERS}/not-a-uuid`);
+    assert.equal(res.status, 400);
+});
+
+test("GET /admin/partners/:id — inconnu → 404", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const agent = await loginAs(admin.email, admin.password);
+
+    const res = await agent.get(`${PARTNERS}/00000000-0000-0000-0000-000000000000`);
+    assert.equal(res.status, 404);
 });
 
 test("GET /admin/partners?status=pending — liste les demandes en attente avec SIREN et objet social", async () => {

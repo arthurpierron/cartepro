@@ -338,3 +338,85 @@ async function chargeEmployeeByJti(
         client.release();
     }
 }
+
+export type StatsPeriod = "mois" | "trimestre" | "annee";
+
+export interface TransactionStats {
+    periode: StatsPeriod;
+    from: string;
+    to: string;
+    totalCents: number;
+    count: number;
+}
+
+/** Bornes [from, to) de la période EN COURS, en UTC — "à jour" à la seconde
+ * où l'endpoint est appelé, jamais une période passée arbitraire. */
+function periodBounds(period: StatsPeriod, now: Date): { from: Date; to: Date } {
+    const y = now.getUTCFullYear();
+    const m = now.getUTCMonth();
+
+    if (period === "mois") {
+        return { from: new Date(Date.UTC(y, m, 1)), to: new Date(Date.UTC(y, m + 1, 1)) };
+    }
+    if (period === "trimestre") {
+        const quarterStart = Math.floor(m / 3) * 3;
+        return { from: new Date(Date.UTC(y, quarterStart, 1)), to: new Date(Date.UTC(y, quarterStart + 3, 1)) };
+    }
+    return { from: new Date(Date.UTC(y, 0, 1)), to: new Date(Date.UTC(y + 1, 0, 1)) };
+}
+
+/**
+ * Chiffres clés pour le dashboard partenaire : montant encaissé (débits
+ * uniquement — c'est le seul type de transaction qui porte un partner_id)
+ * et nombre d'encaissements, sur la période calendaire en cours, pour CE
+ * partenaire uniquement.
+ */
+export async function getTransactionStats(partnerId: string, period: StatsPeriod): Promise<TransactionStats> {
+    const { from, to } = periodBounds(period, new Date());
+    const { rows } = await db.query(
+        `select coalesce(sum(amount_cents), 0)::bigint as total, count(*)::int as count
+         from transactions
+         where type = 'debit' and partner_id = $1 and created_at >= $2 and created_at < $3`,
+        [partnerId, from, to],
+    );
+    return {
+        periode: period,
+        from: from.toISOString(),
+        to: to.toISOString(),
+        totalCents: Number(rows[0].total),
+        count: rows[0].count,
+    };
+}
+
+export interface AdminTransactionStats {
+    periode: StatsPeriod;
+    from: string;
+    to: string;
+    creditsGivenCents: number;
+    creditsConsumedCents: number;
+}
+
+/**
+ * Dashboard admin, volet transactions : crédits donnés (abondements admin →
+ * salariés) et crédits consommés (dépenses salariés chez les partenaires),
+ * sur la période calendaire en cours, plateforme entière (pas un salarié ou
+ * un partenaire en particulier — cf. getTransactionStats pour ce cas-là).
+ */
+export async function getAdminTransactionStats(period: StatsPeriod): Promise<AdminTransactionStats> {
+    const { from, to } = periodBounds(period, new Date());
+    const { rows } = await db.query(
+        `select
+            coalesce(sum(amount_cents) filter (where type = 'credit'), 0)::bigint as credits_given,
+            coalesce(sum(amount_cents) filter (where type = 'debit'), 0)::bigint as credits_consumed
+         from transactions
+         where created_at >= $1 and created_at < $2`,
+        [from, to],
+    );
+    return {
+        periode: period,
+        from: from.toISOString(),
+        to: to.toISOString(),
+        creditsGivenCents: Number(rows[0].credits_given),
+        creditsConsumedCents: Number(rows[0].credits_consumed),
+    };
+}

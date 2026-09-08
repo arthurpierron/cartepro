@@ -9,6 +9,9 @@ import {
     COMPANY_EMPLOYEES_PAGE_SIZE,
     EMPLOYEES_PAGE_SIZE,
     EmployeeNotFoundError,
+    getEmployeeDetail,
+    getNetworkCounts,
+    getPartnerDetail,
     listCompanyEmployees,
     listEmployees as listEmployeesForReview,
     listPartners as listPartnersForReview,
@@ -26,11 +29,14 @@ import {
     creditEmployee,
     EmployeeNotApprovedError,
     EmployeeNotFoundError as TransactionEmployeeNotFoundError,
+    getAdminTransactionStats,
+    type StatsPeriod,
 } from "../services/transaction.service";
 
 const SIREN_RE = /^\d{9}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const VALID_STATUSES = ["pending", "approved", "rejected"];
+const VALID_PERIODS = ["mois", "trimestre", "annee"];
 
 function pgErrorCode(err: unknown): string | undefined {
     return typeof err === "object" && err !== null && "code" in err ? (err as { code: string }).code : undefined;
@@ -51,6 +57,24 @@ export async function postCompany(req: Request, res: Response, next: NextFunctio
         if (pgErrorCode(err) === "23505") {
             return next(conflict("Une entreprise existe déjà avec ce SIREN"));
         }
+        next(err);
+    }
+}
+
+/** Dashboard admin : crédits donnés/consommés sur la période + effectifs
+ * réseau (partenaires agréés, salariés créés — jamais filtrés par période). */
+export async function getStats(req: Request, res: Response, next: NextFunction) {
+    const periode = req.query.periode;
+    if (typeof periode !== "string" || !VALID_PERIODS.includes(periode)) {
+        return next(badRequest("periode doit être mois, trimestre ou annee"));
+    }
+    try {
+        const [txStats, counts] = await Promise.all([
+            getAdminTransactionStats(periode as StatsPeriod),
+            getNetworkCounts(),
+        ]);
+        res.json({ ...txStats, ...counts });
+    } catch (err) {
         next(err);
     }
 }
@@ -103,6 +127,21 @@ export async function listEmployees(req: Request, res: Response, next: NextFunct
     }
 }
 
+export async function getEmployee(req: Request, res: Response, next: NextFunction) {
+    const id = req.params.id as string;
+    if (!UUID_RE.test(id)) {
+        return next(badRequest("id doit être un identifiant valide"));
+    }
+    try {
+        res.json(await getEmployeeDetail(id));
+    } catch (err) {
+        if (err instanceof EmployeeNotFoundError) {
+            return next(notFound("Aucun salarié trouvé"));
+        }
+        next(err);
+    }
+}
+
 async function decideEmployee(
     req: Request,
     res: Response,
@@ -140,6 +179,21 @@ export async function listPartners(req: Request, res: Response, next: NextFuncti
         const partners = await listPartnersForReview(filter);
         res.json(partners);
     } catch (err) {
+        next(err);
+    }
+}
+
+export async function getPartner(req: Request, res: Response, next: NextFunction) {
+    const id = req.params.id as string;
+    if (!UUID_RE.test(id)) {
+        return next(badRequest("id doit être un identifiant valide"));
+    }
+    try {
+        res.json(await getPartnerDetail(id));
+    } catch (err) {
+        if (err instanceof PartnerNotFoundError) {
+            return next(notFound("Aucun partenaire trouvé"));
+        }
         next(err);
     }
 }

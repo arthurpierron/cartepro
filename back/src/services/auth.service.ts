@@ -217,3 +217,34 @@ export async function registerPartner(input: RegisterPartnerInput, ip?: string):
         client.release();
     }
 }
+
+/** Le salarié ne peut modifier que son email — pas son nom/prénom (fixés à
+ * l'inscription, changement de nom d'état civil rare et à traiter par
+ * l'admin, cf. PATCH /admin/employees/:id) ni son rattachement entreprise. */
+export async function updateEmployeeEmail(userId: string, email: string, ip?: string): Promise<PublicUserWithProfile> {
+    const client = await db.connect();
+    try {
+        await client.query("begin");
+        await client.query("update users set email = $1 where id = $2", [email, userId]);
+        await recordAuditLog(
+            {
+                actorId: userId,
+                actorRole: "employee",
+                action: "account.update",
+                targetType: "user",
+                targetId: userId,
+                payload: { email },
+                ...(ip !== undefined ? { ip } : {}),
+            },
+            client,
+        );
+        await client.query("commit");
+    } catch (err) {
+        await client.query("rollback");
+        throw err;
+    } finally {
+        client.release();
+    }
+
+    return (await findUserById(userId))!;
+}

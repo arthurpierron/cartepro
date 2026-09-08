@@ -13,12 +13,77 @@ const LOGIN = "/api/v1/auth/login";
 const QR_CODE = "/api/v1/employees/me/qr-code";
 const BALANCE = "/api/v1/employees/me/balance";
 const TRANSACTIONS = "/api/v1/employees/me/transactions";
+const ME = "/api/v1/employees/me";
 
 async function loginAs(email: string, password: string) {
     const agent = request.agent(app);
     await agent.post(LOGIN).send({ email, password });
     return agent;
 }
+
+test("PATCH /employees/me — sans session → 401", async () => {
+    const res = await request(app).patch(ME).send({ email: "new@example.test" });
+    assert.equal(res.status, 401);
+});
+
+test("PATCH /employees/me — met à jour l'email, journalise", async () => {
+    const employee = await makeEmployee({
+        email: "old@example.test",
+        password: "passphrase-employee",
+        employeeStatus: "approved",
+    });
+    const agent = await loginAs(employee.email, employee.password);
+
+    const res = await agent.patch(ME).send({ email: "new@example.test" });
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.email, "new@example.test");
+
+    const check = await agent.get("/api/v1/auth/me");
+    assert.equal(check.body.email, "new@example.test");
+
+    const { rows } = await db.query(
+        "select actor_id, actor_role, action, payload from audit_log where actor_id = $1",
+        [employee.id],
+    );
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].actor_role, "employee");
+    assert.equal(rows[0].action, "account.update");
+    assert.equal(rows[0].payload.email, "new@example.test");
+});
+
+test("PATCH /employees/me — email invalide → 400", async () => {
+    const employee = await makeEmployee({ password: "passphrase-employee", employeeStatus: "approved" });
+    const agent = await loginAs(employee.email, employee.password);
+
+    const res = await agent.patch(ME).send({ email: "pas-un-email" });
+    assert.equal(res.status, 400);
+});
+
+test("PATCH /employees/me — tente de modifier firstName → 400", async () => {
+    const employee = await makeEmployee({ password: "passphrase-employee", employeeStatus: "approved" });
+    const agent = await loginAs(employee.email, employee.password);
+
+    const res = await agent.patch(ME).send({ email: "ok@example.test", firstName: "Autre" });
+    assert.equal(res.status, 400);
+});
+
+test("PATCH /employees/me — email déjà utilisé par un autre compte → 409", async () => {
+    await makeEmployee({ email: "prise@example.test" });
+    const employee = await makeEmployee({ password: "passphrase-employee", employeeStatus: "approved" });
+    const agent = await loginAs(employee.email, employee.password);
+
+    const res = await agent.patch(ME).send({ email: "prise@example.test" });
+    assert.equal(res.status, 409);
+});
+
+test("PATCH /employees/me — connecté en tant que partenaire → 403", async () => {
+    const partner = await makePartner({ password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.patch(ME).send({ email: "ok@example.test" });
+    assert.equal(res.status, 403);
+});
 
 test("POST /me/qr-code — sans session → 401", async () => {
     const res = await request(app).post(QR_CODE);

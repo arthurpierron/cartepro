@@ -3,6 +3,7 @@
 
 import type { NextFunction, Request, Response } from "express";
 import { generateEmployeeQr } from "../services/qr.service";
+import { updateEmployeeEmail } from "../services/auth.service";
 import {
     EmployeeNotFoundError,
     getEmployeeBalance,
@@ -10,12 +11,39 @@ import {
     listEmployeeTransactions,
 } from "../services/transaction.service";
 import { pageParams, paginate } from "../lib/pagination";
-import { notFound } from "../lib/http-error";
+import { badRequest, conflict, notFound } from "../lib/http-error";
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function pgErrorCode(err: unknown): string | undefined {
+    return typeof err === "object" && err !== null && "code" in err ? (err as { code: string }).code : undefined;
+}
 
 export async function generateQrCode(req: Request, res: Response) {
     const employeeId = req.session.userId!;
     const qr = await generateEmployeeQr(employeeId);
     res.json(qr);
+}
+
+/** Seul l'email est modifiable par le salarié lui-même — cf.
+ * updateEmployeeEmail (nom/prénom/entreprise restent côté admin). */
+export async function updateMe(req: Request, res: Response, next: NextFunction) {
+    const body = req.body ?? {};
+    if ("firstName" in body || "lastName" in body || "employerId" in body) {
+        return next(badRequest("seul l'email est modifiable"));
+    }
+    if (typeof body.email !== "string" || !EMAIL_RE.test(body.email)) {
+        return next(badRequest("email invalide"));
+    }
+    try {
+        const user = await updateEmployeeEmail(req.session.userId!, body.email, req.ip);
+        res.json(user);
+    } catch (err) {
+        if (pgErrorCode(err) === "23505") {
+            return next(conflict("Un compte existe déjà avec cet email"));
+        }
+        next(err);
+    }
 }
 
 export async function getBalance(req: Request, res: Response, next: NextFunction) {

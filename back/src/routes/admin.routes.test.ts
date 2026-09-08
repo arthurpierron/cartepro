@@ -405,6 +405,19 @@ test("POST /admin/partners/:id/reject — rejette et journalise la décision", a
     assert.equal(rows[0].partners_status, "rejected");
 });
 
+test("GET /admin/partners?status=rejected — expose le motif du refus", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const partner = await makePartner({ email: "partner@example.test" });
+
+    const agent = await loginAs(admin.email, admin.password);
+    await agent.post(`${PARTNERS}/${partner.id}/reject`).send({ motif: "SIREN introuvable au registre." });
+
+    const res = await agent.get(`${PARTNERS}?status=rejected`);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.length, 1);
+    assert.equal(res.body[0].rejectionReason, "SIREN introuvable au registre.");
+});
+
 test("POST /admin/partners/:id/approve — connecté en tant que salarié → 403", async () => {
     const employee = await makeEmployee({ email: "employee@example.test", password: "passphrase-employee", employeeStatus: "approved" });
     const partner = await makePartner({ email: "partner@example.test" });

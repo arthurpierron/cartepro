@@ -43,6 +43,7 @@ test("GET /partner/me — profil complet", async () => {
         email: "partner@example.test",
         password: "passphrase-partner",
         companyName: "Boulangerie Vasseur",
+        companyTag: "Chez Vasseur",
         location: "Auvergne-Rhône-Alpes",
         siren: "812456789",
         partnerStatus: "approved",
@@ -55,12 +56,23 @@ test("GET /partner/me — profil complet", async () => {
     assert.equal(res.status, 200);
     assert.deepEqual(res.body, {
         raisonSociale: "Boulangerie Vasseur",
+        nomCommercial: "Chez Vasseur",
         siren: "812456789",
         region: "Auvergne-Rhône-Alpes",
         secteur: "Restauration",
         courriel: "partner@example.test",
         etat: "approved",
     });
+});
+
+test("GET /partner/me — nomCommercial absent par défaut", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+
+    const agent = await loginAs(partner.email, partner.password);
+    const res = await agent.get(ME);
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.nomCommercial, null);
 });
 
 test("GET /partner/me — reflète le statut pending par défaut", async () => {

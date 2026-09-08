@@ -7,6 +7,7 @@ export type PartnerAgreementStatus = "pending" | "approved" | "rejected" | "arch
 
 export interface PartnerMeProfile {
     raisonSociale: string;
+    nomCommercial: string | null;
     siren: string;
     region: string;
     secteur: string;
@@ -16,7 +17,7 @@ export interface PartnerMeProfile {
 
 export async function getPartnerProfile(userId: string): Promise<PartnerMeProfile | null> {
     const { rows } = await db.query(
-        `select p.company_name, p.siren, p.location, p.category, u.email, p.partners_status
+        `select p.company_name, p.company_tag, p.siren, p.location, p.category, u.email, p.partners_status
          from partners p
          join users u on u.id = p.user_id
          where p.user_id = $1`,
@@ -27,6 +28,7 @@ export async function getPartnerProfile(userId: string): Promise<PartnerMeProfil
 
     return {
         raisonSociale: row.company_name,
+        nomCommercial: row.company_tag,
         siren: row.siren,
         region: row.location,
         secteur: row.category,

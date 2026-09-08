@@ -160,6 +160,7 @@ export interface PartnerForReview {
     socialPurpose: string;
     category: string;
     createdAt: string;
+    rejectionReason?: string;
     status: ApprovalStatus;
 }
 
@@ -179,7 +180,10 @@ export async function listPartners(filter: ListPartnersFilter = {}): Promise<Par
     const where = conditions.length > 0 ? `where ${conditions.join(" and ")}` : "";
 
     const { rows } = await db.query(
-        `select u.id, u.email, u.created_at, p.company_name, p.siren, p.social_purpose, p.category, p.partners_status
+        `select u.id, u.email, u.created_at, p.company_name, p.siren, p.social_purpose, p.category, p.partners_status,
+                (select pv.motif from partner_validations pv
+                 where pv.partner_id = p.user_id
+                 order by pv.decided_at desc limit 1) as motif
          from partners p
          join users u on u.id = p.user_id
          ${where}
@@ -193,6 +197,7 @@ export async function listPartners(filter: ListPartnersFilter = {}): Promise<Par
         siren: r.siren,
         category: r.category,
         createdAt: toIsoDate(r.created_at),
+        ...(r.motif !== null ? { rejectionReason: r.motif } : {}),
         socialPurpose: r.social_purpose,
         status: r.partners_status,
     }));

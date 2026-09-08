@@ -3,7 +3,7 @@ import { after, beforeEach, test } from "node:test";
 import request from "supertest";
 import app from "../app";
 import { db } from "../config/database";
-import { closeDb, makeEmployee, makeUser, resetDb } from "../test/helpers";
+import { closeDb, makeCompany, makeEmployee, makePartner, makeUser, resetDb } from "../test/helpers";
 
 after(closeDb);
 beforeEach(resetDb);
@@ -11,6 +11,153 @@ beforeEach(resetDb);
 const LOGIN = "/api/v1/auth/login";
 const ME = "/api/v1/auth/me";
 const LOGOUT = "/api/v1/auth/logout";
+const REGISTER = "/api/v1/auth/register";
+
+function validPartnerBody(overrides: Record<string, unknown> = {}) {
+    return {
+        role: "partner",
+        email: "nouveau-partenaire@example.test",
+        password: "passphrase-partenaire",
+        companyName: "Fromagerie Test",
+        companyDescription: "Fromagerie artisanale.",
+        location: "Bretagne",
+        siren: "812456789",
+        socialPurpose: "Commerce de détail.",
+        category: "Alimentation",
+        ...overrides,
+    };
+}
+
+test("POST /register — email invalide → 400", async () => {
+    const res = await request(app).post(REGISTER).send(validPartnerBody({ email: "pas-un-email" }));
+    assert.equal(res.status, 400);
+});
+
+test("POST /register — mot de passe trop court → 400", async () => {
+    const res = await request(app).post(REGISTER).send(validPartnerBody({ password: "court" }));
+    assert.equal(res.status, 400);
+});
+
+test("POST /register — role invalide → 400", async () => {
+    const res = await request(app).post(REGISTER).send(validPartnerBody({ role: "admin" }));
+    assert.equal(res.status, 400);
+});
+
+test("POST /register — salarié : prénom manquant → 400", async () => {
+    const company = await makeCompany();
+    const res = await request(app).post(REGISTER).send({
+        role: "employee",
+        email: "salarie@example.test",
+        password: "passphrase-salarie",
+        lastName: "Dupont",
+        companySiren: company.siren,
+    });
+    assert.equal(res.status, 400);
+});
+
+test("POST /register — salarié : companySiren mal formé → 400", async () => {
+    const res = await request(app).post(REGISTER).send({
+        role: "employee",
+        email: "salarie@example.test",
+        password: "passphrase-salarie",
+        firstName: "Jean",
+        lastName: "Dupont",
+        companySiren: "123",
+    });
+    assert.equal(res.status, 400);
+});
+
+test("POST /register — salarié : SIREN d'aucune entreprise connue → 400", async () => {
+    const res = await request(app).post(REGISTER).send({
+        role: "employee",
+        email: "salarie@example.test",
+        password: "passphrase-salarie",
+        firstName: "Jean",
+        lastName: "Dupont",
+        companySiren: "999999999",
+    });
+    assert.equal(res.status, 400);
+});
+
+test("POST /register — salarié : inscription réussie, rattachement pending, pas de session ouverte", async () => {
+    const company = await makeCompany({ companyName: "Employeur Test" });
+    const res = await request(app).post(REGISTER).send({
+        role: "employee",
+        email: "salarie@example.test",
+        password: "passphrase-salarie",
+        firstName: "Jean",
+        lastName: "Dupont",
+        companySiren: company.siren,
+    });
+
+    assert.equal(res.status, 201);
+    assert.equal(res.body.role, "employee");
+    assert.equal(res.body.employee.firstName, "Jean");
+    assert.equal(res.body.employee.status, "pending");
+    assert.equal(res.body.employee.company.companyName, "Employeur Test");
+    assert.equal(res.headers["set-cookie"], undefined);
+});
+
+test("POST /register — salarié : email déjà utilisé → 409", async () => {
+    await makeUser({ email: "salarie@example.test" });
+    const company = await makeCompany();
+
+    const res = await request(app).post(REGISTER).send({
+        role: "employee",
+        email: "salarie@example.test",
+        password: "passphrase-salarie",
+        firstName: "Jean",
+        lastName: "Dupont",
+        companySiren: company.siren,
+    });
+    assert.equal(res.status, 409);
+});
+
+test("POST /register — partenaire : champ requis manquant → 400", async () => {
+    const res = await request(app).post(REGISTER).send(validPartnerBody({ companyDescription: undefined }));
+    assert.equal(res.status, 400);
+});
+
+test("POST /register — partenaire : siren mal formé → 400", async () => {
+    const res = await request(app).post(REGISTER).send(validPartnerBody({ siren: "abc" }));
+    assert.equal(res.status, 400);
+});
+
+test("POST /register — partenaire : région invalide → 400", async () => {
+    const res = await request(app).post(REGISTER).send(validPartnerBody({ location: "Paris" }));
+    assert.equal(res.status, 400);
+});
+
+test("POST /register — partenaire : catégorie invalide → 400", async () => {
+    const res = await request(app).post(REGISTER).send(validPartnerBody({ category: "Autre" }));
+    assert.equal(res.status, 400);
+});
+
+test("POST /register — partenaire : inscription réussie, statut pending, pas de session ouverte", async () => {
+    const res = await request(app).post(REGISTER).send(validPartnerBody());
+
+    assert.equal(res.status, 201);
+    assert.equal(res.body.role, "partner");
+    assert.equal(res.body.partner.status, "pending");
+    assert.equal(res.body.partner.companyName, "Fromagerie Test");
+    assert.equal(res.headers["set-cookie"], undefined);
+});
+
+test("POST /register — partenaire : email déjà utilisé → 409", async () => {
+    await makePartner({ email: "nouveau-partenaire@example.test" });
+
+    const res = await request(app).post(REGISTER).send(validPartnerBody({ siren: "999888777" }));
+    assert.equal(res.status, 409);
+    assert.match(res.body.error, /email/);
+});
+
+test("POST /register — partenaire : SIREN déjà utilisé → 409, message distinct", async () => {
+    await makePartner({ siren: "812456789" });
+
+    const res = await request(app).post(REGISTER).send(validPartnerBody({ email: "autre@example.test" }));
+    assert.equal(res.status, 409);
+    assert.match(res.body.error, /SIREN/);
+});
 
 test("POST /login — identifiants valides ouvre la session", async () => {
     const user = await makeUser({ email: "alice@example.test", password: "passphrase-alice" });

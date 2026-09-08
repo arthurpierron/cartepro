@@ -4,7 +4,7 @@ import request from "supertest";
 import app from "../app";
 import { creditEmployee } from "../services/transaction.service";
 import { generateEmployeeQr } from "../services/qr.service";
-import { closeDb, makeAdmin, makeCategory, makeEmployee, makePartner, resetDb } from "../test/helpers";
+import { closeDb, makeAdmin, makeEmployee, makePartner, resetDb } from "../test/helpers";
 
 after(closeDb);
 beforeEach(resetDb);
@@ -12,6 +12,7 @@ beforeEach(resetDb);
 const LOGIN = "/api/v1/auth/login";
 const ME = "/api/v1/partner/me";
 const CASHOUT = "/api/v1/partner/cashout";
+const EXPORT_CSV = "/api/v1/partner/transactions.csv";
 
 async function loginAs(email: string, password: string) {
     const agent = request.agent(app);
@@ -36,20 +37,15 @@ test("GET /partner/me — connecté en tant que salarié → 403", async () => {
     assert.equal(res.status, 403);
 });
 
-test("GET /partner/me — profil complet, secteur et dates au format ISO", async () => {
-    const restauration = await makeCategory("Restauration");
+test("GET /partner/me — profil complet", async () => {
     const partner = await makePartner({
         email: "partner@example.test",
         password: "passphrase-partner",
         companyName: "Boulangerie Vasseur",
-        companyLocation: "24 rue Paul Bert, 69003 Lyon",
+        location: "Auvergne-Rhône-Alpes",
         siren: "812456789",
         partnerStatus: "approved",
-        categoryId: restauration.id,
-        iban: "FR7630004008280001234567890",
-        agreedAt: "2025-03-14",
-        renewalAt: "2027-03-14",
-        dossierRef: "PA-2025-04412",
+        category: "Restauration",
     });
 
     const agent = await loginAs(partner.email, partner.password);
@@ -59,34 +55,21 @@ test("GET /partner/me — profil complet, secteur et dates au format ISO", async
     assert.deepEqual(res.body, {
         raisonSociale: "Boulangerie Vasseur",
         siren: "812456789",
-        adresse: "24 rue Paul Bert, 69003 Lyon",
+        region: "Auvergne-Rhône-Alpes",
         secteur: "Restauration",
-        iban: "FR7630004008280001234567890",
         courriel: "partner@example.test",
-        agrement: {
-            etat: "approved",
-            delivreLe: "2025-03-14",
-            renouvellementLe: "2027-03-14",
-            referenceDossier: "PA-2025-04412",
-        },
+        etat: "approved",
     });
 });
 
-test("GET /partner/me — champs optionnels à null pour un partenaire pré-existant incomplet", async () => {
+test("GET /partner/me — reflète le statut pending par défaut", async () => {
     const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
 
     const agent = await loginAs(partner.email, partner.password);
     const res = await agent.get(ME);
 
     assert.equal(res.status, 200);
-    assert.equal(res.body.secteur, null);
-    assert.equal(res.body.iban, null);
-    assert.deepEqual(res.body.agrement, {
-        etat: "pending",
-        delivreLe: null,
-        renouvellementLe: null,
-        referenceDossier: null,
-    });
+    assert.equal(res.body.etat, "pending");
 });
 
 test("POST /partner/cashout — sans session → 401", async () => {
@@ -158,4 +141,76 @@ test("POST /partner/cashout — solde insuffisant → 422", async () => {
     const res = await agent.post(CASHOUT).send({ qrToken: qr.token, amountCents: 5000 });
 
     assert.equal(res.status, 422);
+});
+
+test("GET /partner/transactions.csv — sans session → 401", async () => {
+    const res = await request(app).get(EXPORT_CSV);
+    assert.equal(res.status, 401);
+});
+
+test("GET /partner/transactions.csv — juste l'en-tête sans transaction", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.get(EXPORT_CSV);
+
+    assert.equal(res.status, 200);
+    assert.match(res.headers["content-type"] ?? "", /text\/csv/);
+    assert.equal(res.text, "﻿Référence;Date;Salarié;Montant (€)");
+});
+
+test("GET /partner/transactions.csv — une ligne par encaissement, colonnes correctes", async () => {
+    const admin = await makeAdmin();
+    const partner = await makePartner({
+        email: "partner@example.test",
+        password: "passphrase-partner",
+        partnerStatus: "approved",
+    });
+    const employee = await makeEmployee({
+        email: "employee@example.test",
+        firstName: "Jean",
+        lastName: "Dupont",
+        employeeStatus: "approved",
+    });
+    await creditEmployee(employee.id, 5000, admin.id);
+    const qr = await generateEmployeeQr(employee.id);
+
+    const agent = await loginAs(partner.email, partner.password);
+    const cashoutRes = await agent.post(CASHOUT).send({ qrToken: qr.token, amountCents: 1234 });
+    assert.equal(cashoutRes.status, 201);
+
+    const res = await agent.get(EXPORT_CSV);
+
+    assert.equal(res.status, 200);
+    const lines = res.text.replace(/^﻿/, "").split("\r\n");
+    assert.equal(lines.length, 2);
+    assert.equal(lines[0], "Référence;Date;Salarié;Montant (€)");
+    const cells = (lines[1] ?? "").split(";");
+    assert.equal(cells[2], "Jean Dupont");
+    assert.equal(cells[3], "12,34");
+});
+
+test("GET /partner/transactions.csv — déterministe (deux appels, contenu identique)", async () => {
+    const admin = await makeAdmin();
+    const partner = await makePartner({
+        email: "partner@example.test",
+        password: "passphrase-partner",
+        partnerStatus: "approved",
+    });
+    const employeeA = await makeEmployee({ email: "a@example.test", employeeStatus: "approved" });
+    const employeeB = await makeEmployee({ email: "b@example.test", employeeStatus: "approved" });
+    await creditEmployee(employeeA.id, 5000, admin.id);
+    await creditEmployee(employeeB.id, 5000, admin.id);
+
+    const agent = await loginAs(partner.email, partner.password);
+    const qrA = await generateEmployeeQr(employeeA.id);
+    await agent.post(CASHOUT).send({ qrToken: qrA.token, amountCents: 1000 });
+    const qrB = await generateEmployeeQr(employeeB.id);
+    await agent.post(CASHOUT).send({ qrToken: qrB.token, amountCents: 2000 });
+
+    const first = await agent.get(EXPORT_CSV);
+    const second = await agent.get(EXPORT_CSV);
+
+    assert.equal(first.status, 200);
+    assert.equal(first.text, second.text);
 });

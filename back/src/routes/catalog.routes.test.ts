@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, beforeEach, test } from "node:test";
 import request from "supertest";
 import app from "../app";
-import { closeDb, makeCategory, makePartner, makeUser, resetDb } from "../test/helpers";
+import { closeDb, makePartner, makeUser, resetDb } from "../test/helpers";
 
 after(closeDb);
 beforeEach(resetDb);
@@ -38,7 +38,7 @@ test("GET /catalog — ne renvoie que les partenaires approuvés par défaut", a
     assert.equal(res.status, 200);
     assert.equal(res.body.total, 1);
     assert.deepEqual(res.body.data, [
-        { nom: "Le Cadran", secteur: null, commune: "Lille", etat: "approved" },
+        { nom: "Le Cadran", secteur: "Alimentation", region: "Hauts-de-France", etat: "approved" },
     ]);
     assert.equal(res.body.page, 1);
     assert.equal(res.body.limit, 25);
@@ -46,15 +46,18 @@ test("GET /catalog — ne renvoie que les partenaires approuvés par défaut", a
 
 test("GET /catalog?secteur= — filtre par nom de catégorie", async () => {
     const employee = await makeUser({ email: "employee@example.test", password: "passphrase-employee" });
-    const restauration = await makeCategory("Restauration");
-    await makeCategory("Presse");
     await makePartner({
         email: "resto@example.test",
         companyName: "Le Cadran",
         partnerStatus: "approved",
-        categoryId: restauration.id,
+        category: "Restauration",
     });
-    await makePartner({ email: "presse@example.test", companyName: "Le Kiosque", partnerStatus: "approved" });
+    await makePartner({
+        email: "presse@example.test",
+        companyName: "Le Kiosque",
+        partnerStatus: "approved",
+        category: "Culture",
+    });
 
     const agent = await loginAs(employee.email, employee.password);
     const res = await agent.get(`${CATALOG}?secteur=Restauration`);

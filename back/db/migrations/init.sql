@@ -1,13 +1,22 @@
 -- Schéma cœur : users (+ status), companies, partners, employees,
 -- partner_validations, transactions, session.
--- categories arrive dans une migration ultérieure (20260904_companies_categories.sql).
+-- audit_log arrive dans une migration séparée (audit_log.sql) — c'est une
+-- vraie table nouvelle, pas une évolution d'une table existante.
+-- Catégorie partenaire (partner_category) et région (french_region) sont
+-- des enums fixes, pas des tables — la liste est courte et arrêtée par le
+-- cahier des charges, pas besoin d'une table éditable pour ça.
 
 create extension if not exists "pgcrypto";
 
 create type user_role as enum ('employee', 'partner', 'admin');
 create type user_status as enum ('active', 'suspended');
-create type partner_status as enum ('pending', 'approved', 'rejected');
+create type partner_status as enum ('pending', 'approved', 'rejected', 'archived');
 create type transaction_type as enum ('debit', 'credit');
+create type french_region as enum ('Auvergne-Rhône-Alpes', 'Bourgogne-Franche-Comté', 'Bretagne',
+                            'Centre-Val de Loire', 'Corse', 'Grand Est', 'Hauts-de-France', 'Île-de-France',
+                            'Normandie', 'Nouvelle-Aquitaine', 'Occitanie', 'Pays de la Loire',
+                            'Provence-Alpes-Côte d''Azur', 'Guadeloupe', 'Guyane', 'Martinique', 'La Réunion', 'Mayotte');
+create type partner_category as enum ('Restauration', 'Alimentation', 'Culture', 'Santé', 'Mobilité', 'Sport');
 
 create table users (
   id            uuid primary key default gen_random_uuid(),
@@ -30,11 +39,12 @@ create table partners (
   company_id          uuid not null references companies (company_id) on delete cascade,
   company_name        text not null,
   company_tag         text,
-  company_description  text not null,
-  company_location     text not null,
+  company_description text not null,
+  location             french_region not null,
   siren               char(9) not null unique,
-  social_purpose        text not null,
-  partners_status     partner_status not null default 'pending'
+  social_purpose       text not null,
+  partners_status     partner_status not null default 'pending',
+  category             partner_category not null
 );
 
 create table employees (
@@ -44,6 +54,8 @@ create table employees (
   employer_id     uuid not null references companies (company_id) on delete cascade,
   employee_status partner_status not null default 'pending'
 );
+
+create index employees_employer_id_idx on employees (employer_id);
 
 create table partner_validations (
   id         uuid primary key default gen_random_uuid(),
@@ -63,6 +75,9 @@ create table transactions (
   created_at timestamptz not null default now(),
   qr_jti uuid unique
 );
+
+create index transactions_employee_id_idx on transactions (employee_id);
+create index transactions_partner_id_idx on transactions (partner_id);
 
 create table session (
   sid    varchar not null collate "default" primary key,

@@ -16,7 +16,6 @@ const DATA_TABLES = [
     "partners",
     "partner_validations",
     "companies",
-    "categories",
     "audit_log",
     "transactions",
     "session",
@@ -121,16 +120,11 @@ export async function makeEmployee(options: MakeEmployeeOptions = {}): Promise<T
 interface MakePartnerOptions extends MakeUserOptions {
     companyName?: string;
     companyDescription?: string;
-    companyLocation?: string;
+    location?: string;
     siren?: string;
     socialPurpose?: string;
     partnerStatus?: "pending" | "approved" | "rejected";
-    categoryId?: string;
-    iban?: string;
-    agreedAt?: string;
-    renewalAt?: string;
-    dossierRef?: string;
-    region?: string;
+    category?: string;
 }
 
 export async function makePartner(options: MakePartnerOptions = {}): Promise<TestUser> {
@@ -147,33 +141,20 @@ export async function makePartner(options: MakePartnerOptions = {}): Promise<Tes
 
     await db.query(
         `insert into partners
-           (user_id, company_id, company_name, company_description, company_location, siren, social_purpose,
-            partners_status, category_id, iban, agreed_at, renewal_at, dossier_ref, region)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+           (user_id, company_id, company_name, company_description, location, siren, social_purpose,
+            partners_status, category)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
         [
             user.id,
             companyId,
             companyName,
             options.companyDescription ?? "Vente de biens et services.",
-            options.companyLocation ?? "Lille",
+            options.location ?? "Hauts-de-France",
             siren,
             options.socialPurpose ?? "Commerce de détail divers.",
             options.partnerStatus ?? "pending",
-            options.categoryId ?? null,
-            options.iban ?? null,
-            options.agreedAt ?? null,
-            options.renewalAt ?? null,
-            options.dossierRef ?? null,
-            options.region ?? null,
+            options.category ?? "Alimentation",
         ],
     );
     return user;
-}
-
-export async function makeCategory(name: string): Promise<{ id: string; name: string }> {
-    const { rows } = await db.query(
-        "insert into categories (name) values ($1) returning id, name",
-        [name],
-    );
-    return rows[0];
 }

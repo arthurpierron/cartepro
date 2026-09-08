@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, beforeEach, test } from "node:test";
 import request from "supertest";
 import app from "../app";
+import { db } from "../config/database";
 import { creditEmployee } from "../services/transaction.service";
 import { generateEmployeeQr } from "../services/qr.service";
 import { closeDb, makeAdmin, makeEmployee, makePartner, resetDb } from "../test/helpers";
@@ -14,6 +15,7 @@ const ME = "/api/v1/partner/me";
 const CASHOUT = "/api/v1/partner/cashout";
 const EXPORT_CSV = "/api/v1/partner/transactions.csv";
 const HISTORY = "/api/v1/partner/transactions";
+const STATS = "/api/v1/partner/stats";
 
 async function loginAs(email: string, password: string) {
     const agent = request.agent(app);
@@ -83,6 +85,112 @@ test("GET /partner/me — reflète le statut pending par défaut", async () => {
 
     assert.equal(res.status, 200);
     assert.equal(res.body.etat, "pending");
+});
+
+test("PATCH /partner/me — sans session → 401", async () => {
+    const res = await request(app).patch(ME).send({ email: "new@example.test" });
+    assert.equal(res.status, 401);
+});
+
+test("PATCH /partner/me — met à jour email, région, secteur et raison sociale, journalise", async () => {
+    const partner = await makePartner({
+        email: "old@example.test",
+        password: "passphrase-partner",
+        companyName: "Ancien Nom",
+        location: "Hauts-de-France",
+        category: "Restauration",
+    });
+
+    const agent = await loginAs(partner.email, partner.password);
+    const res = await agent.patch(ME).send({
+        email: "new@example.test",
+        companyName: "Nouveau Nom",
+        companyTag: "Nouveau tag",
+        companyDescription: "Nouvelle description.",
+        location: "Bretagne",
+        category: "Culture",
+    });
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, {
+        raisonSociale: "Nouveau Nom",
+        siren: res.body.siren,
+        region: "Bretagne",
+        secteur: "Culture",
+        courriel: "new@example.test",
+        etat: "pending",
+    });
+
+    // le changement est bien persisté, pas juste renvoyé
+    const check = await agent.get(ME);
+    assert.equal(check.body.courriel, "new@example.test");
+    assert.equal(check.body.region, "Bretagne");
+
+    const { rows } = await db.query(
+        "select actor_id, action, target_type, payload from audit_log where actor_id = $1",
+        [partner.id],
+    );
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].action, "account.update");
+    assert.equal(rows[0].target_type, "user");
+    assert.equal(rows[0].payload.companyName, "Nouveau Nom");
+});
+
+test("PATCH /partner/me — siren dans le body → 400", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.patch(ME).send({ siren: "999999999" });
+    assert.equal(res.status, 400);
+});
+
+test("PATCH /partner/me — socialPurpose dans le body → 400", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.patch(ME).send({ socialPurpose: "Autre chose" });
+    assert.equal(res.status, 400);
+});
+
+test("PATCH /partner/me — aucun champ → 400", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.patch(ME).send({});
+    assert.equal(res.status, 400);
+});
+
+test("PATCH /partner/me — location invalide → 400", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.patch(ME).send({ location: "Pas une région" });
+    assert.equal(res.status, 400);
+});
+
+test("PATCH /partner/me — category invalide → 400", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.patch(ME).send({ category: "Pas une catégorie" });
+    assert.equal(res.status, 400);
+});
+
+test("PATCH /partner/me — email invalide → 400", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.patch(ME).send({ email: "pas-un-email" });
+    assert.equal(res.status, 400);
+});
+
+test("PATCH /partner/me — email déjà utilisé par un autre compte → 409", async () => {
+    await makePartner({ email: "prise@example.test" });
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.patch(ME).send({ email: "prise@example.test" });
+    assert.equal(res.status, 409);
 });
 
 test("POST /partner/cashout — sans session → 401", async () => {
@@ -312,6 +420,105 @@ test("GET /partner/transactions — sans historique → liste vide", async () =>
     assert.equal(res.status, 200);
     assert.deepEqual(res.body.data, []);
     assert.equal(res.body.total, 0);
+});
+
+test("GET /partner/stats — sans session → 401", async () => {
+    const res = await request(app).get(`${STATS}?periode=mois`);
+    assert.equal(res.status, 401);
+});
+
+test("GET /partner/stats — periode invalide → 400", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.get(`${STATS}?periode=semaine`);
+    assert.equal(res.status, 400);
+});
+
+test("GET /partner/stats?periode=mois — additionne les encaissements du mois, ignore credits, hors-période et autres partenaires", async () => {
+    const admin = await makeAdmin();
+    const partnerA = await makePartner({
+        email: "partnerA@example.test",
+        password: "passphrase-partner",
+        partnerStatus: "approved",
+    });
+    const partnerB = await makePartner({ email: "partnerB@example.test", partnerStatus: "approved" });
+    const employee = await makeEmployee({ email: "employee@example.test", employeeStatus: "approved" });
+    await creditEmployee(employee.id, 100000, admin.id);
+
+    await db.query(
+        `insert into transactions (employee_id, partner_id, amount_cents, type, created_at)
+         values ($1, $2, 1000, 'debit', now())`,
+        [employee.id, partnerA.id],
+    );
+    await db.query(
+        `insert into transactions (employee_id, partner_id, amount_cents, type, created_at)
+         values ($1, $2, 500, 'debit', now())`,
+        [employee.id, partnerA.id],
+    );
+    // encaissement d'un AUTRE partenaire — ne doit pas compter
+    await db.query(
+        `insert into transactions (employee_id, partner_id, amount_cents, type, created_at)
+         values ($1, $2, 77777, 'debit', now())`,
+        [employee.id, partnerB.id],
+    );
+    // abondement (credit, pas d'encaissement) — ne doit pas compter
+    await db.query(
+        `insert into transactions (employee_id, amount_cents, type, created_at)
+         values ($1, 10000, 'credit', now())`,
+        [employee.id],
+    );
+    // encaissement hors période (mois dernier) — ne doit pas compter
+    await db.query(
+        `insert into transactions (employee_id, partner_id, amount_cents, type, created_at)
+         values ($1, $2, 99999, 'debit', now() - interval '2 months')`,
+        [employee.id, partnerA.id],
+    );
+
+    const agent = await loginAs(partnerA.email, partnerA.password);
+    const res = await agent.get(`${STATS}?periode=mois`);
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.periode, "mois");
+    assert.equal(res.body.totalCents, 1500);
+    assert.equal(res.body.count, 2);
+    assert.ok(res.body.from);
+    assert.ok(res.body.to);
+
+    // le graphique : buckets contigus (le "to" de l'un = le "from" du suivant),
+    // et leur somme doit égaler le total ci-dessus — même filtre, juste redécoupé.
+    assert.ok(Array.isArray(res.body.breakdown));
+    assert.ok(res.body.breakdown.length > 0);
+    for (let i = 0; i < res.body.breakdown.length - 1; i++) {
+        assert.equal(res.body.breakdown[i].to, res.body.breakdown[i + 1].from);
+    }
+    const sumCents = res.body.breakdown.reduce((acc: number, b: { totalCents: number }) => acc + b.totalCents, 0);
+    assert.equal(sumCents, res.body.totalCents);
+    const sumCount = res.body.breakdown.reduce((acc: number, b: { count: number }) => acc + b.count, 0);
+    assert.equal(sumCount, res.body.count);
+});
+
+test("GET /partner/stats?periode=trimestre — 200, breakdown par mois (3 buckets)", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.get(`${STATS}?periode=trimestre`);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.periode, "trimestre");
+    assert.equal(res.body.totalCents, 0);
+    assert.equal(res.body.count, 0);
+    assert.equal(res.body.breakdown.length, 3);
+    assert.ok(res.body.breakdown.every((b: { totalCents: number; count: number }) => b.totalCents === 0 && b.count === 0));
+});
+
+test("GET /partner/stats?periode=annee — 200, breakdown par trimestre (4 buckets)", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.get(`${STATS}?periode=annee`);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.periode, "annee");
+    assert.equal(res.body.breakdown.length, 4);
 });
 
 test("GET /partner/transactions.csv — sans session → 401", async () => {

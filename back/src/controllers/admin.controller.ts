@@ -6,6 +6,7 @@ import { pageParams, paginate } from "../lib/pagination";
 import { badRequest, conflict, notFound, unprocessable } from "../lib/http-error";
 import {
     AlreadyInStatusError,
+    EMPLOYEES_PAGE_SIZE,
     EmployeeNotFoundError,
     listEmployees as listEmployeesForReview,
     listPartners as listPartnersForReview,
@@ -69,12 +70,13 @@ export async function listEmployees(req: Request, res: Response, next: NextFunct
     if (companyId !== undefined && (typeof companyId !== "string" || !UUID_RE.test(companyId))) {
         return next(badRequest("companyId doit être un identifiant valide"));
     }
+    const { page } = pageParams(req.query);
     try {
         const filter: { status?: "pending" | "approved" | "rejected"; companyId?: string } = {};
         if (status !== undefined) filter.status = status as "pending" | "approved" | "rejected";
         if (companyId !== undefined) filter.companyId = companyId as string;
-        const employees = await listEmployeesForReview(filter);
-        res.json(employees);
+        const { data, total } = await listEmployeesForReview(filter, page);
+        res.json({ data, total, page, limit: EMPLOYEES_PAGE_SIZE });
     } catch (err) {
         next(err);
     }
@@ -88,7 +90,7 @@ async function decideEmployee(
 ) {
     try {
         const motif = typeof req.body?.motif === "string" ? req.body.motif : undefined;
-        await setEmployeeApproval(req.params.id as string, decision, req.session.userId!, motif);
+        await setEmployeeApproval(req.params.id as string, decision, req.session.userId!, motif, req.ip);
         res.status(204).end();
     } catch (err) {
         if (err instanceof EmployeeNotFoundError) {
@@ -132,7 +134,7 @@ async function decidePartner(
         return next(unprocessable("motif est requis — pas de validation en un clic"));
     }
     try {
-        await setPartnerApproval(req.params.id as string, decision, req.session.userId!, motif);
+        await setPartnerApproval(req.params.id as string, decision, req.session.userId!, motif, req.ip);
         res.status(204).end();
     } catch (err) {
         if (err instanceof PartnerNotFoundError) {
@@ -162,6 +164,7 @@ export async function creditEmployeeBalance(req: Request, res: Response, next: N
             amountCents,
             req.session.userId!,
             motif,
+            req.ip,
         );
         res.status(201).json(result);
     } catch (err) {
@@ -213,7 +216,7 @@ async function changeStatus(
             throw unprocessable("motif est requis");
         }
 
-        const result = await setUserStatus(req.params.id as string, status, req.session.userId!, motif);
+        const result = await setUserStatus(req.params.id as string, status, req.session.userId!, motif, req.ip);
         res.json(result);
     } catch (err) {
         if (err instanceof UserNotFoundError) return next(notFound("Utilisateur introuvable"));

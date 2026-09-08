@@ -16,6 +16,7 @@
 
 import "dotenv/config";
 import pg from "pg";
+import { recordAuditLog } from "./lib/audit-log.mjs";
 
 const [, , adminEmail] = process.argv;
 
@@ -74,16 +75,19 @@ try {
            returning id`,
           [emp.user_id, amountCents],
         );
-        await client.query(
-          `insert into audit_log (agent_user_id, action, target_type, target_id, motif, metadata)
-           values ($1, 'employee.credit', 'employee', $2, $3, $4)`,
-          [
-            agentId,
-            emp.user_id,
+        await recordAuditLog(client, {
+          actorId: agentId,
+          actorRole: "admin",
+          action: "employee.credit",
+          targetType: "employee",
+          targetId: emp.user_id,
+          payload: {
             motif,
-            JSON.stringify({ amountCents, transactionId: inserted[0].id, reason: "negative-balance-regularization" }),
-          ],
-        );
+            amountCents,
+            transactionId: inserted[0].id,
+            reason: "negative-balance-regularization",
+          },
+        });
         await client.query("commit");
       } catch (err) {
         await client.query("rollback");

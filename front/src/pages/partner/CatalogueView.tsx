@@ -1,63 +1,94 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Chip } from '../../components/chip'
 import { DataTable } from '../../components/datatable'
 import { InfoBanner } from '../../components/infobanner'
 import { Input } from '../../components/input'
 import { ViewHeader } from '../../components/viewheader'
-import { formatNombre } from '../../lib/format'
-import { CATALOGUE, CATALOGUE_COLUMNS, PARTENAIRES_REFERENCES } from '../../lib/catalog'
+import { CATALOG_COLUMNS, fetchCatalog } from '../../lib/catalog'
+import type { CatalogEntry } from '../../lib/catalog'
+import { ApiError } from '../../api/client'
 
-const TOUS_SECTEURS = 'Tous secteurs'
+const ALL_SECTORS = 'Tous secteurs'
+
+type LoadingState =
+  | { status: 'loading' }
+  | { status: 'ready'; catalog: CatalogEntry[] }
+  | { status: 'error'; message: string }
 
 export function CatalogueView() {
-  const [secteur, setSecteur] = useState(TOUS_SECTEURS)
-  const [recherche, setRecherche] = useState('')
-  const secteurs = useMemo(() => [TOUS_SECTEURS, ...new Set(CATALOGUE.map((p) => p.secteur))], [])
+  const [loadingState, setLoadingState] = useState<LoadingState>({ status: 'loading' })
+  const [sector, setSector] = useState(ALL_SECTORS)
+  const [search, setSearch] = useState('')
 
-  const resultats = useMemo(() => {
-    const requete = recherche.trim().toLowerCase()
-    return CATALOGUE.filter(
+  useEffect(() => {
+    fetchCatalog()
+      .then((catalog) => setLoadingState({ status: 'ready', catalog }))
+      .catch((err: unknown) => {
+        const message = err instanceof ApiError ? err.message : "Le catalogue n'a pas pu être chargé."
+        setLoadingState({ status: 'error', message })
+      })
+  }, [])
+
+  const catalog = useMemo(() => (loadingState.status === 'ready' ? loadingState.catalog : []), [loadingState])
+
+  const sectors = useMemo(() => [ALL_SECTORS, ...new Set(catalog.map((p) => p.sector))], [catalog])
+
+  const results = useMemo(() => {
+    const query = search.trim().toLowerCase()
+    return catalog.filter(
       (p) =>
-        (secteur === TOUS_SECTEURS || p.secteur === secteur) &&
-        (requete === '' || p.nom.toLowerCase().includes(requete) || p.commune.toLowerCase().includes(requete)),
+        (sector === ALL_SECTORS || p.sector === sector) &&
+        (query === '' || p.name.toLowerCase().includes(query) || p.city.toLowerCase().includes(query)),
     )
-  }, [secteur, recherche])
+  }, [catalog, sector, search])
+
+  if (loadingState.status === 'loading') {
+    return <div className="font-serif p-8 text-center text-base text-slate">Chargement du catalogue…</div>
+  }
+
+  if (loadingState.status === 'error') {
+    return (
+      <div className="font-serif border border-danger bg-danger-light p-8 text-center text-base text-danger">
+        {loadingState.message}
+      </div>
+    )
+  }
 
   return (
     <>
       <ViewHeader
         title="Catalogue du réseau"
-        subtitle={`${formatNombre(PARTENAIRES_REFERENCES)} partenaires référencés. Consultation seule.`}
+        subtitle={`${results.length} partenaire(s) référencé(s). Consultation seule.`}
         action={
           <Input
             label="Rechercher un partenaire ou une commune"
             hideLabel
             placeholder="Rechercher un partenaire, une commune"
-            value={recherche}
-            onChange={(e) => setRecherche(e.target.value)}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
             className="w-full sm:w-[22.5rem]"
           />
         }
       />
 
       <div className="flex flex-wrap gap-2">
-        {secteurs.map((s) => (
-          <Chip key={s} active={s === secteur} onClick={() => setSecteur(s)}>
+        {sectors.map((s) => (
+          <Chip key={s} active={s === sector} onClick={() => setSector(s)}>
             {s}
           </Chip>
         ))}
       </div>
 
-      {resultats.length > 0 ? (
-        <DataTable columns={CATALOGUE_COLUMNS} data={resultats} rowKey={(p) => p.nom} />
+      {results.length > 0 ? (
+        <DataTable columns={CATALOG_COLUMNS} data={results} rowKey={(p) => p.name} />
       ) : (
-        <div className="font-spectral border border-line bg-white p-8 text-center text-base text-slate">
+        <div className="font-serif border border-line bg-white p-8 text-center text-base text-slate">
           Aucun partenaire ne correspond à cette recherche.
         </div>
       )}
 
       <InfoBanner>
-        Le catalogue est fourni à titre indicatif : seul un partenaire agréé peut accepter un paiement TicketTout.
+        Le catalogue est fourni à titre indicatif : seul un partenaire agréé peut accepter un paiement CartePro.
       </InfoBanner>
     </>
   )

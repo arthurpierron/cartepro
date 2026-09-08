@@ -4,8 +4,10 @@ import { logout } from "../api/auth";
 import { useAuth } from "../contexts/AuthContext";
 
 import { Button } from './button'
+import logo from '../assets/logo.svg'
 
-function Header() {
+export function Header() {
+	const { auth } = useAuth();
 	const navigate = useNavigate();
 	const { deauthenticate } = useAuth();
 
@@ -20,22 +22,14 @@ function Header() {
 	};
 
 	return (
-		<header className="fixed z-50 w-full bg-white flex items-center gap-4 border-b border-line p-8">
-			<div className="w-7 h-7 bg-blue-primary flex items-center justify-center">
-				<span className="font-marianne text-[11px] font-bold text-white">
-					TT
-				</span>
-			</div>
+		<header className="fixed top-0 left-0 z-50 w-full h-28 bg-white flex items-center gap-4 border-b border-line p-8">
+			<img src={logo} alt="CartePro" className="h-12 w-auto object-contain" />
 
-			<span className="font-marianne text-[21px] leading-none font-bold text-blue-primary">
-				Ticket Tout
-			</span>
-
-			<Button variant="tertiary" size="sm" className="ml-auto" onClick={handleLogout}>
-				Déconnexion
-			</Button>
+			{auth.status === 'authenticated' && (
+				<Button variant="tertiary" size="sm" className="ml-auto" onClick={handleLogout}>
+					Déconnexion
+				</Button>
+			)}
 		</header>
-	);
-}
-
-export default Header;
+	)
+};

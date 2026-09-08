@@ -1,12 +1,11 @@
 import { Amount } from '../../components/amount'
-import { Button } from '../../components/button'
-import { EtatLabel } from '../../components/etatlabel'
+import { StateLabel } from '../../components/stateLabel'
 import type { Column } from '../../components/datatable'
-import { formatEuros, formatNombre } from '../../lib/format'
-import { STATUT_AFFILIATION_COLOR, STATUT_TRANSACTION_COLOR } from './types'
-import type { DemandeAffiliation, Tranche, Transaction } from './types'
+import { formatEuros, formatNumber } from '../../lib/format'
+import { TRANSACTION_STATUS_COLOR } from './types'
+import type { Bracket, PartnerTransaction } from './types'
 
-export const TRANSACTION_COLUMNS: Column<Transaction>[] = [
+export const TRANSACTION_COLUMNS: Column<PartnerTransaction>[] = [
   {
     key: 'date',
     header: 'Date',
@@ -18,120 +17,60 @@ export const TRANSACTION_COLUMNS: Column<Transaction>[] = [
       </div>
     ),
   },
-  { key: 'salarie', header: 'Salarié', width: '1fr', render: (t) => <span className="text-ink">{t.salarie}</span> },
+  { key: 'employee', header: 'Salarié', width: '1fr', render: (t) => <span className="text-ink">{t.employee}</span> },
   {
-    key: 'montant',
+    key: 'amount',
     header: 'Montant',
     width: '11rem',
     align: 'right',
     render: (t) => (
       <Amount className="justify-end">
-        <span className="font-medium text-blue-deep tabular-nums">{formatEuros(t.montant)}</span>
+        <span className="font-medium text-blue-deep tabular-nums">{formatEuros(t.amount)}</span>
       </Amount>
     ),
   },
   {
-    key: 'etat',
+    key: 'status',
     header: 'État',
     width: '7.5rem',
     render: (t) => (
       <span className="text-sm">
-        <EtatLabel color={STATUT_TRANSACTION_COLOR[t.etat]}>{t.etat}</EtatLabel>
+        <StateLabel color={TRANSACTION_STATUS_COLOR[t.status]}>{t.status}</StateLabel>
       </span>
     ),
   },
 ]
 
-export function trancheColumns(maxMontant: number): Column<Tranche>[] {
+export function bracketColumns(maxAmount: number): Column<Bracket>[] {
   return [
     {
-      key: 'periode',
+      key: 'period',
       header: 'Période',
       width: '1fr',
-      render: (t) => (
+      render: (b) => (
         <div className="flex flex-col gap-0.5">
-          <span className="text-ink">{t.periode}</span>
-          {t.montant === maxMontant && <span className="text-[0.8125rem] text-copper">Plus haute</span>}
+          <span className="text-ink">{b.period}</span>
+          {b.amount === maxAmount && <span className="text-[0.8125rem] text-copper">Plus haute</span>}
         </div>
       ),
     },
     {
-      key: 'nb',
+      key: 'count',
       header: 'Nb',
       width: '4.5rem',
       align: 'right',
-      render: (t) => <span className="text-slate tabular-nums">{formatNombre(t.nb)}</span>,
+      render: (b) => <span className="text-slate tabular-nums">{formatNumber(b.count)}</span>,
     },
     {
-      key: 'montant',
+      key: 'amount',
       header: 'Montant',
       width: '14rem',
       align: 'right',
-      render: (t) => (
+      render: (b) => (
         <Amount className="justify-end">
-          <span className="font-medium text-blue-deep tabular-nums">{formatEuros(t.montant)}</span>
+          <span className="font-medium text-blue-deep tabular-nums">{formatEuros(b.amount)}</span>
         </Amount>
       ),
-    },
-  ]
-}
-
-export function affiliationColumns(handlers: {
-  onAccepter: (id: string) => void
-  onDemanderRefus: (id: string) => void
-}): Column<DemandeAffiliation>[] {
-  return [
-    {
-      key: 'nom',
-      header: 'Salarié',
-      width: '1fr',
-      render: (d) => (
-        <div className="flex flex-col gap-0.5">
-          <span className="text-ink">{d.nom}</span>
-          <span className="text-[0.8125rem] text-slate">{d.email}</span>
-        </div>
-      ),
-    },
-    {
-      key: 'demandeLe',
-      header: 'Demandé le',
-      width: '8.125rem',
-      render: (d) => <span className="text-sm text-slate tabular-nums">{d.demandeLe}</span>,
-    },
-    {
-      key: 'action',
-      header: 'Action',
-      width: '11.875rem',
-      cardFullWidth: true,
-      render: (d) => {
-        if (d.statut === 'acceptee') {
-          return (
-            <span className="text-sm">
-              <EtatLabel color={STATUT_AFFILIATION_COLOR.acceptee}>Acceptée</EtatLabel>
-            </span>
-          )
-        }
-        if (d.statut === 'refusee') {
-          return (
-            <div className="flex flex-col gap-0.5">
-              <span className="text-sm">
-                <EtatLabel color={STATUT_AFFILIATION_COLOR.refusee}>Refusée</EtatLabel>
-              </span>
-              {d.motifRefus && <span className="text-[0.8125rem] text-slate">{d.motifRefus}</span>}
-            </div>
-          )
-        }
-        return (
-          <div className="flex gap-2">
-            <Button variant="primary" size="xs" onClick={() => handlers.onAccepter(d.id)}>
-              Accepter
-            </Button>
-            <Button variant="destructive" size="xs" onClick={() => handlers.onDemanderRefus(d.id)}>
-              Refuser
-            </Button>
-          </div>
-        )
-      },
     },
   ]
 }

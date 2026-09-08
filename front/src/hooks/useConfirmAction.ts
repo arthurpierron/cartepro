@@ -1,8 +1,5 @@
 import { useState } from 'react'
 
-// Factorise le motif "action destructrice avec confirmation + motif obligatoire"
-// (refus de dossier, suspension de compte...) pour ne pas retaper la même paire
-// d'états (id en attente + motif) à chaque nouvel écran.
 export function useConfirmAction<Id extends string>() {
   const [pendingId, setPendingId] = useState<Id | null>(null)
   const [reason, setReason] = useState('')

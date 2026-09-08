@@ -1,9 +1,14 @@
-import type { EtatColor } from '../components/etatlabel'
+import type { StateColor } from '../components/stateLabel'
 
-/** Partagé entre l'espace partenaire (transactions reçues) et l'espace salarié (historique) : même registre. */
-export type StatutTransaction = 'Validée' | 'En attente' | 'Refusée'
+/**
+ * Partner space registry (received transactions), still simulated: the mock
+ * cash-in flow has a real "pending confirmation by the employee" step. The
+ * employee has their own registry, without this state, once wired to real
+ * transactions (see pages/employee/types.ts).
+ */
+export type TransactionStatus = 'Validée' | 'En attente' | 'Refusée'
 
-export const STATUT_TRANSACTION_COLOR: Record<StatutTransaction, EtatColor> = {
+export const TRANSACTION_STATUS_COLOR: Record<TransactionStatus, StateColor> = {
   Validée: 'success',
   'En attente': 'warning',
   Refusée: 'danger',

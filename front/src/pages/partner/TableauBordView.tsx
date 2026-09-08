@@ -5,23 +5,23 @@ import { DataTable } from '../../components/datatable'
 import { KpiCard } from '../../components/kpicard'
 import { ViewHeader } from '../../components/viewheader'
 import { downloadCsv } from '../../lib/csv'
-import { formatEuros, formatNombre } from '../../lib/format'
+import { formatEuros, formatNumber } from '../../lib/format'
 import { PeriodChart } from './PeriodChart'
-import { trancheColumns } from './columns'
-import { PERIODES, STATS_PAR_PERIODE } from './mockData'
-import type { Periode } from './types'
+import { bracketColumns } from './columns'
+import { PERIODS, STATS_BY_PERIOD } from './mockData'
+import type { Period } from './types'
 
 export function TableauBordView() {
-  const [periode, setPeriode] = useState<Periode>('mois')
+  const [period, setPeriod] = useState<Period>('month')
 
-  const stats = STATS_PAR_PERIODE[periode]
-  const maxMontant = Math.max(...stats.tranches.map((t) => t.montant))
+  const stats = STATS_BY_PERIOD[period]
+  const maxAmount = Math.max(...stats.brackets.map((b) => b.amount))
 
-  function exporterCsv() {
+  function exportCsv() {
     downloadCsv(
-      `tableau-de-bord-${periode}.csv`,
+      `tableau-de-bord-${period}.csv`,
       ['Période', 'Transactions', 'Montant (€)'],
-      stats.tranches.map((t) => [t.periode, t.nb, t.montant.toFixed(2).replace('.', ',')]),
+      stats.brackets.map((b) => [b.period, b.count, b.amount.toFixed(2).replace('.', ',')]),
     )
   }
 
@@ -29,39 +29,39 @@ export function TableauBordView() {
     <>
       <ViewHeader
         title="Tableau de bord financier"
-        subtitle={stats.intitule}
+        subtitle={stats.title}
         action={
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex gap-2">
-              {PERIODES.map(({ key, label }) => (
-                <Chip key={key} active={key === periode} onClick={() => setPeriode(key)}>
+              {PERIODS.map(({ key, label }) => (
+                <Chip key={key} active={key === period} onClick={() => setPeriod(key)}>
                   {label}
                 </Chip>
               ))}
             </div>
-            <Button variant="secondary" size="sm" onClick={exporterCsv}>
+            <Button variant="secondary" size="sm" onClick={exportCsv}>
               Exporter en CSV
             </Button>
           </div>
         }
       />
       <div className="grid grid-cols-1 gap-px border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
-        <KpiCard label="Montant reçu" value={formatEuros(stats.montantRecu)} caption={stats.evolution} monetary />
-        <KpiCard label="Transactions" value={formatNombre(stats.transactions)} caption={stats.rythme} />
-        <KpiCard label="Panier moyen" value={formatEuros(stats.panierMoyen)} caption="Par transaction" monetary />
+        <KpiCard label="Montant reçu" value={formatEuros(stats.amountReceived)} caption={stats.evolution} monetary />
+        <KpiCard label="Transactions" value={formatNumber(stats.transactions)} caption={stats.pace} />
+        <KpiCard label="Panier moyen" value={formatEuros(stats.averageBasket)} caption="Par transaction" monetary />
         <KpiCard
           label="Versé sur compte"
-          value={formatEuros(stats.verse)}
-          caption={`Reste ${formatEuros(stats.reste)} à verser`}
+          value={formatEuros(stats.paidOut)}
+          caption={`Reste ${formatEuros(stats.remaining)} à verser`}
           monetary
         />
       </div>
 
       <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-2">
-        <PeriodChart tranches={stats.tranches} granularite={stats.granularite} />
+        <PeriodChart brackets={stats.brackets} granularity={stats.granularity} />
         <div className="flex flex-col gap-4">
-          <span className="font-marianne text-xl font-bold text-blue-deep">Détail par {stats.granularite}</span>
-          <DataTable columns={trancheColumns(maxMontant)} data={stats.tranches} rowKey={(t) => t.libelle} />
+          <span className="font-sans text-xl font-bold text-blue-deep">Détail par {stats.granularity}</span>
+          <DataTable columns={bracketColumns(maxAmount)} data={stats.brackets} rowKey={(b) => b.label} />
         </div>
       </div>
     </>

@@ -5,10 +5,13 @@ import { useNavigate } from "react-router-dom";
 
 import { login } from "../api/auth";
 import { useAuth } from "../contexts/AuthContext";
+import { ApiError } from "../api/client";
 
 import { Button } from "../components/button";
 import { Input } from "../components/input";
 import type { LoginData } from "../types/auth";
+import { ViewHeader } from "../components/viewheader";
+import { InfoBanner } from "../components/infobanner";
 
 function Login() {
   const navigate = useNavigate();
@@ -16,10 +19,11 @@ function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    setError(null);
     const loginData: LoginData = {
       email,
       password
@@ -28,7 +32,6 @@ function Login() {
     try {
       const data = await login(loginData);
 
-      console.log("Connexion ok:", data);
       authenticate(data);
 
       const role = data.role;
@@ -46,33 +49,24 @@ function Login() {
         default:
           navigate("/not-found");
       }
-    } catch (error) {
-      console.error("Connexion ko:", error);
-      setError(true);
+    } catch (err) {
+      console.error("Connexion ko:", err);
+      setError(err instanceof ApiError ? err.message : "Identifiants incorrects. Veuillez réessayer.");
     }
   };
 
   return (
-    <div className="w-full bg-white min-h-screen flex flex-col justify-between">
-      <div className="px-2">
-        <div className="p-10">
-        <h1 className="font-marianne text-title-1 leading-11 font-bold text-blue-deep">
-          Se connecter
-        </h1>
+    <div className="w-full lg:w-5/6 bg-white min-h-screen flex flex-col justify-between">
+      <div className="p-10 flex flex-col gap-6">
+        <ViewHeader
+          title="Se connecter"
+          subtitle="Salarié, partenaire ou agent : un seul point d'entrée. Votre espace est déterminé par votre compte."
+        />
+        {error && (<InfoBanner color="danger">
+          {error}
+        </InfoBanner>)}
 
-        <p className="mt-1 font-spectral text-body leading-6 text-slate">
-          Salarié, partenaire ou agent : un seul point d'entrée. Votre
-          espace est déterminé par votre compte.
-        </p>
-
-        {error && (
-          <p className="mt-2 text-sm font-spectral text-red">
-            Identifiants incorrects. Veuillez réessayer.
-          </p>
-        )}
-
-        <form className="mt-6" onSubmit={handleSubmit}>
-          <div>
+        <form className="flex flex-col gap-6" onSubmit={handleSubmit}>
             <Input
               label="Courriel"
               id="email"
@@ -80,11 +74,10 @@ function Login() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="marie@tickettout.com"
+              placeholder="jean.dupont@example.com"
             />
-          </div>
 
-          <div className="mt-5">
+          <div>
             <Input
               label="Mot de passe"
               id="password"
@@ -99,6 +92,7 @@ function Login() {
               onClick={() => setShowPassword(!showPassword)}
               variant="tertiary"
               size="sm"
+              className="self-start"
             >
               {showPassword
                 ? "Masquer le mot de passe"
@@ -109,7 +103,6 @@ function Login() {
           <Button
             variant="primary"
             fullWidth={true}
-            className="mt-6"
             type="submit"
           >
             Se connecter
@@ -136,7 +129,6 @@ function Login() {
               </Button>
             </Link>
           </div>
-        </div>
         </div>
       </div>
 

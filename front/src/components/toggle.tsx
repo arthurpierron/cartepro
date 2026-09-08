@@ -15,7 +15,7 @@ export function Toggle({ checked, onChange, label, className }: ToggleProps) {
       aria-checked={checked}
       onClick={() => onChange(!checked)}
       className={[
-        'font-marianne inline-flex cursor-pointer items-center gap-3 border-0 bg-transparent text-left',
+        'font-sans inline-flex cursor-pointer items-center gap-3 border-0 bg-transparent text-left',
         'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper',
         className,
       ]

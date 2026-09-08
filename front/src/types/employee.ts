@@ -3,5 +3,5 @@ export interface Employee {
     password: string,
     firstName: string,
     lastName: string,
-    siren: string,
+    companySiren: string,
 }

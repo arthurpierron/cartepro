@@ -1,96 +1,68 @@
-import { EtatLabel } from '../components/etatlabel'
-import type { EtatColor } from '../components/etatlabel'
+import { StateLabel } from '../components/stateLabel'
+import type { StateColor } from '../components/stateLabel'
 import type { Column } from '../components/datatable'
+import { api } from '../api/client'
 
-/**
- * Le catalogue du réseau de partenaires référencés : consulté tel quel dans
- * l'espace partenaire (« Catalogue du réseau ») et dans l'espace salarié
- * (« Partenaires ») — c'est le même réseau, pas deux listes distinctes.
- */
-export type StatutCatalogue = 'Agréé' | 'En attente' | 'Suspendu'
+export type CatalogStatus = 'Agréé' | 'En attente' | 'Suspendu'
 
-export const STATUT_CATALOGUE_COLOR: Record<StatutCatalogue, EtatColor> = {
+export const CATALOG_STATUS_COLOR: Record<CatalogStatus, StateColor> = {
   Agréé: 'success',
   'En attente': 'warning',
   Suspendu: 'neutral',
 }
 
-/**
- * Un employeur finance des abondements pour ses salariés. Un partenaire agréé
- * en est toujours un (voir PartenaireCatalogue), mais l'inverse n'est pas
- * vrai : une entreprise cliente qui n'accepte aucun paiement (Solaris SA,
- * Acme SA…) reste un employeur à part entière, créé directement dans
- * l'admin — voir admin/AbondementsView.tsx.
- */
-export interface Employeur {
-  nom: string
+export interface CatalogEmployer {
+  name: string
   siren: string
-  conventionSignee: string
-  salariesInscrits: number
+  agreementSigned: string
+  registeredEmployees: number
 }
 
-export interface PartenaireCatalogue extends Employeur {
-  secteur: string
+export interface CatalogPartner extends CatalogEmployer {
+  sector: string
+  city: string
+  status: CatalogStatus
+}
+
+interface CatalogApiItem {
+  nom: string
+  secteur: string | null
   commune: string
-  etat: StatutCatalogue
+  etat: 'approved' | 'pending' | 'suspended'
 }
 
-/**
- * Partenaires de lancement retenus pour le sujet : à ce stade il n'y en a que
- * quatre, tous agréés (sélection directe, hors du circuit d'agrément normal).
- */
-export const CATALOGUE: PartenaireCatalogue[] = [
-  {
-    nom: 'Poney Dream 78',
-    secteur: 'Loisirs équestres',
-    commune: 'Yvelines (78)',
-    etat: 'Agréé',
-    siren: '384 552 219',
-    conventionSignee: '15/06/2026',
-    salariesInscrits: 8,
-  },
-  {
-    nom: 'KostumParty',
-    secteur: 'Déguisements et fêtes',
-    commune: 'Paris 11ᵉ',
-    etat: 'Agréé',
-    siren: '521 887 034',
-    conventionSignee: '03/03/2026',
-    salariesInscrits: 12,
-  },
-  {
-    nom: 'Glaces Artisanales Corrèze',
-    secteur: 'Glacier artisanal',
-    commune: 'Corrèze',
-    etat: 'Agréé',
-    siren: '441 209 887',
-    conventionSignee: '09/04/2026',
-    salariesInscrits: 52,
-  },
-  {
-    nom: 'Chapelier Fontaine',
-    secteur: 'Chapellerie',
-    commune: 'Toulouse',
-    etat: 'Agréé',
-    siren: '451 227 903',
-    conventionSignee: '08/02/2026',
-    salariesInscrits: 6,
-  },
-]
+interface CatalogApiPage {
+  data: CatalogApiItem[]
+}
 
-export const PARTENAIRES_REFERENCES = 12841
+const API_STATUS_TO_LABEL: Record<CatalogApiItem['etat'], CatalogStatus> = {
+  approved: 'Agréé',
+  pending: 'En attente',
+  suspended: 'Suspendu',
+}
+export type CatalogEntry = Pick<CatalogPartner, 'name' | 'sector' | 'city' | 'status'>
 
-export const CATALOGUE_COLUMNS: Column<PartenaireCatalogue>[] = [
-  { key: 'nom', header: 'Partenaire', width: '1fr', render: (p) => <span className="text-ink">{p.nom}</span> },
-  { key: 'secteur', header: 'Secteur', width: '12.5rem', render: (p) => <span className="text-sm text-slate">{p.secteur}</span> },
-  { key: 'commune', header: 'Commune', width: '9rem', render: (p) => <span className="text-sm text-slate">{p.commune}</span> },
+export async function fetchCatalog(): Promise<CatalogEntry[]> {
+  const response = await api.get<CatalogApiPage>('/catalog')
+  return response.data.data.map((item) => ({
+    name: item.nom,
+    sector: item.secteur ?? 'Non classé',
+    city: item.commune,
+    status: API_STATUS_TO_LABEL[item.etat],
+  }))
+}
+
+export const CATALOG_COLUMNS: Column<CatalogEntry>[] = [
+  { key: 'name', header: 'Partenaire', width: '1fr', render: (p) => <span className="text-ink">{p.name}</span> },
+  { key: 'sector', header: 'Secteur', width: '12.5rem', render: (p) => <span className="text-sm text-slate">{p.sector}</span> },
+  { key: 'city', header: 'Commune', width: '9rem', render: (p) => <span className="text-sm text-slate">{p.city}</span> },
   {
-    key: 'etat',
+    key: 'status',
     header: 'État',
     width: '7.5rem',
     render: (p) => (
       <span className="text-sm">
-        <EtatLabel color={STATUT_CATALOGUE_COLOR[p.etat]}>{p.etat}</EtatLabel>
+        <StateLabel color={CATALOG_STATUS_COLOR[p.status]}>{p.status}</StateLabel>
       </span>
     ),
   },

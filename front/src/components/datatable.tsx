@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import type { ReactNode } from 'react'
+import { Button } from './button'
 
 export interface Column<T> {
   key: string
@@ -18,7 +20,7 @@ export interface DataTableProps<T> {
   sortDirection?: 'asc' | 'desc'
   onSort?: (key: string) => void
   className?: string
-  maxHeight?: string
+  pageSize?: number
 }
 
 export function DataTable<T>({
@@ -29,8 +31,21 @@ export function DataTable<T>({
   sortDirection,
   onSort,
   className,
-  maxHeight = '28rem',
+  pageSize = 10,
 }: DataTableProps<T>) {
+  const [page, setPage] = useState(1)
+
+  const [previousData, setPreviousData] = useState(data)
+  if (data !== previousData) {
+    setPreviousData(data)
+    setPage(1)
+  }
+
+  const totalPages = Math.max(1, Math.ceil(data.length / pageSize))
+  const currentPage = Math.min(page, totalPages)
+  const start = (currentPage - 1) * pageSize
+  const pageData = data.slice(start, start + pageSize)
+
   const gridTemplateColumns = columns.map((column) => column.width ?? '1fr').join(' ')
   const [titleColumn, ...otherColumns] = columns
   const inlineFields = otherColumns.filter((column) => !column.cardFullWidth)
@@ -38,10 +53,9 @@ export function DataTable<T>({
 
   return (
     <div className={className}>
-      {/* Cartes : en dessous de md, plus lisible qu'un tableau qui défile horizontalement sur mobile. */}
       <div className="flex flex-col gap-3 md:hidden">
-        {data.map((row) => (
-          <div key={rowKey(row)} className="font-marianne flex flex-col gap-3 border border-line bg-white p-4">
+        {pageData.map((row) => (
+          <div key={rowKey(row)} className="font-sans flex flex-col gap-3 border border-line bg-white p-4">
             <div className="text-base text-ink">{titleColumn.render(row)}</div>
             {inlineFields.map((column) => (
               <div key={column.key} className="flex items-center justify-between gap-4 border-t border-line pt-3">
@@ -60,12 +74,9 @@ export function DataTable<T>({
         ))}
       </div>
 
-      {/* Tableau : à partir de md, colonnes fixes avec défilement horizontal/vertical si besoin.
-          `isolate` confine le z-index de l'en-tête collant à l'intérieur du tableau : il ne peut
-          jamais passer au-dessus d'éléments extérieurs (ex. l'en-tête global du site) au scroll. */}
-      <div className="isolate hidden overflow-auto border border-line md:block" style={{ maxHeight }}>
+      <div className="hidden overflow-x-auto border border-line md:block">
         <div
-          className="font-marianne sticky top-0 z-10 grid w-max min-w-full gap-4 bg-blue-primary px-[1.25rem] py-[0.875rem] text-sm font-medium tracking-[0.04em] text-white uppercase"
+          className="font-sans grid w-max min-w-full gap-4 bg-blue-primary px-[1.25rem] py-[0.875rem] text-sm font-medium tracking-[0.04em] text-white uppercase"
           style={{ gridTemplateColumns }}
         >
           {columns.map((column) => (
@@ -74,7 +85,7 @@ export function DataTable<T>({
                 <button
                   type="button"
                   onClick={() => onSort(column.key)}
-                  className="font-marianne inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent text-sm font-medium tracking-[0.04em] text-white uppercase"
+                  className="font-sans inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent text-sm font-medium tracking-[0.04em] text-white uppercase"
                 >
                   {column.header}
                   <span aria-hidden="true" className="text-[0.625rem]">
@@ -87,10 +98,10 @@ export function DataTable<T>({
             </span>
           ))}
         </div>
-        {data.map((row) => (
+        {pageData.map((row) => (
           <div
             key={rowKey(row)}
-            className="font-marianne grid w-max min-w-full items-center gap-4 border-t border-line px-[1.25rem] py-[1rem] text-[0.9375rem] text-ink"
+            className="font-sans grid w-max min-w-full items-center gap-4 border-t border-line px-[1.25rem] py-[1rem] text-[0.9375rem] text-ink"
             style={{ gridTemplateColumns }}
           >
             {columns.map((column) => (
@@ -101,6 +112,35 @@ export function DataTable<T>({
           </div>
         ))}
       </div>
+
+      {totalPages > 1 && (
+        <div className="font-sans mt-3 flex flex-wrap items-center justify-between gap-3 text-[0.8125rem] text-slate">
+          <span>
+            {start + 1}–{Math.min(start + pageSize, data.length)} sur {data.length}
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="tertiary"
+              size="xs"
+              disabled={currentPage === 1}
+              onClick={() => setPage(currentPage - 1)}
+            >
+              Précédent
+            </Button>
+            <span className="tabular-nums">
+              Page {currentPage} sur {totalPages}
+            </span>
+            <Button
+              variant="tertiary"
+              size="xs"
+              disabled={currentPage === totalPages}
+              onClick={() => setPage(currentPage + 1)}
+            >
+              Suivant
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

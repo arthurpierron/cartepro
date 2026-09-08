@@ -114,6 +114,7 @@ test("PATCH /partner/me — met à jour email, région, secteur et raison social
     assert.equal(res.status, 200);
     assert.deepEqual(res.body, {
         raisonSociale: "Nouveau Nom",
+        nomCommercial: "Nouveau tag",
         siren: res.body.siren,
         region: "Bretagne",
         secteur: "Culture",

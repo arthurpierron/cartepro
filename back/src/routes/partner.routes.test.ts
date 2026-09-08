@@ -75,6 +75,112 @@ test("GET /partner/me — reflète le statut pending par défaut", async () => {
     assert.equal(res.body.etat, "pending");
 });
 
+test("PATCH /partner/me — sans session → 401", async () => {
+    const res = await request(app).patch(ME).send({ email: "new@example.test" });
+    assert.equal(res.status, 401);
+});
+
+test("PATCH /partner/me — met à jour email, région, secteur et raison sociale, journalise", async () => {
+    const partner = await makePartner({
+        email: "old@example.test",
+        password: "passphrase-partner",
+        companyName: "Ancien Nom",
+        location: "Hauts-de-France",
+        category: "Restauration",
+    });
+
+    const agent = await loginAs(partner.email, partner.password);
+    const res = await agent.patch(ME).send({
+        email: "new@example.test",
+        companyName: "Nouveau Nom",
+        companyTag: "Nouveau tag",
+        companyDescription: "Nouvelle description.",
+        location: "Bretagne",
+        category: "Culture",
+    });
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, {
+        raisonSociale: "Nouveau Nom",
+        siren: res.body.siren,
+        region: "Bretagne",
+        secteur: "Culture",
+        courriel: "new@example.test",
+        etat: "pending",
+    });
+
+    // le changement est bien persisté, pas juste renvoyé
+    const check = await agent.get(ME);
+    assert.equal(check.body.courriel, "new@example.test");
+    assert.equal(check.body.region, "Bretagne");
+
+    const { rows } = await db.query(
+        "select actor_id, action, target_type, payload from audit_log where actor_id = $1",
+        [partner.id],
+    );
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].action, "account.update");
+    assert.equal(rows[0].target_type, "user");
+    assert.equal(rows[0].payload.companyName, "Nouveau Nom");
+});
+
+test("PATCH /partner/me — siren dans le body → 400", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.patch(ME).send({ siren: "999999999" });
+    assert.equal(res.status, 400);
+});
+
+test("PATCH /partner/me — socialPurpose dans le body → 400", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.patch(ME).send({ socialPurpose: "Autre chose" });
+    assert.equal(res.status, 400);
+});
+
+test("PATCH /partner/me — aucun champ → 400", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.patch(ME).send({});
+    assert.equal(res.status, 400);
+});
+
+test("PATCH /partner/me — location invalide → 400", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.patch(ME).send({ location: "Pas une région" });
+    assert.equal(res.status, 400);
+});
+
+test("PATCH /partner/me — category invalide → 400", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.patch(ME).send({ category: "Pas une catégorie" });
+    assert.equal(res.status, 400);
+});
+
+test("PATCH /partner/me — email invalide → 400", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.patch(ME).send({ email: "pas-un-email" });
+    assert.equal(res.status, 400);
+});
+
+test("PATCH /partner/me — email déjà utilisé par un autre compte → 409", async () => {
+    await makePartner({ email: "prise@example.test" });
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.patch(ME).send({ email: "prise@example.test" });
+    assert.equal(res.status, 409);
+});
+
 test("POST /partner/cashout — sans session → 401", async () => {
     const res = await request(app).post(CASHOUT).send({ qrToken: "x", amountCents: 100 });
     assert.equal(res.status, 401);

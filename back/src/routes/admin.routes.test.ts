@@ -57,6 +57,32 @@ test("POST /admin/companies — SIREN en doublon → 409", async () => {
     assert.equal(res.status, 409);
 });
 
+test("GET /admin/companies — sans session → 401", async () => {
+    const res = await request(app).get(COMPANIES);
+    assert.equal(res.status, 401);
+});
+
+test("GET /admin/companies — connecté en tant que partenaire → 403", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.get(COMPANIES);
+    assert.equal(res.status, 403);
+});
+
+test("GET /admin/companies — liste toutes les entreprises, y compris celles créées par l'inscription d'un partenaire", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    await makeCompany({ companyName: "Créée par un admin", siren: "111111111" });
+    await makePartner({ email: "partner@example.test", companyName: "Boulangerie Vasseur", siren: "812456789" });
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.get(COMPANIES);
+
+    assert.equal(res.status, 200);
+    const names = res.body.map((c: { companyName: string }) => c.companyName).sort();
+    assert.deepEqual(names, ["Boulangerie Vasseur", "Créée par un admin"]);
+});
+
 test("GET /admin/employees?status=pending — liste les salariés en attente, toutes entreprises confondues", async () => {
     const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
     const companyA = await makeCompany({ companyName: "Entreprise A" });

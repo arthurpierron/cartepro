@@ -86,6 +86,8 @@ export interface PartnerForReview {
     companyName: string;
     siren: string;
     socialPurpose: string;
+    category: string;
+    createdAt: string;
     status: ApprovalStatus;
 }
 
@@ -105,7 +107,7 @@ export async function listPartners(filter: ListPartnersFilter = {}): Promise<Par
     const where = conditions.length > 0 ? `where ${conditions.join(" and ")}` : "";
 
     const { rows } = await db.query(
-        `select u.id, u.email, p.company_name, p.siren, p.social_purpose, p.partners_status
+        `select u.id, u.email, u.created_at, p.company_name, p.siren, p.social_purpose, p.category, p.partners_status
          from partners p
          join users u on u.id = p.user_id
          ${where}
@@ -117,6 +119,8 @@ export async function listPartners(filter: ListPartnersFilter = {}): Promise<Par
         email: r.email,
         companyName: r.company_name,
         siren: r.siren,
+        category: r.category,
+        createdAt: toIsoDate(r.created_at),
         socialPurpose: r.social_purpose,
         status: r.partners_status,
     }));

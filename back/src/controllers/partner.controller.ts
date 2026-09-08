@@ -36,6 +36,15 @@ function formatEuros(amountCents: number): string {
     return (amountCents / 100).toFixed(2).replace(".", ",");
 }
 
+export async function getTransactions(req: Request, res: Response, next: NextFunction) {
+    try {
+        const transactions = await listPartnerTransactions(req.session.userId!);
+        res.json(transactions);
+    } catch (err) {
+        next(err);
+    }
+}
+
 export async function exportTransactionsCsv(req: Request, res: Response, next: NextFunction) {
     try {
         const transactions = await listPartnerTransactions(req.session.userId!);

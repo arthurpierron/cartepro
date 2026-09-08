@@ -12,6 +12,7 @@ beforeEach(resetDb);
 const LOGIN = "/api/v1/auth/login";
 const ME = "/api/v1/partner/me";
 const CASHOUT = "/api/v1/partner/cashout";
+const TRANSACTIONS = "/api/v1/partner/transactions";
 const EXPORT_CSV = "/api/v1/partner/transactions.csv";
 
 async function loginAs(email: string, password: string) {
@@ -141,6 +142,51 @@ test("POST /partner/cashout — solde insuffisant → 422", async () => {
     const res = await agent.post(CASHOUT).send({ qrToken: qr.token, amountCents: 5000 });
 
     assert.equal(res.status, 422);
+});
+
+test("GET /partner/transactions — sans session → 401", async () => {
+    const res = await request(app).get(TRANSACTIONS);
+    assert.equal(res.status, 401);
+});
+
+test("GET /partner/transactions — liste vide sans encaissement", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.get(TRANSACTIONS);
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, []);
+});
+
+test("GET /partner/transactions — un encaissement, champs corrects, triés du plus ancien au plus récent", async () => {
+    const admin = await makeAdmin();
+    const partner = await makePartner({
+        email: "partner@example.test",
+        password: "passphrase-partner",
+        partnerStatus: "approved",
+    });
+    const employee = await makeEmployee({
+        email: "employee@example.test",
+        firstName: "Jean",
+        lastName: "Dupont",
+        employeeStatus: "approved",
+    });
+    await creditEmployee(employee.id, 5000, admin.id);
+    const qr = await generateEmployeeQr(employee.id);
+
+    const agent = await loginAs(partner.email, partner.password);
+    const cashoutRes = await agent.post(CASHOUT).send({ qrToken: qr.token, amountCents: 1234 });
+    assert.equal(cashoutRes.status, 201);
+
+    const res = await agent.get(TRANSACTIONS);
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.length, 1);
+    assert.equal(res.body[0].id, cashoutRes.body.id);
+    assert.equal(res.body[0].employeeName, "Jean Dupont");
+    assert.equal(res.body[0].amountCents, 1234);
+    assert.equal(typeof res.body[0].createdAt, "string");
 });
 
 test("GET /partner/transactions.csv — sans session → 401", async () => {

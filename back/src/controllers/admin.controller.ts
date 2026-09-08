@@ -17,7 +17,7 @@ import {
     UserNotFoundError,
     type AdminAccountStatus,
 } from "../services/admin.service";
-import { createCompany } from "../services/company.service";
+import { createCompany, listCompanies } from "../services/company.service";
 import {
     creditEmployee,
     EmployeeNotApprovedError,
@@ -47,6 +47,15 @@ export async function postCompany(req: Request, res: Response, next: NextFunctio
         if (pgErrorCode(err) === "23505") {
             return next(conflict("Une entreprise existe déjà avec ce SIREN"));
         }
+        next(err);
+    }
+}
+
+export async function getCompanies(req: Request, res: Response, next: NextFunction) {
+    try {
+        const companies = await listCompanies();
+        res.json(companies);
+    } catch (err) {
         next(err);
     }
 }

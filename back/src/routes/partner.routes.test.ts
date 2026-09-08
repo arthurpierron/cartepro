@@ -366,9 +366,21 @@ test("GET /partner/stats?periode=mois — additionne les encaissements du mois, 
     assert.equal(res.body.count, 2);
     assert.ok(res.body.from);
     assert.ok(res.body.to);
+
+    // le graphique : buckets contigus (le "to" de l'un = le "from" du suivant),
+    // et leur somme doit égaler le total ci-dessus — même filtre, juste redécoupé.
+    assert.ok(Array.isArray(res.body.breakdown));
+    assert.ok(res.body.breakdown.length > 0);
+    for (let i = 0; i < res.body.breakdown.length - 1; i++) {
+        assert.equal(res.body.breakdown[i].to, res.body.breakdown[i + 1].from);
+    }
+    const sumCents = res.body.breakdown.reduce((acc: number, b: { totalCents: number }) => acc + b.totalCents, 0);
+    assert.equal(sumCents, res.body.totalCents);
+    const sumCount = res.body.breakdown.reduce((acc: number, b: { count: number }) => acc + b.count, 0);
+    assert.equal(sumCount, res.body.count);
 });
 
-test("GET /partner/stats?periode=trimestre — 200, réponse bien formée", async () => {
+test("GET /partner/stats?periode=trimestre — 200, breakdown par mois (3 buckets)", async () => {
     const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
     const agent = await loginAs(partner.email, partner.password);
 
@@ -377,15 +389,18 @@ test("GET /partner/stats?periode=trimestre — 200, réponse bien formée", asyn
     assert.equal(res.body.periode, "trimestre");
     assert.equal(res.body.totalCents, 0);
     assert.equal(res.body.count, 0);
+    assert.equal(res.body.breakdown.length, 3);
+    assert.ok(res.body.breakdown.every((b: { totalCents: number; count: number }) => b.totalCents === 0 && b.count === 0));
 });
 
-test("GET /partner/stats?periode=annee — 200, réponse bien formée", async () => {
+test("GET /partner/stats?periode=annee — 200, breakdown par trimestre (4 buckets)", async () => {
     const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
     const agent = await loginAs(partner.email, partner.password);
 
     const res = await agent.get(`${STATS}?periode=annee`);
     assert.equal(res.status, 200);
     assert.equal(res.body.periode, "annee");
+    assert.equal(res.body.breakdown.length, 4);
 });
 
 test("GET /partner/transactions.csv — sans session → 401", async () => {

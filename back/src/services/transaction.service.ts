@@ -341,12 +341,20 @@ async function chargeEmployeeByJti(
 
 export type StatsPeriod = "mois" | "trimestre" | "annee";
 
+export interface StatsBreakdownBucket {
+    from: string;
+    to: string;
+    totalCents: number;
+    count: number;
+}
+
 export interface TransactionStats {
     periode: StatsPeriod;
     from: string;
     to: string;
     totalCents: number;
     count: number;
+    breakdown: StatsBreakdownBucket[];
 }
 
 /** Bornes [from, to) de la période EN COURS, en UTC — "à jour" à la seconde
@@ -366,10 +374,99 @@ function periodBounds(period: StatsPeriod, now: Date): { from: Date; to: Date } 
 }
 
 /**
+ * Granularité du graphique selon la période choisie — mois → semaines,
+ * trimestre → mois, année → trimestres (cf. maquette du dashboard : mois
+ * affiche "montant reçu par semaine", trimestre "par mois", année "par
+ * trimestre"). Semaines ISO (lundi 00:00, comme date_trunc('week', ...) en
+ * Postgres) — une semaine à cheval sur deux mois est normal et volontaire,
+ * la maquette elle-même le montre (semaine 31 démarre fin juillet pour le
+ * mois d'août).
+ */
+type BreakdownGranularity = "week" | "month" | "quarter";
+
+function breakdownGranularity(period: StatsPeriod): BreakdownGranularity {
+    if (period === "mois") return "week";
+    if (period === "trimestre") return "month";
+    return "quarter";
+}
+
+function truncateToGranularity(d: Date, granularity: BreakdownGranularity): Date {
+    if (granularity === "week") {
+        const day = d.getUTCDay();
+        const daysSinceMonday = day === 0 ? 6 : day - 1;
+        const truncated = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+        truncated.setUTCDate(truncated.getUTCDate() - daysSinceMonday);
+        return truncated;
+    }
+    return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
+}
+
+function nextBucketStart(d: Date, granularity: BreakdownGranularity): Date {
+    if (granularity === "week") {
+        return new Date(d.getTime() + 7 * 24 * 60 * 60 * 1000);
+    }
+    const step = granularity === "month" ? 1 : 3;
+    return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + step, 1));
+}
+
+/**
+ * Découpage en sous-périodes pour le graphique. `partnerId` filtre sur un
+ * seul partenaire (dashboard partenaire) ; `null` agrège tous les
+ * partenaires (dashboard admin). Les buckets sans transaction sont inclus à
+ * 0 — un graphique avec un trou pour une semaine sans activité serait
+ * trompeur.
+ */
+async function getBreakdown(
+    period: StatsPeriod,
+    from: Date,
+    to: Date,
+    partnerId: string | null,
+): Promise<StatsBreakdownBucket[]> {
+    const granularity = breakdownGranularity(period);
+
+    const params: unknown[] = [granularity, from, to];
+    let where = "type = 'debit' and created_at >= $2 and created_at < $3";
+    if (partnerId !== null) {
+        params.push(partnerId);
+        where += ` and partner_id = $${params.length}`;
+    }
+
+    const { rows } = await db.query(
+        `select date_trunc($1, created_at) as bucket_start,
+                coalesce(sum(amount_cents), 0)::bigint as total,
+                count(*)::int as count
+         from transactions
+         where ${where}
+         group by bucket_start`,
+        params,
+    );
+
+    const byBucket = new Map<number, { total: number; count: number }>();
+    for (const r of rows) {
+        byBucket.set(new Date(r.bucket_start).getTime(), { total: Number(r.total), count: r.count });
+    }
+
+    const buckets: StatsBreakdownBucket[] = [];
+    let cursor = truncateToGranularity(from, granularity);
+    while (cursor < to) {
+        const bucketTo = nextBucketStart(cursor, granularity);
+        const found = byBucket.get(cursor.getTime());
+        buckets.push({
+            from: cursor.toISOString(),
+            to: bucketTo.toISOString(),
+            totalCents: found?.total ?? 0,
+            count: found?.count ?? 0,
+        });
+        cursor = bucketTo;
+    }
+    return buckets;
+}
+
+/**
  * Chiffres clés pour le dashboard partenaire : montant encaissé (débits
  * uniquement — c'est le seul type de transaction qui porte un partner_id)
  * et nombre d'encaissements, sur la période calendaire en cours, pour CE
- * partenaire uniquement.
+ * partenaire uniquement, plus le détail par sous-période pour le graphique.
  */
 export async function getTransactionStats(partnerId: string, period: StatsPeriod): Promise<TransactionStats> {
     const { from, to } = periodBounds(period, new Date());
@@ -379,12 +476,14 @@ export async function getTransactionStats(partnerId: string, period: StatsPeriod
          where type = 'debit' and partner_id = $1 and created_at >= $2 and created_at < $3`,
         [partnerId, from, to],
     );
+    const breakdown = await getBreakdown(period, from, to, partnerId);
     return {
         periode: period,
         from: from.toISOString(),
         to: to.toISOString(),
         totalCents: Number(rows[0].total),
         count: rows[0].count,
+        breakdown,
     };
 }
 

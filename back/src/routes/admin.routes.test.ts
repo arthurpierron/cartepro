@@ -57,6 +57,110 @@ test("POST /admin/companies — SIREN en doublon → 409", async () => {
     assert.equal(res.status, 409);
 });
 
+test("GET /admin/companies — sans session → 401", async () => {
+    const res = await request(app).get(COMPANIES);
+    assert.equal(res.status, 401);
+});
+
+test("GET /admin/companies — liste triée par nom, pour le regroupement par entreprise à l'abondement", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    await makeCompany({ siren: "812456789", companyName: "Zoo Corp" });
+    await makeCompany({ siren: "812456790", companyName: "ACME Corp" });
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.get(COMPANIES);
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.length, 2);
+    assert.deepEqual(
+        res.body.map((c: { companyName: string }) => c.companyName),
+        ["ACME Corp", "Zoo Corp"],
+    );
+    assert.equal(res.body[0].siren, "812456790");
+    assert.ok(res.body[0].id);
+});
+
+test("GET /admin/companies/:id/employees — sans session → 401", async () => {
+    const company = await makeCompany();
+    const res = await request(app).get(`${COMPANIES}/${company.id}/employees`);
+    assert.equal(res.status, 401);
+});
+
+test("GET /admin/companies/:id/employees — nom, prénom, email, tout statut confondu", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const companyA = await makeCompany({ companyName: "Entreprise A" });
+    const companyB = await makeCompany({ companyName: "Entreprise B" });
+    await makeEmployee({
+        email: "pending@example.test",
+        firstName: "Jean",
+        lastName: "Dupont",
+        employerId: companyA.id,
+        employeeStatus: "pending",
+    });
+    await makeEmployee({
+        email: "approved@example.test",
+        firstName: "Marie",
+        lastName: "Curie",
+        employerId: companyA.id,
+        employeeStatus: "approved",
+    });
+    await makeEmployee({ email: "other-company@example.test", employerId: companyB.id });
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.get(`${COMPANIES}/${companyA.id}/employees`);
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.total, 2);
+    assert.equal(res.body.page, 1);
+    assert.equal(res.body.limit, 5);
+    assert.equal(res.body.data.length, 2);
+    const names = res.body.data
+        .map((e: { firstName: string; lastName: string }) => `${e.firstName} ${e.lastName}`)
+        .sort();
+    assert.deepEqual(names, ["Jean Dupont", "Marie Curie"]);
+    assert.ok(res.body.data.every((e: { email: string }) => typeof e.email === "string" && e.email.includes("@")));
+});
+
+test("GET /admin/companies/:id/employees — pagination : 5 par page, page 2 renvoie le reste", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const company = await makeCompany();
+    for (let i = 0; i < 7; i++) {
+        await makeEmployee({ email: `employee-${i}@example.test`, employerId: company.id });
+    }
+
+    const agent = await loginAs(admin.email, admin.password);
+
+    const page1 = await agent.get(`${COMPANIES}/${company.id}/employees?page=1`);
+    assert.equal(page1.status, 200);
+    assert.equal(page1.body.total, 7);
+    assert.equal(page1.body.limit, 5);
+    assert.equal(page1.body.data.length, 5);
+
+    const page2 = await agent.get(`${COMPANIES}/${company.id}/employees?page=2`);
+    assert.equal(page2.status, 200);
+    assert.equal(page2.body.total, 7);
+    assert.equal(page2.body.data.length, 2);
+});
+
+test("GET /admin/companies/:id/employees — id malformé → 400", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const agent = await loginAs(admin.email, admin.password);
+
+    const res = await agent.get(`${COMPANIES}/not-a-uuid/employees`);
+    assert.equal(res.status, 400);
+});
+
+test("GET /admin/companies/:id/employees — entreprise sans salarié → liste vide", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const company = await makeCompany();
+    const agent = await loginAs(admin.email, admin.password);
+
+    const res = await agent.get(`${COMPANIES}/${company.id}/employees`);
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.data, []);
+    assert.equal(res.body.total, 0);
+});
+
 test("GET /admin/employees?status=pending — liste les salariés en attente, toutes entreprises confondues", async () => {
     const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
     const companyA = await makeCompany({ companyName: "Entreprise A" });
@@ -323,26 +427,34 @@ test("GET /admin/users — liste salariés + partenaires, pas les admins", async
         companyName: "Boulangerie Vasseur",
         siren: "812456789",
     });
-    await makeEmployee({ email: "employee@example.test" });
+    await makeEmployee({ email: "employee@example.test", firstName: "Jean", lastName: "Dupont" });
 
     const agent = await loginAs(admin.email, admin.password);
     const res = await agent.get(USERS);
 
     assert.equal(res.status, 200);
     assert.equal(res.body.total, 2);
+    assert.equal(res.body.limit, 10);
     assert.equal(res.body.counts.total, 2);
     const partnerRow = res.body.data.find((u: { type: string }) => u.type === "partner");
     assert.deepEqual(partnerRow, {
         id: partner.id,
-        nom: "Boulangerie Vasseur",
-        identifiant: "812456789",
         type: "partner",
         cree: partnerRow.cree,
         etat: "active",
+        companyName: "Boulangerie Vasseur",
+        siren: "812456789",
     });
     const employeeRow = res.body.data.find((u: { type: string }) => u.type === "employee");
-    assert.equal(employeeRow.nom, "employee@example.test");
-    assert.equal(employeeRow.identifiant, "employee@example.test");
+    assert.deepEqual(employeeRow, {
+        id: employeeRow.id,
+        type: "employee",
+        cree: employeeRow.cree,
+        etat: "active",
+        firstName: "Jean",
+        lastName: "Dupont",
+        email: "employee@example.test",
+    });
 });
 
 test("GET /admin/users?role=partner — filtre par type", async () => {
@@ -356,6 +468,26 @@ test("GET /admin/users?role=partner — filtre par type", async () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.data.length, 1);
     assert.equal(res.body.data[0].type, "partner");
+});
+
+test("GET /admin/users — pagination : 10 par page, page 2 renvoie le reste", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    for (let i = 0; i < 12; i++) {
+        await makeEmployee({ email: `employee-${i}@example.test` });
+    }
+
+    const agent = await loginAs(admin.email, admin.password);
+
+    const page1 = await agent.get(`${USERS}?page=1`);
+    assert.equal(page1.status, 200);
+    assert.equal(page1.body.total, 12);
+    assert.equal(page1.body.limit, 10);
+    assert.equal(page1.body.data.length, 10);
+
+    const page2 = await agent.get(`${USERS}?page=2`);
+    assert.equal(page2.status, 200);
+    assert.equal(page2.body.total, 12);
+    assert.equal(page2.body.data.length, 2);
 });
 
 test("GET /admin/users?status=suspended — filtre par statut, les compteurs restent globaux", async () => {
@@ -382,7 +514,7 @@ test("GET /admin/users?q= — cherche sur l'email ou le SIREN, insensible à la 
 
     assert.equal(res.status, 200);
     assert.equal(res.body.data.length, 1);
-    assert.equal(res.body.data[0].nom, "Boulangerie Vasseur");
+    assert.equal(res.body.data[0].companyName, "Boulangerie Vasseur");
 });
 
 test("POST /admin/users/:id/suspend — motif manquant → 422", async () => {

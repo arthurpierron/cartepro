@@ -2,12 +2,14 @@
 // (suspension/réactivation). Le circuit d'agrément partenaire vit à part.
 
 import type { NextFunction, Request, Response } from "express";
-import { pageParams, paginate } from "../lib/pagination";
+import { pageParams, paginate, type PageParams } from "../lib/pagination";
 import { badRequest, conflict, notFound, unprocessable } from "../lib/http-error";
 import {
     AlreadyInStatusError,
+    COMPANY_EMPLOYEES_PAGE_SIZE,
     EMPLOYEES_PAGE_SIZE,
     EmployeeNotFoundError,
+    listCompanyEmployees,
     listEmployees as listEmployeesForReview,
     listPartners as listPartnersForReview,
     listUsers,
@@ -16,9 +18,10 @@ import {
     setPartnerApproval,
     setUserStatus,
     UserNotFoundError,
+    USERS_PAGE_SIZE,
     type AdminAccountStatus,
 } from "../services/admin.service";
-import { createCompany } from "../services/company.service";
+import { createCompany, listCompanies } from "../services/company.service";
 import {
     creditEmployee,
     EmployeeNotApprovedError,
@@ -48,6 +51,33 @@ export async function postCompany(req: Request, res: Response, next: NextFunctio
         if (pgErrorCode(err) === "23505") {
             return next(conflict("Une entreprise existe déjà avec ce SIREN"));
         }
+        next(err);
+    }
+}
+
+export async function getCompanies(_req: Request, res: Response, next: NextFunction) {
+    try {
+        res.json(await listCompanies());
+    } catch (err) {
+        next(err);
+    }
+}
+
+export async function getCompanyEmployees(req: Request, res: Response, next: NextFunction) {
+    const companyId = req.params.id as string;
+    if (!UUID_RE.test(companyId)) {
+        return next(badRequest("companyId doit être un identifiant valide"));
+    }
+    try {
+        const { page } = pageParams(req.query);
+        const params: PageParams = {
+            page,
+            limit: COMPANY_EMPLOYEES_PAGE_SIZE,
+            offset: (page - 1) * COMPANY_EMPLOYEES_PAGE_SIZE,
+        };
+        const { data, total } = await listCompanyEmployees(companyId, page);
+        res.json(paginate(data, total, params));
+    } catch (err) {
         next(err);
     }
 }
@@ -180,7 +210,8 @@ export async function getUsers(req: Request, res: Response, next: NextFunction) 
             throw badRequest("status doit être active ou suspended");
         }
 
-        const params = pageParams(req.query);
+        const { page } = pageParams(req.query);
+        const params: PageParams = { page, limit: USERS_PAGE_SIZE, offset: (page - 1) * USERS_PAGE_SIZE };
         const { data, total, counts } = await listUsers(
             {
                 ...(typeof req.query.q === "string" ? { q: req.query.q } : {}),

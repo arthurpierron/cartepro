@@ -79,6 +79,52 @@ export async function listEmployees(
     };
 }
 
+export interface CompanyEmployee {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+}
+
+/** Une page = 5 salariés (fixe, pas configurable par l'appelant) — écran
+ * d'abondement, affichage à part de EMPLOYEES_PAGE_SIZE (10, l'écran de
+ * revue des rattachements). */
+export const COMPANY_EMPLOYEES_PAGE_SIZE = 5;
+
+/** Pour l'écran d'abondement : une fois l'entreprise choisie (listCompanies),
+ * tous ses salariés (tout statut confondu — pas seulement approved, l'admin
+ * doit pouvoir voir qui n'est pas encore rattaché). */
+export async function listCompanyEmployees(
+    companyId: string,
+    page = 1,
+): Promise<{ data: CompanyEmployee[]; total: number }> {
+    const { rows: countRows } = await db.query(
+        "select count(*)::int as total from employees where employer_id = $1",
+        [companyId],
+    );
+    const total = countRows[0].total;
+
+    const offset = (page - 1) * COMPANY_EMPLOYEES_PAGE_SIZE;
+    const { rows } = await db.query(
+        `select u.id, e.first_name, e.last_name, u.email
+         from employees e
+         join users u on u.id = e.user_id
+         where e.employer_id = $1
+         order by e.last_name, e.first_name
+         limit $2 offset $3`,
+        [companyId, COMPANY_EMPLOYEES_PAGE_SIZE, offset],
+    );
+    return {
+        total,
+        data: rows.map((r) => ({
+            id: r.id,
+            firstName: r.first_name,
+            lastName: r.last_name,
+            email: r.email,
+        })),
+    };
+}
+
 export class EmployeeNotFoundError extends Error {}
 
 export async function setEmployeeApproval(
@@ -198,14 +244,22 @@ export async function setPartnerApproval(
 export type AdminAccountType = "employee" | "partner";
 export type AdminAccountStatus = "active" | "suspended";
 
+/** Identité affichée : nom/prénom/email pour un salarié, company_name/siren
+ * pour un partenaire (l'employeur) — jamais les deux à la fois. */
 export interface AdminUserDTO {
     id: string;
-    nom: string;
-    identifiant: string;
     type: AdminAccountType;
     cree: string;
     etat: AdminAccountStatus;
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+    companyName?: string;
+    siren?: string;
 }
+
+/** Une page = 10 comptes (fixe, pas configurable par l'appelant). */
+export const USERS_PAGE_SIZE = 10;
 
 export interface AdminUserFilters {
     q?: string;
@@ -253,6 +307,7 @@ export async function listUsers(
             (count(*) filter (where u.user_status = 'suspended'))::int as suspended
          from users u
          left join partners p on p.user_id = u.id
+         left join employees e on e.user_id = u.id
          where ${baseWhere}`,
         baseParams,
     );
@@ -268,9 +323,11 @@ export async function listUsers(
     dataParams.push(limit, offset);
 
     const { rows } = await db.query(
-        `select u.id, u.role, u.user_status as status, u.created_at, u.email, p.company_name, p.siren
+        `select u.id, u.role, u.user_status as status, u.created_at, u.email,
+                p.company_name, p.siren, e.first_name, e.last_name
          from users u
          left join partners p on p.user_id = u.id
+         left join employees e on e.user_id = u.id
          where ${where}
          order by u.created_at desc
          limit $${dataParams.length - 1} offset $${dataParams.length}`,
@@ -279,11 +336,12 @@ export async function listUsers(
 
     const data: AdminUserDTO[] = rows.map((r) => ({
         id: r.id,
-        nom: r.role === "partner" ? r.company_name : r.email,
-        identifiant: r.role === "partner" ? r.siren : r.email,
         type: r.role,
         cree: toIsoDate(r.created_at),
         etat: r.status,
+        ...(r.role === "partner"
+            ? { companyName: r.company_name, siren: r.siren }
+            : { firstName: r.first_name, lastName: r.last_name, email: r.email }),
     }));
 
     return { data, total, counts };

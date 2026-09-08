@@ -24,6 +24,7 @@ function formatCompteARebours(secondes: number) {
 export function Pay() {
   const [etat, setEtat] = useState<QrState>({ state: 'loading' })
   const [secondesRestantes, setSecondesRestantes] = useState(0)
+  const [copie, setCopie] = useState(false)
   const enCours = useRef(false)
 
   const generateQr = useCallback(async () => {
@@ -45,6 +46,14 @@ export function Pay() {
   useEffect(() => {
     generateQr()
   }, [generateQr])
+
+  async function copierLeCode() {
+    if (etat.state !== 'ready')
+      return
+    await navigator.clipboard.writeText(etat.qr.token)
+    setCopie(true)
+    setTimeout(() => setCopie(false), 2000)
+  }
 
   useEffect(() => {
     if (etat.state !== 'ready')
@@ -109,9 +118,17 @@ export function Pay() {
             Présentez ce code à l'appareil du partenaire. Il se renouvelle automatiquement à expiration.
           </span>
 
-          <Button variant="secondary" size="sm" onClick={generateQr}>
-            Générer un nouveau code
-          </Button>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <Button variant="secondary" size="sm" onClick={generateQr}>
+              Générer un nouveau code
+            </Button>
+            <Button variant="tertiary" size="sm" onClick={copierLeCode}>
+              {copie ? 'Copié !' : 'Copier le code'}
+            </Button>
+          </div>
+          <span className="font-serif text-[0.8125rem] text-slate">
+            Pas de scanner côté partenaire pour l'instant : transmettez-lui ce code copié.
+          </span>
         </>
       )}
     </div>

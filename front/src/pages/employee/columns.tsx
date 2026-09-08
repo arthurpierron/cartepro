@@ -1,8 +1,8 @@
 import { Amount } from '../../components/amount'
 import { StateLabel } from '../../components/stateLabel'
 import type { Column } from '../../components/datatable'
-import { formatEuros } from '../../lib/format'
-import { STATUT_TRANSACTION_COLOR } from '../../lib/transactionStatus'
+import { formatMontantSigne } from '../../lib/format'
+import { STATUT_TRANSACTION_EMPLOYE_COLOR } from './types'
 import type { TransactionEmploye } from './types'
 
 export const HISTORIQUE_COLUMNS: Column<TransactionEmploye>[] = [
@@ -24,7 +24,7 @@ export const HISTORIQUE_COLUMNS: Column<TransactionEmploye>[] = [
     align: 'right',
     render: (t) => (
       <Amount className="justify-end">
-        <span className="font-medium text-blue-deep tabular-nums">{formatEuros(t.montant)}</span>
+        <span className="font-medium text-blue-deep tabular-nums">{formatMontantSigne(t.montant, t.type)}</span>
       </Amount>
     ),
   },
@@ -35,7 +35,7 @@ export const HISTORIQUE_COLUMNS: Column<TransactionEmploye>[] = [
     cardFullWidth: true,
     render: (t) => (
       <div className="flex flex-col gap-0.5 text-sm">
-        <StateLabel color={STATUT_TRANSACTION_COLOR[t.etat]}>{t.etat}</StateLabel>
+        <StateLabel color={STATUT_TRANSACTION_EMPLOYE_COLOR[t.etat]}>{t.etat}</StateLabel>
         {t.motif && <span className="text-[0.8125rem] text-slate">{t.motif}</span>}
       </div>
     ),

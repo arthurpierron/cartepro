@@ -1,13 +1,15 @@
 import logoMark from '../assets/favicon.svg'
-import { formatEuros } from '../lib/format'
+import { formatEuros, formatMontantSigne } from '../lib/format'
 
 export interface BalanceCardProps {
   balance: number
   lastMovementAmount?: number
+  /** credit = abondement/retour d'argent (+), debit = paiement chez un partenaire (−). */
+  lastMovementType?: 'credit' | 'debit'
 }
 
 /** Carte de solde de l'espace salarié, dans l'esprit d'une vraie carte bancaire. */
-export function BalanceCard({ balance, lastMovementAmount }: BalanceCardProps) {
+export function BalanceCard({ balance, lastMovementAmount, lastMovementType }: BalanceCardProps) {
   return (
     <div className="flex w-full max-w-lg flex-col gap-7 rounded-2xl bg-blue-primary p-8 text-white">
       <div className="flex items-center justify-between gap-3">
@@ -27,7 +29,9 @@ export function BalanceCard({ balance, lastMovementAmount }: BalanceCardProps) {
       {lastMovementAmount !== undefined && (
         <div className="flex items-center justify-between border-t border-white/20 pt-5">
           <span className="font-sans text-base text-white/70">Dernier mouvement</span>
-          <span className="font-sans text-base font-medium tabular-nums">− {formatEuros(lastMovementAmount)}</span>
+          <span className="font-sans text-base font-medium tabular-nums">
+            {formatMontantSigne(lastMovementAmount, lastMovementType ?? 'debit')}
+          </span>
         </div>
       )}
     </div>

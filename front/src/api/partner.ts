@@ -48,3 +48,19 @@ export async function fetchPartnerProfile(): Promise<PartnerProfile> {
     },
   }
 }
+
+export interface CashOutResult {
+  id: string
+  employeeId: string
+  balanceCents: number
+}
+
+/**
+ * Débite réellement le salarié via le jeton de son QR (voir back/transaction.service :
+ * chargeEmployeeByQr). Échoue tant que l'agrément du partenaire n'est pas approuvé
+ * (partners_status), aucune route ne le permettant encore aujourd'hui.
+ */
+export async function cashOut(qrToken: string, amountCents: number): Promise<CashOutResult> {
+  const response = await api.post<CashOutResult>('/partner/cashout', { qrToken, amountCents })
+  return response.data
+}

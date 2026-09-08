@@ -185,7 +185,17 @@ export function rattachementEmployeurColumns(handlers: {
   ]
 }
 
-export function beneficiaireColumns(montant: number): Column<Beneficiaire>[] {
+export type CreditState =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'done'; amountCents: number }
+  | { status: 'error'; message: string }
+
+export function beneficiaireColumns(
+  montant: number,
+  creditStates: Record<string, CreditState>,
+  onCrediter: (beneficiaire: Beneficiaire) => void,
+): Column<Beneficiaire>[] {
   return [
     {
       key: 'nom',
@@ -200,10 +210,53 @@ export function beneficiaireColumns(montant: number): Column<Beneficiaire>[] {
     },
     {
       key: 'montant',
-      header: 'Montant attribué',
-      width: '10rem',
+      header: 'Montant',
+      width: '8.75rem',
       align: 'right',
       render: () => <Amount className="justify-end">{formatEuros(montant)}</Amount>,
+    },
+    {
+      key: 'action',
+      header: 'Action',
+      width: '13.125rem',
+      cardFullWidth: true,
+      render: (b) => {
+        const state = creditStates[b.id] ?? { status: 'idle' }
+
+        if (state.status === 'done') {
+          return (
+            <div className="flex flex-col gap-0.5">
+              <span className="text-sm">
+                <StateLabel color="success">Crédité</StateLabel>
+              </span>
+              <div className="flex items-baseline gap-2">
+                <span className="text-[0.8125rem] text-slate tabular-nums">+{formatEuros(state.amountCents / 100)}</span>
+                <span className="text-[0.6875rem] font-bold tracking-[0.04em] text-warning uppercase">Simulation</span>
+                <Button variant="tertiary" size="xs" onClick={() => onCrediter(b)}>
+                  Recréditer
+                </Button>
+              </div>
+            </div>
+          )
+        }
+
+        if (state.status === 'error') {
+          return (
+            <div className="flex flex-col gap-1">
+              <span className="text-[0.8125rem] text-danger">{state.message}</span>
+              <Button variant="destructive" size="xs" onClick={() => onCrediter(b)}>
+                Réessayer
+              </Button>
+            </div>
+          )
+        }
+
+        return (
+          <Button variant="primary" size="xs" disabled={montant <= 0 || state.status === 'loading'} onClick={() => onCrediter(b)}>
+            {state.status === 'loading' ? 'Envoi…' : 'Créditer'}
+          </Button>
+        )
+      },
     },
   ]
 }

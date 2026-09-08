@@ -4,6 +4,11 @@ export function formatEuros(value: number) {
   return euroFormatter.format(value)
 }
 
+/** Préfixe « − » pour un débit (paiement chez un partenaire), « + » pour un crédit (abondement, retour d'argent). */
+export function formatMontantSigne(value: number, type: 'credit' | 'debit') {
+  return `${type === 'debit' ? '−' : '+'} ${formatEuros(value)}`
+}
+
 const numberFormatter = new Intl.NumberFormat('fr-FR')
 
 export function formatNombre(value: number) {

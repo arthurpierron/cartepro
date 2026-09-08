@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '../../components/button'
 import { Input } from '../../components/input'
 import { Amount } from '../../components/amount'
@@ -7,43 +7,43 @@ import { ConfirmDialog } from '../../components/confirmdialog'
 import { KpiCard } from '../../components/kpicard'
 import { downloadCsv } from '../../lib/csv'
 import { formatEuros, formatNombre } from '../../lib/format'
+import { cashOut } from '../../api/partner'
+import { ApiError } from '../../api/client'
 import { TRANSACTION_COLUMNS } from './columns'
 import { PROCHAIN_VERSEMENT, STATS_PAR_PERIODE, TRANSACTIONS } from './mockData'
-import type { Transaction } from './types'
+import type { CashOutResult } from '../../api/partner'
 
-const LONGUEUR_CODE = 8
-
-function genererCodeSalarie() {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-  return Array.from({ length: LONGUEUR_CODE }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join('')
-}
+type EncaissementState =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'success'; result: CashOutResult; montant: number }
+  | { status: 'error'; message: string }
 
 export function EncaisserView() {
-  const [transactions, setTransactions] = useState(TRANSACTIONS)
+  const [transactions] = useState(TRANSACTIONS)
   const [montant, setMontant] = useState('')
-  const [code, setCode] = useState('')
+  const [qrToken, setQrToken] = useState('')
   const [confirmationOuverte, setConfirmationOuverte] = useState(false)
-  const compteur = useRef(0)
+  const [encaissement, setEncaissement] = useState<EncaissementState>({ status: 'idle' })
 
   const stats = STATS_PAR_PERIODE.mois
   const montantSaisi = Number(montant.replace(',', '.'))
   const montantValide = Number.isFinite(montantSaisi) && montantSaisi > 0
-  const codeValide = code.trim().length === LONGUEUR_CODE
+  const tokenValide = qrToken.trim().length > 0
   const aValider = transactions.filter((t) => t.etat === 'En attente').length
 
-  function enregistrerTransaction() {
-    compteur.current += 1
-    const nouvelle: Transaction = {
-      reference: `TX-${new Date().getFullYear()}-${String(compteur.current).padStart(4, '0')}`,
-      date: new Date().toLocaleDateString('fr-FR'),
-      salarie: `Code ${code.trim().toUpperCase()}`,
-      montant: montantSaisi,
-      etat: 'En attente',
-    }
-    setTransactions((prev) => [nouvelle, ...prev])
-    setMontant('')
-    setCode('')
+  async function encaisser() {
     setConfirmationOuverte(false)
+    setEncaissement({ status: 'loading' })
+    try {
+      const result = await cashOut(qrToken.trim(), Math.round(montantSaisi * 100))
+      setEncaissement({ status: 'success', result, montant: montantSaisi })
+      setMontant('')
+      setQrToken('')
+    } catch (err) {
+      const message = err instanceof ApiError ? err.message : "L'encaissement n'a pas pu être enregistré."
+      setEncaissement({ status: 'error', message })
+    }
   }
 
   function exporterPeriode() {
@@ -70,6 +70,9 @@ export function EncaisserView() {
               Exporter la période
             </Button>
           </div>
+          <span className="font-serif text-[0.9375rem] text-slate">
+            Historique de démonstration — aucune route ne permet encore à un partenaire de relire ses encaissements réels.
+          </span>
           <DataTable columns={TRANSACTION_COLUMNS} data={transactions} rowKey={(t) => t.reference} />
         </div>
 
@@ -82,49 +85,58 @@ export function EncaisserView() {
             placeholder="0,00"
             value={montant}
             onChange={(e) => setMontant(e.target.value)}
-            helperText="Simulation — le montant est confirmé par le salarié avant débit."
+            helperText="Le débit est immédiat et définitif dès validation du jeton."
           />
 
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2">
             <Input
-              label="Code salarié"
-              placeholder="8 caractères"
-              maxLength={LONGUEUR_CODE}
-              value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase())}
-              error={code.length > 0 && !codeValide ? `Le code compte ${LONGUEUR_CODE} caractères.` : undefined}
+              label="Jeton QR du salarié"
+              placeholder="Collez ici le code affiché sous le QR du salarié"
+              value={qrToken}
+              onChange={(e) => setQrToken(e.target.value)}
+              helperText="Pas encore de scanner caméra : le salarié vous transmet le code depuis son écran de paiement."
             />
-            <Button variant="secondary" fullWidth onClick={() => setCode(genererCodeSalarie())}>
-              Scanner le QR code
-            </Button>
-            <span className="font-serif text-[0.9375rem] leading-[1.5] text-slate">
-              Ou saisir les 8 caractères affichés sur l'écran du salarié.
-            </span>
           </div>
 
           <div className="flex flex-col gap-2 border-t border-line pt-4">
-            <Button variant="primary" fullWidth disabled={!montantValide || !codeValide} onClick={() => setConfirmationOuverte(true)}>
-              Valider la transaction
+            <Button
+              variant="primary"
+              fullWidth
+              disabled={!montantValide || !tokenValide || encaissement.status === 'loading'}
+              onClick={() => setConfirmationOuverte(true)}
+            >
+              {encaissement.status === 'loading' ? 'Encaissement…' : 'Encaisser'}
             </Button>
-            <span className="font-sans text-center text-[0.8125rem] text-slate">
-              Le salarié confirme sur son téléphone avant débit effectif.
-            </span>
           </div>
+
+          {encaissement.status === 'success' && (
+            <div className="flex flex-col gap-1 border border-success bg-success-light p-4">
+              <span className="font-sans text-sm font-medium text-success">Encaissement réussi</span>
+              <div className="flex items-baseline gap-2">
+                <span className="font-sans text-lg font-bold text-blue-deep tabular-nums">
+                  {formatEuros(encaissement.montant)}
+                </span>
+                <span className="text-[0.6875rem] font-bold tracking-[0.04em] text-warning uppercase">Simulation</span>
+              </div>
+              <span className="font-serif text-[0.8125rem] text-slate">Référence : {encaissement.result.id}</span>
+            </div>
+          )}
+
+          {encaissement.status === 'error' && (
+            <div className="font-serif border border-danger bg-danger-light p-4 text-sm text-danger">
+              {encaissement.message}
+            </div>
+          )}
         </aside>
       </div>
 
       <ConfirmDialog
         open={confirmationOuverte}
-        title="Valider la transaction"
-        description={
-          <>
-            La demande part sur le téléphone du salarié : le débit n'a lieu qu'après sa confirmation. La transaction reste
-            « en attente » jusque-là.
-          </>
-        }
-        confirmLabel="Envoyer au salarié"
+        title="Encaisser la transaction"
+        description="Le débit est exécuté immédiatement sur le solde du salarié, sans confirmation de sa part."
+        confirmLabel="Encaisser"
         confirmVariant="primary"
-        onConfirm={enregistrerTransaction}
+        onConfirm={encaisser}
         onCancel={() => setConfirmationOuverte(false)}
       >
         <div className="font-sans flex flex-col gap-2 border border-line bg-paper p-4 text-[0.9375rem]">
@@ -135,10 +147,6 @@ export function EncaisserView() {
                 {montantValide ? formatEuros(montantSaisi) : '—'}
               </span>
             </Amount>
-          </div>
-          <div className="flex items-baseline justify-between gap-4">
-            <span className="text-slate">Code salarié</span>
-            <span className="font-medium text-ink tabular-nums">{code.trim().toUpperCase()}</span>
           </div>
         </div>
       </ConfirmDialog>

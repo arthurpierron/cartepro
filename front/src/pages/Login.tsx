@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 
 import { login } from "../api/auth";
 import { useAuth } from "../contexts/AuthContext";
+import { ApiError } from "../api/client";
 
 import { Button } from "../components/button";
 import { Input } from "../components/input";
@@ -18,10 +19,11 @@ function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    setError(null);
     const loginData: LoginData = {
       email,
       password
@@ -30,7 +32,6 @@ function Login() {
     try {
       const data = await login(loginData);
 
-      console.log("Connexion ok:", data);
       authenticate(data);
 
       const role = data.role;
@@ -48,9 +49,9 @@ function Login() {
         default:
           navigate("/not-found");
       }
-    } catch (error) {
-      console.error("Connexion ko:", error);
-      setError(true);
+    } catch (err) {
+      console.error("Connexion ko:", err);
+      setError(err instanceof ApiError ? err.message : "Identifiants incorrects. Veuillez réessayer.");
     }
   };
 
@@ -62,7 +63,7 @@ function Login() {
           subtitle="Salarié, partenaire ou agent : un seul point d'entrée. Votre espace est déterminé par votre compte."
         />
         {error && (<InfoBanner color="danger">
-          Identifiants incorrects. Veuillez réessayer.
+          {error}
         </InfoBanner>)}
 
         <form className="flex flex-col gap-6" onSubmit={handleSubmit}>

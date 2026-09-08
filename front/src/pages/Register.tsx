@@ -1,10 +1,9 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 
 import type { Employee } from "../types/employee";
 import type { Partner } from "../types/partner";
 import { registerEmployee, registerPartner } from "../api/auth";
-import { useAuth } from "../contexts/AuthContext";
 import { Input } from "../components/input";
 import { Button } from "../components/button";
 import { ViewHeader } from "../components/viewheader";
@@ -14,10 +13,9 @@ export type RegisterType = 'employee' | 'partner';
 type RegisterData = Employee | Partner;
 
 function Register({ type }: { type: RegisterType }) {
-  const navigate = useNavigate();
-  const { authenticate } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const [registered, setRegistered] = useState(false);
 
 	const [registerData, setRegisterData] = useState<RegisterData>(
 		type === 'employee' ? {
@@ -41,18 +39,40 @@ function Register({ type }: { type: RegisterType }) {
 		e.preventDefault();
 		setError(null);
 		try {
-			const data = type === 'employee'
-				? await registerEmployee(registerData as Employee)
-				: await registerPartner(registerData as Partner);
-
-			// Le back ouvre déjà la session à l'inscription : pas besoin de rappeler /login.
-			authenticate(data);
-			navigate(data.role === 'partner' ? '/partner' : '/employee');
+			// Le back n'ouvre plus de session à l'inscription : un salarié doit d'abord
+			// être approuvé par un admin avant de pouvoir se connecter (cf. login).
+			if (type === 'employee') {
+				await registerEmployee(registerData as Employee);
+			} else {
+				await registerPartner(registerData as Partner);
+			}
+			setRegistered(true);
 		} catch (error) {
 			console.error('Error registering:', error);
 			setError(error instanceof Error ? error.message : 'An unknown error occurred');
 		}
 	};
+
+	if (registered) {
+		return (
+			<div className="w-full overflow-y-auto p-10 flex flex-col gap-6">
+				<ViewHeader
+					title="Inscription enregistrée"
+					subtitle={
+						type === 'employee'
+							? "Votre rattachement doit encore être validé par un administrateur avant que vous puissiez vous connecter."
+							: "Votre dossier partenaire est en cours d'instruction."
+					}
+				/>
+				<InfoBanner>
+					Vous serez informé une fois votre compte activé. Vous pourrez alors vous connecter avec les identifiants que vous venez de choisir.
+				</InfoBanner>
+				<Link to="/login">
+					<Button variant="primary">Retour à la connexion</Button>
+				</Link>
+			</div>
+		);
+	}
 
 	return (
 		<div className="w-full overflow-y-auto p-10 flex flex-col gap-6">
@@ -176,7 +196,7 @@ function Register({ type }: { type: RegisterType }) {
 				Transmettre la demande
 			</Button>
 			<InfoBanner>
-				Un mail vous sera envoyé pour confirmer la création du compte. Vous pourrez ensuite vous connecter avec vos identifiants.
+				Votre inscription doit être validée par un administrateur avant que vous puissiez vous connecter.
 			</InfoBanner>
 		</div>
 	);

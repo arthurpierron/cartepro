@@ -100,3 +100,16 @@ export async function fetchApprovedEmployees(): Promise<Beneficiaire[]> {
     employeurNom: item.companyName,
   }))
 }
+
+/** Crédite réellement le solde d'un salarié (une route = un salarié, pas de crédit groupé). */
+export async function creditEmployee(
+  employeeId: string,
+  amountCents: number,
+  motif?: string,
+): Promise<{ id: string; balanceCents: number }> {
+  const response = await api.post<{ id: string; balanceCents: number }>(`/admin/employees/${employeeId}/credit`, {
+    amountCents,
+    ...(motif ? { motif } : {}),
+  })
+  return response.data
+}

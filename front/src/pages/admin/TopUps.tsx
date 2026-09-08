@@ -7,9 +7,10 @@ import { SearchPicker } from '../../components/searchpicker'
 import { Chip } from '../../components/chip'
 import { InfoBanner } from '../../components/infobanner'
 import { beneficiaireColumns } from './columns'
+import type { CreditState } from './columns'
 import { formatEuros } from '../../lib/format'
 import { AMOUNT_TIERS } from './mockData'
-import { fetchApprovedEmployees } from '../../api/admin'
+import { creditEmployee, fetchApprovedEmployees } from '../../api/admin'
 import { ApiError } from '../../api/client'
 import type { Beneficiaire } from './types'
 
@@ -28,6 +29,18 @@ export function AbondementsView() {
   const [employeurId, setEmployeurId] = useState<string | null>(null)
   const [choixEmployeurOuvert, setChoixEmployeurOuvert] = useState(false)
   const [montant, setMontant] = useState(150)
+  const [creditStates, setCreditStates] = useState<Record<string, CreditState>>({})
+
+  async function crediter(beneficiaire: Beneficiaire) {
+    setCreditStates((prev) => ({ ...prev, [beneficiaire.id]: { status: 'loading' } }))
+    try {
+      await creditEmployee(beneficiaire.id, montant * 100)
+      setCreditStates((prev) => ({ ...prev, [beneficiaire.id]: { status: 'done', amountCents: montant * 100 } }))
+    } catch (err) {
+      const message = err instanceof ApiError ? err.message : "Le crédit n'a pas pu être enregistré."
+      setCreditStates((prev) => ({ ...prev, [beneficiaire.id]: { status: 'error', message } }))
+    }
+  }
 
   useEffect(() => {
     fetchApprovedEmployees()
@@ -59,6 +72,7 @@ export function AbondementsView() {
   const employeur = employeurs.find((e) => e.id === employeurId) ?? null
   const beneficiaires = tousLesBeneficiaires.filter((b) => b.employeurId === employeurId)
   const totalACrediter = beneficiaires.length * montant
+  const beneficiairesCredites = beneficiaires.filter((b) => creditStates[b.id]?.status === 'done').length
 
   if (loadingState.status === 'loading') {
     return <div className="font-serif p-8 text-center text-base text-slate">Chargement des salariés…</div>
@@ -125,7 +139,7 @@ export function AbondementsView() {
               step={1}
               value={montant}
               onChange={(e) => setMontant(Number(e.target.value) || 0)}
-              helperText="Simulation — aucun montant n'est engagé tant que l'abondement n'est pas exécuté."
+              helperText="Ce montant est crédité immédiatement au clic sur « Créditer », salarié par salarié."
               className="max-w-[16rem]"
             />
           </div>
@@ -133,9 +147,15 @@ export function AbondementsView() {
           <div className="flex flex-col gap-4">
             <div className="flex items-baseline justify-between gap-4">
               <span className="font-sans text-base font-bold text-blue-deep">Bénéficiaires</span>
-              <span className="font-sans text-sm text-slate">{beneficiaires.length} salariés</span>
+              <span className="font-sans text-sm text-slate">
+                {beneficiairesCredites} / {beneficiaires.length} crédité(s)
+              </span>
             </div>
-            <DataTable columns={beneficiaireColumns(montant)} data={beneficiaires} rowKey={(b) => b.id} />
+            <DataTable
+              columns={beneficiaireColumns(montant, creditStates, crediter)}
+              data={beneficiaires}
+              rowKey={(b) => b.id}
+            />
           </div>
         </div>
 
@@ -159,7 +179,7 @@ export function AbondementsView() {
           </div>
 
           <div className="flex flex-col gap-1 border-t border-line pt-4">
-            <span className="font-sans text-sm text-slate">Total à créditer</span>
+            <span className="font-sans text-sm text-slate">Total si tous crédités</span>
             <Amount>
               <span className="font-sans text-[1.75rem] font-bold text-blue-deep tabular-nums">
                 {formatEuros(totalACrediter)}
@@ -168,18 +188,9 @@ export function AbondementsView() {
           </div>
 
           <InfoBanner>
-            Simulation : aucune route ne permet encore d'exécuter réellement un abondement (créditer le solde
-            des salariés). Employeur et bénéficiaires sont en revanche les vrais rattachements validés.
+            Chaque « Créditer » exécute un vrai crédit du solde du salarié, journalisé au journal des actions.
+            Il n'existe pas d'action d'annulation : vérifiez le montant avant de valider.
           </InfoBanner>
-
-          <div className="flex flex-col gap-3">
-            <Button variant="primary" fullWidth disabled>
-              Exécuter l'abondement
-            </Button>
-            <span className="font-sans text-center text-[0.8125rem] text-slate">
-              Pas encore disponible — nécessite la route de crédit des transactions.
-            </span>
-          </div>
         </aside>
       </div>
 

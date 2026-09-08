@@ -30,8 +30,15 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/cartepro
-      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/cartepro_test
+      # Rôle applicatif restreint (créé par db/migrations/audit_log.sql) —
+      # celui que le serveur/les tests utilisent, sans UPDATE/DELETE sur
+      # audit_log. Jamais le superuser postgres (voir MIGRATE_*_DATABASE_URL).
+      DATABASE_URL: postgresql://cartepro_app:cartepro_app_dev@localhost:5432/cartepro
+      TEST_DATABASE_URL: postgresql://cartepro_app:cartepro_app_dev@localhost:5432/cartepro_test
+      # Superuser — uniquement pour migrate.mjs (create role/table, grant/revoke)
+      # et setup-test-db.mjs (CREATE DATABASE).
+      MIGRATE_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/cartepro
+      MIGRATE_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/cartepro_test
       SESSION_SECRET: ci-secret
       QR_SECRET: ci-secret
     steps:

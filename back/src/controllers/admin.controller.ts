@@ -18,6 +18,7 @@ import {
     setPartnerApproval,
     setUserStatus,
     UserNotFoundError,
+    USERS_PAGE_SIZE,
     type AdminAccountStatus,
 } from "../services/admin.service";
 import { createCompany, listCompanies } from "../services/company.service";
@@ -209,7 +210,8 @@ export async function getUsers(req: Request, res: Response, next: NextFunction) 
             throw badRequest("status doit être active ou suspended");
         }
 
-        const params = pageParams(req.query);
+        const { page } = pageParams(req.query);
+        const params: PageParams = { page, limit: USERS_PAGE_SIZE, offset: (page - 1) * USERS_PAGE_SIZE };
         const { data, total, counts } = await listUsers(
             {
                 ...(typeof req.query.q === "string" ? { q: req.query.q } : {}),

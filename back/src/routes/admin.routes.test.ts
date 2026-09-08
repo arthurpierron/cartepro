@@ -427,26 +427,34 @@ test("GET /admin/users — liste salariés + partenaires, pas les admins", async
         companyName: "Boulangerie Vasseur",
         siren: "812456789",
     });
-    await makeEmployee({ email: "employee@example.test" });
+    await makeEmployee({ email: "employee@example.test", firstName: "Jean", lastName: "Dupont" });
 
     const agent = await loginAs(admin.email, admin.password);
     const res = await agent.get(USERS);
 
     assert.equal(res.status, 200);
     assert.equal(res.body.total, 2);
+    assert.equal(res.body.limit, 10);
     assert.equal(res.body.counts.total, 2);
     const partnerRow = res.body.data.find((u: { type: string }) => u.type === "partner");
     assert.deepEqual(partnerRow, {
         id: partner.id,
-        nom: "Boulangerie Vasseur",
-        identifiant: "812456789",
         type: "partner",
         cree: partnerRow.cree,
         etat: "active",
+        companyName: "Boulangerie Vasseur",
+        siren: "812456789",
     });
     const employeeRow = res.body.data.find((u: { type: string }) => u.type === "employee");
-    assert.equal(employeeRow.nom, "employee@example.test");
-    assert.equal(employeeRow.identifiant, "employee@example.test");
+    assert.deepEqual(employeeRow, {
+        id: employeeRow.id,
+        type: "employee",
+        cree: employeeRow.cree,
+        etat: "active",
+        firstName: "Jean",
+        lastName: "Dupont",
+        email: "employee@example.test",
+    });
 });
 
 test("GET /admin/users?role=partner — filtre par type", async () => {
@@ -460,6 +468,26 @@ test("GET /admin/users?role=partner — filtre par type", async () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.data.length, 1);
     assert.equal(res.body.data[0].type, "partner");
+});
+
+test("GET /admin/users — pagination : 10 par page, page 2 renvoie le reste", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    for (let i = 0; i < 12; i++) {
+        await makeEmployee({ email: `employee-${i}@example.test` });
+    }
+
+    const agent = await loginAs(admin.email, admin.password);
+
+    const page1 = await agent.get(`${USERS}?page=1`);
+    assert.equal(page1.status, 200);
+    assert.equal(page1.body.total, 12);
+    assert.equal(page1.body.limit, 10);
+    assert.equal(page1.body.data.length, 10);
+
+    const page2 = await agent.get(`${USERS}?page=2`);
+    assert.equal(page2.status, 200);
+    assert.equal(page2.body.total, 12);
+    assert.equal(page2.body.data.length, 2);
 });
 
 test("GET /admin/users?status=suspended — filtre par statut, les compteurs restent globaux", async () => {
@@ -486,7 +514,7 @@ test("GET /admin/users?q= — cherche sur l'email ou le SIREN, insensible à la 
 
     assert.equal(res.status, 200);
     assert.equal(res.body.data.length, 1);
-    assert.equal(res.body.data[0].nom, "Boulangerie Vasseur");
+    assert.equal(res.body.data[0].companyName, "Boulangerie Vasseur");
 });
 
 test("POST /admin/users/:id/suspend — motif manquant → 422", async () => {

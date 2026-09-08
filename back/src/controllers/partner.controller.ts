@@ -6,22 +6,49 @@ import type { NextFunction, Request, Response } from "express";
 import { badRequest, conflict, notFound, unprocessable } from "../lib/http-error";
 import { toCsv } from "../lib/csv";
 import { pageParams, paginate, type PageParams } from "../lib/pagination";
-import { getPartnerProfile } from "../services/partner.service";
+import { getPartnerProfile, updatePartnerProfile } from "../services/partner.service";
 import { InvalidQrError } from "../services/qr.service";
+import { PARTNER_CATEGORIES } from "../services/catalog.service";
 import {
     chargeEmployeeByCode,
     chargeEmployeeByQr,
     EmployeeNotApprovedError,
     EmployeeNotFoundError,
+    getTransactionStats,
     InsufficientBalanceError,
     listPartnerTransactionHistory,
     listPartnerTransactions,
     PartnerNotApprovedError,
     PARTNER_TRANSACTIONS_PAGE_SIZE,
     QrAlreadyUsedError,
+    type StatsPeriod,
 } from "../services/transaction.service";
 
 const CODE_RE = /^\d{8}$/;
+const VALID_PERIODS = ["mois", "trimestre", "annee"];
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Doit rester synchronisé avec le type french_region (init.sql) — même
+// liste que auth.controller.ts (dupliquée volontairement, cf. ce fichier-là).
+const FRENCH_REGIONS = [
+    "Auvergne-Rhône-Alpes",
+    "Bourgogne-Franche-Comté",
+    "Bretagne",
+    "Centre-Val de Loire",
+    "Corse",
+    "Grand Est",
+    "Hauts-de-France",
+    "Île-de-France",
+    "Normandie",
+    "Nouvelle-Aquitaine",
+    "Occitanie",
+    "Pays de la Loire",
+    "Provence-Alpes-Côte d'Azur",
+    "Guadeloupe",
+    "Guyane",
+    "Martinique",
+    "La Réunion",
+    "Mayotte",
+];
 
 export async function getMe(req: Request, res: Response) {
     const profile = await getPartnerProfile(req.session.userId!);
@@ -29,6 +56,80 @@ export async function getMe(req: Request, res: Response) {
         return res.status(404).json({ error: "Fiche partenaire introuvable" });
     }
     res.json(profile);
+}
+
+/** Tout est modifiable sauf siren et objet social (fixés une fois le
+ * dossier créé) — cf. updatePartnerProfile. */
+export async function updateMe(req: Request, res: Response, next: NextFunction) {
+    const body = req.body ?? {};
+    if ("siren" in body || "socialPurpose" in body) {
+        return next(badRequest("siren et socialPurpose ne sont pas modifiables"));
+    }
+
+    const updates: {
+        email?: string;
+        companyName?: string;
+        companyTag?: string;
+        companyDescription?: string;
+        location?: string;
+        category?: string;
+    } = {};
+
+    if (body.email !== undefined) {
+        if (typeof body.email !== "string" || !EMAIL_RE.test(body.email)) {
+            return next(badRequest("email invalide"));
+        }
+        updates.email = body.email;
+    }
+    if (body.companyName !== undefined) {
+        if (typeof body.companyName !== "string" || body.companyName.trim() === "") {
+            return next(badRequest("companyName ne peut pas être vide"));
+        }
+        updates.companyName = body.companyName;
+    }
+    if (body.companyTag !== undefined) {
+        if (typeof body.companyTag !== "string") {
+            return next(badRequest("companyTag doit être une chaîne"));
+        }
+        updates.companyTag = body.companyTag;
+    }
+    if (body.companyDescription !== undefined) {
+        if (typeof body.companyDescription !== "string" || body.companyDescription.trim() === "") {
+            return next(badRequest("companyDescription ne peut pas être vide"));
+        }
+        updates.companyDescription = body.companyDescription;
+    }
+    if (body.location !== undefined) {
+        if (!FRENCH_REGIONS.includes(body.location)) {
+            return next(badRequest("location doit être une région française valide"));
+        }
+        updates.location = body.location;
+    }
+    if (body.category !== undefined) {
+        if (!PARTNER_CATEGORIES.includes(body.category)) {
+            return next(badRequest("category doit être une catégorie valide"));
+        }
+        updates.category = body.category;
+    }
+
+    if (Object.keys(updates).length === 0) {
+        return next(badRequest("au moins un champ à modifier est requis"));
+    }
+
+    try {
+        const profile = await updatePartnerProfile(
+            req.session.userId!,
+            updates,
+            { actorId: req.session.userId!, actorRole: "partner" },
+            req.ip,
+        );
+        res.json(profile);
+    } catch (err) {
+        if (typeof err === "object" && err !== null && "code" in err && (err as { code: string }).code === "23505") {
+            return next(conflict("Un compte existe déjà avec cet email"));
+        }
+        next(err);
+    }
 }
 
 /** Date fixe DD/MM/YYYY (UTC) — jamais dépendante du fuseau du serveur qui exporte. */
@@ -56,6 +157,20 @@ export async function getTransactionHistory(req: Request, res: Response, next: N
         };
         const { data, total } = await listPartnerTransactionHistory(req.session.userId!, params);
         res.json(paginate(data, total, params));
+    } catch (err) {
+        next(err);
+    }
+}
+
+/** Chiffres clés pour ce partenaire uniquement (montant encaissé + nombre
+ * d'encaissements sur la période calendaire en cours) — cf. getTransactionStats. */
+export async function getStats(req: Request, res: Response, next: NextFunction) {
+    const periode = req.query.periode;
+    if (typeof periode !== "string" || !VALID_PERIODS.includes(periode)) {
+        return next(badRequest("periode doit être mois, trimestre ou annee"));
+    }
+    try {
+        res.json(await getTransactionStats(req.session.userId!, periode as StatsPeriod));
     } catch (err) {
         next(err);
     }

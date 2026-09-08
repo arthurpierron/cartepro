@@ -79,6 +79,124 @@ export async function listEmployees(
     };
 }
 
+export interface EmployeeDetail {
+    id: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    status: ApprovalStatus;
+    companyId: string;
+    companyName: string;
+    companySiren: string;
+    createdAt: string;
+}
+
+/** Fiche complète d'un salarié (écran de détail admin) — listEmployees ne
+ * renvoie que le nécessaire pour une ligne de tableau. */
+export async function getEmployeeDetail(userId: string): Promise<EmployeeDetail> {
+    const { rows } = await db.query(
+        `select u.id, u.email, u.created_at, e.first_name, e.last_name, e.employee_status,
+                c.company_id, c.company_name, c.siren as company_siren
+         from employees e
+         join users u on u.id = e.user_id
+         join companies c on c.company_id = e.employer_id
+         where e.user_id = $1`,
+        [userId],
+    );
+    const row = rows[0];
+    if (!row) {
+        throw new EmployeeNotFoundError("Aucun salarié trouvé");
+    }
+    return {
+        id: row.id,
+        email: row.email,
+        firstName: row.first_name,
+        lastName: row.last_name,
+        status: row.employee_status,
+        companyId: row.company_id,
+        companyName: row.company_name,
+        companySiren: row.company_siren,
+        createdAt: row.created_at,
+    };
+}
+
+export interface UpdateEmployeeProfileInput {
+    email?: string;
+    firstName?: string;
+    lastName?: string;
+    employerId?: string;
+}
+
+const EMPLOYEE_COLUMN_BY_FIELD: Record<string, string> = {
+    firstName: "first_name",
+    lastName: "last_name",
+    employerId: "employer_id",
+};
+
+/**
+ * Champs mutables d'une fiche salarié, côté admin uniquement (pas d'auto-
+ * édition salarié pour l'instant). employee_status n'est délibérément pas
+ * ici — même raison que partners_status côté partenaire (cf.
+ * partner.service.ts) : c'est une décision du circuit d'approbation
+ * (setEmployeeApproval), pas un champ de fiche à modifier au fil de l'eau.
+ */
+export async function updateEmployeeProfile(
+    userId: string,
+    input: UpdateEmployeeProfileInput,
+    agentUserId: string,
+    ip?: string,
+): Promise<EmployeeDetail> {
+    const client = await db.connect();
+    try {
+        await client.query("begin");
+
+        const { rowCount } = await client.query("select 1 from employees where user_id = $1 for update", [userId]);
+        if (rowCount === 0) {
+            throw new EmployeeNotFoundError("Aucun salarié trouvé");
+        }
+
+        if (input.email !== undefined) {
+            await client.query("update users set email = $1 where id = $2", [input.email, userId]);
+        }
+
+        const sets: string[] = [];
+        const params: unknown[] = [];
+        for (const [field, column] of Object.entries(EMPLOYEE_COLUMN_BY_FIELD)) {
+            const value = (input as Record<string, unknown>)[field];
+            if (value !== undefined) {
+                params.push(value);
+                sets.push(`${column} = $${params.length}`);
+            }
+        }
+        if (sets.length > 0) {
+            params.push(userId);
+            await client.query(`update employees set ${sets.join(", ")} where user_id = $${params.length}`, params);
+        }
+
+        await recordAuditLog(
+            {
+                actorId: agentUserId,
+                actorRole: "admin",
+                action: "account.update",
+                targetType: "user",
+                targetId: userId,
+                payload: { ...input },
+                ...(ip !== undefined ? { ip } : {}),
+            },
+            client,
+        );
+
+        await client.query("commit");
+    } catch (err) {
+        await client.query("rollback");
+        throw err;
+    } finally {
+        client.release();
+    }
+
+    return getEmployeeDetail(userId);
+}
+
 export interface CompanyEmployee {
     id: string;
     firstName: string;
@@ -192,6 +310,50 @@ export async function listPartners(filter: ListPartnersFilter = {}): Promise<Par
         socialPurpose: r.social_purpose,
         status: r.partners_status,
     }));
+}
+
+export interface PartnerDetail {
+    id: string;
+    email: string;
+    companyName: string;
+    companyTag: string | null;
+    companyDescription: string;
+    location: string;
+    siren: string;
+    socialPurpose: string;
+    category: string;
+    status: ApprovalStatus;
+    createdAt: string;
+}
+
+/** Fiche complète d'un partenaire (écran de détail admin) — listPartners ne
+ * renvoie que le nécessaire pour une ligne de tableau. */
+export async function getPartnerDetail(userId: string): Promise<PartnerDetail> {
+    const { rows } = await db.query(
+        `select u.id, u.email, u.created_at, p.company_name, p.company_tag, p.company_description,
+                p.location, p.siren, p.social_purpose, p.category, p.partners_status
+         from partners p
+         join users u on u.id = p.user_id
+         where p.user_id = $1`,
+        [userId],
+    );
+    const row = rows[0];
+    if (!row) {
+        throw new PartnerNotFoundError("Aucun partenaire trouvé");
+    }
+    return {
+        id: row.id,
+        email: row.email,
+        companyName: row.company_name,
+        companyTag: row.company_tag,
+        companyDescription: row.company_description,
+        location: row.location,
+        siren: row.siren,
+        socialPurpose: row.social_purpose,
+        category: row.category,
+        status: row.partners_status,
+        createdAt: row.created_at,
+    };
 }
 
 export class PartnerNotFoundError extends Error {}
@@ -377,4 +539,30 @@ export async function setUserStatus(
     });
 
     return { id: targetId, etat: status };
+}
+
+export interface NetworkCounts {
+    partnersTotal: number;
+    employeesTotal: number;
+}
+
+/**
+ * Effectifs du réseau pour le dashboard admin — jamais filtrés par période
+ * (contrairement aux montants de transactions), c'est une taille de réseau
+ * à un instant T, pas une activité sur une fenêtre de temps. partnersTotal
+ * ne compte que les partenaires agréés (partners_status = 'approved') —
+ * un dossier en attente ou refusé n'est pas encore "dans le réseau" ;
+ * employeesTotal compte tous les salariés créés, quel que soit leur statut
+ * de rattachement.
+ */
+export async function getNetworkCounts(): Promise<NetworkCounts> {
+    const { rows } = await db.query(
+        `select
+            (select count(*)::int from partners where partners_status = 'approved') as partners_total,
+            (select count(*)::int from employees) as employees_total`,
+    );
+    return {
+        partnersTotal: rows[0].partners_total,
+        employeesTotal: rows[0].employees_total,
+    };
 }

@@ -80,6 +80,82 @@ export async function setEmployeeApproval(
     });
 }
 
+export interface PartnerForReview {
+    id: string;
+    email: string;
+    companyName: string;
+    siren: string;
+    socialPurpose: string;
+    status: ApprovalStatus;
+}
+
+export interface ListPartnersFilter {
+    status?: ApprovalStatus;
+}
+
+/** Pièces justificatives du dossier (SIREN, objet social) incluses — contrôle
+ * par un agent, pas de validation en un clic. */
+export async function listPartners(filter: ListPartnersFilter = {}): Promise<PartnerForReview[]> {
+    const conditions: string[] = [];
+    const params: string[] = [];
+    if (filter.status) {
+        params.push(filter.status);
+        conditions.push(`p.partners_status = $${params.length}`);
+    }
+    const where = conditions.length > 0 ? `where ${conditions.join(" and ")}` : "";
+
+    const { rows } = await db.query(
+        `select u.id, u.email, p.company_name, p.siren, p.social_purpose, p.partners_status
+         from partners p
+         join users u on u.id = p.user_id
+         ${where}
+         order by u.created_at`,
+        params,
+    );
+    return rows.map((r) => ({
+        id: r.id,
+        email: r.email,
+        companyName: r.company_name,
+        siren: r.siren,
+        socialPurpose: r.social_purpose,
+        status: r.partners_status,
+    }));
+}
+
+export class PartnerNotFoundError extends Error {}
+
+/** Décision motivée obligatoire, tracée dans partner_validations (pas de
+ * validation en un clic — cf. retour V1.0, mail Thomas Vignal du 07/09). */
+export async function setPartnerApproval(
+    partnerUserId: string,
+    decision: "approved" | "rejected",
+    agentUserId: string,
+    motif: string,
+): Promise<void> {
+    const client = await db.connect();
+    try {
+        await client.query("begin");
+        const { rowCount } = await client.query(
+            "update partners set partners_status = $1 where user_id = $2",
+            [decision, partnerUserId],
+        );
+        if (rowCount === 0) {
+            throw new PartnerNotFoundError("Aucun partenaire trouvé");
+        }
+        await client.query(
+            `insert into partner_validations (partner_id, agent_id, decision, motif)
+             values ($1, $2, $3, $4)`,
+            [partnerUserId, agentUserId, decision, motif],
+        );
+        await client.query("commit");
+    } catch (err) {
+        await client.query("rollback");
+        throw err;
+    } finally {
+        client.release();
+    }
+}
+
 export type AdminAccountType = "employee" | "partner";
 export type AdminAccountStatus = "active" | "suspended";
 

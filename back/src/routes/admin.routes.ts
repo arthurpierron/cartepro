@@ -3,12 +3,15 @@
 import { Router } from "express";
 import {
     approveEmployee,
+    approvePartner,
     creditEmployeeBalance,
     getUsers,
     listEmployees,
+    listPartners,
     postCompany,
     reactivateUser,
     rejectEmployee,
+    rejectPartner,
     suspendUser,
 } from "../controllers/admin.controller";
 import { authenticated } from "../middleware/auth.middleware";
@@ -20,6 +23,9 @@ adminRouter.get("/employees", ...authenticated("admin"), listEmployees);
 adminRouter.post("/employees/:id/approve", ...authenticated("admin"), approveEmployee);
 adminRouter.post("/employees/:id/reject", ...authenticated("admin"), rejectEmployee);
 adminRouter.post("/employees/:id/credit", ...authenticated("admin"), creditEmployeeBalance);
+adminRouter.get("/partners", ...authenticated("admin"), listPartners);
+adminRouter.post("/partners/:id/approve", ...authenticated("admin"), approvePartner);
+adminRouter.post("/partners/:id/reject", ...authenticated("admin"), rejectPartner);
 adminRouter.get("/users", ...authenticated("admin"), getUsers);
 adminRouter.post("/users/:id/suspend", ...authenticated("admin"), suspendUser);
 adminRouter.post("/users/:id/reactivate", ...authenticated("admin"), reactivateUser);

@@ -79,6 +79,17 @@ create table transactions (
 create index transactions_employee_id_idx on transactions (employee_id);
 create index transactions_partner_id_idx on transactions (partner_id);
 
+-- Mode dégradé (cahier des charges V1.0) : un code à 8 chiffres, saisissable
+-- à la main si le QR ne peut pas être scanné. Même jti, même fenêtre de
+-- validité, même usage unique que le QR — pas un second mécanisme de
+-- sécurité, juste une autre façon d'identifier la même session de paiement.
+create table qr_codes (
+  jti         uuid primary key,
+  employee_id uuid not null references employees (user_id) on delete cascade,
+  code        char(8) not null unique,
+  expires_at  timestamptz not null
+);
+
 create table session (
   sid    varchar not null collate "default" primary key,
   sess   json not null,

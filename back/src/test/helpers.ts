@@ -18,6 +18,7 @@ const DATA_TABLES = [
     "companies",
     "audit_log",
     "transactions",
+    "qr_codes",
     "session",
 ];
 

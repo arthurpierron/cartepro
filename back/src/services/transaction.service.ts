@@ -6,7 +6,7 @@
 import { db } from "../config/database";
 import type { PageParams } from "../lib/pagination";
 import { recordAuditLog } from "../lib/audit-log";
-import { verifyEmployeeQr, InvalidQrError } from "./qr.service";
+import { verifyEmployeeCode, verifyEmployeeQr, InvalidQrError } from "./qr.service";
 
 const BALANCE_QUERY = `
     select coalesce(sum(case when type = 'credit' then amount_cents else -amount_cents end), 0)::bigint as balance
@@ -151,7 +151,27 @@ export async function chargeEmployeeByQr(
         if (err instanceof InvalidQrError) throw err;
         throw new InvalidQrError("QR invalide ou expiré");
     }
+    return chargeEmployeeByJti(partnerId, employeeId, jti, amountCents);
+}
 
+/** Mode dégradé : identique à chargeEmployeeByQr, mais identifié par le code
+ * à 8 chiffres saisi à la main plutôt que par le token du QR scanné. Même
+ * jti au final, donc même garantie d'usage unique (qr_jti unique). */
+export async function chargeEmployeeByCode(
+    partnerId: string,
+    code: string,
+    amountCents: number,
+): Promise<{ id: string; employeeId: string; balanceCents: number }> {
+    const { employeeId, jti } = await verifyEmployeeCode(code);
+    return chargeEmployeeByJti(partnerId, employeeId, jti, amountCents);
+}
+
+async function chargeEmployeeByJti(
+    partnerId: string,
+    employeeId: string,
+    jti: string,
+    amountCents: number,
+): Promise<{ id: string; employeeId: string; balanceCents: number }> {
     const client = await db.connect();
     try {
         await client.query("begin");

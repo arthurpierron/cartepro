@@ -50,6 +50,7 @@ test("POST /me/qr-code — salarié connecté → renvoie un QR signé", async (
     assert.equal(typeof res.body.jti, "string");
     assert.equal(res.body.expiresIn, 5 * 60);
     assert.match(res.body.qrImage, /^data:image\/png;base64,/);
+    assert.match(res.body.code, /^\d{8}$/);
 });
 
 test("GET /me/balance — sans session → 401", async () => {

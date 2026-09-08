@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
-import { listCatalog, listCategories } from "../services/catalog.service";
-import { pageParams, paginate } from "../lib/pagination";
+import { CATALOG_PAGE_SIZE, listCatalog, listCategories } from "../services/catalog.service";
+import { pageParams, paginate, type PageParams } from "../lib/pagination";
 
 export async function getCategories(_req: Request, res: Response, next: NextFunction) {
     try {
@@ -12,7 +12,8 @@ export async function getCategories(_req: Request, res: Response, next: NextFunc
 
 export async function getCatalog(req: Request, res: Response, next: NextFunction) {
     try {
-        const params = pageParams(req.query);
+        const { page } = pageParams(req.query);
+        const params: PageParams = { page, limit: CATALOG_PAGE_SIZE, offset: (page - 1) * CATALOG_PAGE_SIZE };
         const includeInactive = req.query.includeInactive === "true" && req.session.role === "admin";
         const { data, total } = await listCatalog(
             {

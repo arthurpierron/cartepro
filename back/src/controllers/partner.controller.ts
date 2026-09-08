@@ -1,20 +1,27 @@
 // Espace partenaire : fiche établissement (getMe) et encaissement (cashout,
-// consomme un QR salarié à usage unique).
+// consomme un QR salarié à usage unique — ou son code à 8 chiffres en mode
+// dégradé, cf. qr.service.ts).
 
 import type { NextFunction, Request, Response } from "express";
 import { badRequest, conflict, notFound, unprocessable } from "../lib/http-error";
 import { toCsv } from "../lib/csv";
+import { pageParams, paginate, type PageParams } from "../lib/pagination";
 import { getPartnerProfile } from "../services/partner.service";
 import { InvalidQrError } from "../services/qr.service";
 import {
+    chargeEmployeeByCode,
     chargeEmployeeByQr,
     EmployeeNotApprovedError,
     EmployeeNotFoundError,
     InsufficientBalanceError,
+    listPartnerTransactionHistory,
     listPartnerTransactions,
     PartnerNotApprovedError,
+    PARTNER_TRANSACTIONS_PAGE_SIZE,
     QrAlreadyUsedError,
 } from "../services/transaction.service";
+
+const CODE_RE = /^\d{8}$/;
 
 export async function getMe(req: Request, res: Response) {
     const profile = await getPartnerProfile(req.session.userId!);
@@ -36,6 +43,24 @@ function formatEuros(amountCents: number): string {
     return (amountCents / 100).toFixed(2).replace(".", ",");
 }
 
+/** Historique consulté depuis l'espace partenaire : encaissements réussis
+ * et refusés (etat), là où transactions.csv (comptable) ne garde que les
+ * encaissements réussis — cf. listPartnerTransactionHistory. */
+export async function getTransactionHistory(req: Request, res: Response, next: NextFunction) {
+    try {
+        const { page } = pageParams(req.query);
+        const params: PageParams = {
+            page,
+            limit: PARTNER_TRANSACTIONS_PAGE_SIZE,
+            offset: (page - 1) * PARTNER_TRANSACTIONS_PAGE_SIZE,
+        };
+        const { data, total } = await listPartnerTransactionHistory(req.session.userId!, params);
+        res.json(paginate(data, total, params));
+    } catch (err) {
+        next(err);
+    }
+}
+
 export async function exportTransactionsCsv(req: Request, res: Response, next: NextFunction) {
     try {
         const transactions = await listPartnerTransactions(req.session.userId!);
@@ -53,20 +78,31 @@ export async function exportTransactionsCsv(req: Request, res: Response, next: N
 
 export async function cashout(req: Request, res: Response, next: NextFunction) {
     const qrToken = req.body?.qrToken;
+    const code = req.body?.code;
     const amountCents = req.body?.amountCents;
-    if (typeof qrToken !== "string" || qrToken.trim() === "") {
-        return next(badRequest("qrToken est requis"));
+
+    const hasToken = typeof qrToken === "string" && qrToken.trim() !== "";
+    const hasCode = typeof code === "string" && code.trim() !== "";
+    if (hasToken === hasCode) {
+        return next(badRequest("fournir soit qrToken (scan), soit code (saisie manuelle) — pas les deux"));
+    }
+    if (hasCode && !CODE_RE.test(code)) {
+        return next(badRequest("code doit contenir exactement 8 chiffres"));
     }
     if (!Number.isInteger(amountCents) || amountCents <= 0) {
         return next(badRequest("amountCents doit être un entier positif"));
     }
 
     try {
-        const result = await chargeEmployeeByQr(req.session.userId!, qrToken, amountCents);
+        const result = hasToken
+            ? await chargeEmployeeByQr(req.session.userId!, qrToken, amountCents, req.ip)
+            : await chargeEmployeeByCode(req.session.userId!, code, amountCents, req.ip);
         res.status(201).json(result);
     } catch (err) {
-        if (err instanceof InvalidQrError) return next(badRequest("QR invalide ou expiré"));
-        if (err instanceof QrAlreadyUsedError) return next(conflict("Ce QR a déjà été utilisé"));
+        if (err instanceof InvalidQrError) return next(badRequest(err.message));
+        if (err instanceof QrAlreadyUsedError) {
+            return next(conflict(hasToken ? "Ce QR a déjà été utilisé" : "Ce code a déjà été utilisé"));
+        }
         if (err instanceof EmployeeNotFoundError) return next(notFound("Salarié introuvable"));
         if (err instanceof EmployeeNotApprovedError) {
             return next(unprocessable("Le rattachement de ce salarié n'est pas encore approuvé"));

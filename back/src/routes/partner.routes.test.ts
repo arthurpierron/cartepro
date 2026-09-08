@@ -13,6 +13,7 @@ const LOGIN = "/api/v1/auth/login";
 const ME = "/api/v1/partner/me";
 const CASHOUT = "/api/v1/partner/cashout";
 const EXPORT_CSV = "/api/v1/partner/transactions.csv";
+const HISTORY = "/api/v1/partner/transactions";
 
 async function loginAs(email: string, password: string) {
     const agent = request.agent(app);
@@ -141,6 +142,164 @@ test("POST /partner/cashout — solde insuffisant → 422", async () => {
     const res = await agent.post(CASHOUT).send({ qrToken: qr.token, amountCents: 5000 });
 
     assert.equal(res.status, 422);
+});
+
+test("POST /partner/cashout — ni qrToken ni code → 400", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.post(CASHOUT).send({ amountCents: 1000 });
+    assert.equal(res.status, 400);
+});
+
+test("POST /partner/cashout — qrToken ET code en même temps → 400", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.post(CASHOUT).send({ qrToken: "x", code: "12345678", amountCents: 1000 });
+    assert.equal(res.status, 400);
+});
+
+test("POST /partner/cashout — code mal formé → 400", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.post(CASHOUT).send({ code: "abc", amountCents: 1000 });
+    assert.equal(res.status, 400);
+});
+
+test("POST /partner/cashout — mode dégradé : encaisse avec le code à 8 chiffres au lieu du QR", async () => {
+    const admin = await makeAdmin();
+    const partner = await makePartner({
+        email: "partner@example.test",
+        password: "passphrase-partner",
+        partnerStatus: "approved",
+    });
+    const employee = await makeEmployee({ email: "employee@example.test", employeeStatus: "approved" });
+    await creditEmployee(employee.id, 5000, admin.id);
+    const qr = await generateEmployeeQr(employee.id);
+
+    const agent = await loginAs(partner.email, partner.password);
+    const res = await agent.post(CASHOUT).send({ code: qr.code, amountCents: 1500 });
+
+    assert.equal(res.status, 201);
+    assert.equal(res.body.employeeId, employee.id);
+    assert.equal(res.body.balanceCents, 3500);
+});
+
+test("POST /partner/cashout — code déjà utilisé → 409 (même jti que le QR, même garde d'usage unique)", async () => {
+    const admin = await makeAdmin();
+    const partner = await makePartner({
+        email: "partner@example.test",
+        password: "passphrase-partner",
+        partnerStatus: "approved",
+    });
+    const employee = await makeEmployee({ email: "employee@example.test", employeeStatus: "approved" });
+    await creditEmployee(employee.id, 5000, admin.id);
+    const qr = await generateEmployeeQr(employee.id);
+
+    const agent = await loginAs(partner.email, partner.password);
+    await agent.post(CASHOUT).send({ code: qr.code, amountCents: 1000 });
+    const res = await agent.post(CASHOUT).send({ code: qr.code, amountCents: 1000 });
+
+    assert.equal(res.status, 409);
+});
+
+test("POST /partner/cashout — code inconnu → 400", async () => {
+    const partner = await makePartner({
+        email: "partner@example.test",
+        password: "passphrase-partner",
+        partnerStatus: "approved",
+    });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.post(CASHOUT).send({ code: "00000000", amountCents: 1000 });
+    assert.equal(res.status, 400);
+});
+
+test("GET /partner/transactions — sans session → 401", async () => {
+    const res = await request(app).get(HISTORY);
+    assert.equal(res.status, 401);
+});
+
+test("GET /partner/transactions — mélange encaissements validés et refusés, triés du plus récent", async () => {
+    const admin = await makeAdmin();
+    const partner = await makePartner({
+        email: "partner@example.test",
+        password: "passphrase-partner",
+        partnerStatus: "approved",
+    });
+    const employee = await makeEmployee({
+        email: "employee@example.test",
+        firstName: "Jean",
+        lastName: "Dupont",
+        employeeStatus: "approved",
+    });
+    await creditEmployee(employee.id, 5000, admin.id);
+
+    const agent = await loginAs(partner.email, partner.password);
+
+    const qrOk = await generateEmployeeQr(employee.id);
+    const validated = await agent.post(CASHOUT).send({ qrToken: qrOk.token, amountCents: 1500 });
+    assert.equal(validated.status, 201);
+
+    const qrTooMuch = await generateEmployeeQr(employee.id);
+    const refused = await agent.post(CASHOUT).send({ qrToken: qrTooMuch.token, amountCents: 999999 });
+    assert.equal(refused.status, 422);
+
+    const res = await agent.get(HISTORY);
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.total, 2);
+    assert.equal(res.body.data.length, 2);
+
+    const [mostRecent, earlier] = res.body.data;
+    assert.equal(mostRecent.etat, "refused");
+    assert.equal(mostRecent.employeeName, "Jean Dupont");
+    assert.equal(mostRecent.amountCents, 999999);
+    assert.equal(earlier.etat, "validated");
+    assert.equal(earlier.employeeName, "Jean Dupont");
+    assert.equal(earlier.amountCents, 1500);
+});
+
+test("GET /partner/transactions — pagination : 10 par page, page 2 renvoie le reste", async () => {
+    const admin = await makeAdmin();
+    const partner = await makePartner({
+        email: "partner@example.test",
+        password: "passphrase-partner",
+        partnerStatus: "approved",
+    });
+    const employee = await makeEmployee({ email: "employee@example.test", employeeStatus: "approved" });
+    await creditEmployee(employee.id, 100000, admin.id);
+
+    const agent = await loginAs(partner.email, partner.password);
+    for (let i = 0; i < 12; i++) {
+        const qr = await generateEmployeeQr(employee.id);
+        await agent.post(CASHOUT).send({ qrToken: qr.token, amountCents: 100 });
+    }
+
+    const page1 = await agent.get(`${HISTORY}?page=1`);
+    assert.equal(page1.status, 200);
+    assert.equal(page1.body.total, 12);
+    assert.equal(page1.body.page, 1);
+    assert.equal(page1.body.limit, 10);
+    assert.equal(page1.body.data.length, 10);
+
+    const page2 = await agent.get(`${HISTORY}?page=2`);
+    assert.equal(page2.status, 200);
+    assert.equal(page2.body.total, 12);
+    assert.equal(page2.body.data.length, 2);
+});
+
+test("GET /partner/transactions — sans historique → liste vide", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.get(HISTORY);
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.data, []);
+    assert.equal(res.body.total, 0);
 });
 
 test("GET /partner/transactions.csv — sans session → 401", async () => {

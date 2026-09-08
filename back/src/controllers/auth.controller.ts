@@ -12,6 +12,7 @@ import {
 } from "../services/auth.service";
 import { PARTNER_CATEGORIES } from "../services/catalog.service";
 import { badRequest, conflict, forbidden, unauthorized } from "../lib/http-error";
+import { recordAuditLog } from "../lib/audit-log";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SIREN_RE = /^\d{9}$/;
@@ -77,13 +78,16 @@ export async function register(req: Request, res: Response, next: NextFunction) 
             if (typeof body.companySiren !== "string" || !SIREN_RE.test(body.companySiren)) {
                 return next(badRequest("companySiren doit contenir exactement 9 chiffres"));
             }
-            const user = await registerEmployee({
-                email,
-                password,
-                firstName: body.firstName,
-                lastName: body.lastName,
-                companySiren: body.companySiren,
-            });
+            const user = await registerEmployee(
+                {
+                    email,
+                    password,
+                    firstName: body.firstName,
+                    lastName: body.lastName,
+                    companySiren: body.companySiren,
+                },
+                req.ip,
+            );
             return res.status(201).json(await findUserById(user.id));
         }
 
@@ -103,17 +107,20 @@ export async function register(req: Request, res: Response, next: NextFunction) 
             if (!PARTNER_CATEGORIES.includes(body.category)) {
                 return next(badRequest("category doit être une catégorie valide"));
             }
-            const user = await registerPartner({
-                email,
-                password,
-                companyName: body.companyName,
-                companyTag: typeof body.companyTag === "string" ? body.companyTag : undefined,
-                category: body.category,
-                companyDescription: body.companyDescription,
-                location: body.location,
-                siren: body.siren,
-                socialPurpose: body.socialPurpose,
-            });
+            const user = await registerPartner(
+                {
+                    email,
+                    password,
+                    companyName: body.companyName,
+                    companyTag: typeof body.companyTag === "string" ? body.companyTag : undefined,
+                    category: body.category,
+                    companyDescription: body.companyDescription,
+                    location: body.location,
+                    siren: body.siren,
+                    socialPurpose: body.socialPurpose,
+                },
+                req.ip,
+            );
             return res.status(201).json(await findUserById(user.id));
         }
 
@@ -142,16 +149,42 @@ export async function login(req: Request, res: Response, next: NextFunction) {
     try {
         const user = await findUserByEmail(email);
         if (!user || !(await verifyPassword(user.passwordHash, password))) {
+            await recordAuditLog({
+                ...(user ? { actorId: user.id, actorRole: user.role } : {}),
+                action: "login.failed",
+                targetType: "user",
+                ...(user ? { targetId: user.id } : {}),
+                payload: { email, reason: "invalid-credentials" },
+                ...(req.ip !== undefined ? { ip: req.ip } : {}),
+            });
             return next(unauthorized("Email ou mot de passe invalide"));
         }
 
         if (user.status !== "active") {
+            await recordAuditLog({
+                actorId: user.id,
+                actorRole: user.role,
+                action: "login.failed",
+                targetType: "user",
+                targetId: user.id,
+                payload: { email, reason: "account-suspended" },
+                ...(req.ip !== undefined ? { ip: req.ip } : {}),
+            });
             return next(forbidden("Compte suspendu"));
         }
 
         if (user.role === "employee") {
             const profile = await findUserById(user.id);
             if (profile?.employee && profile.employee.status !== "approved") {
+                await recordAuditLog({
+                    actorId: user.id,
+                    actorRole: user.role,
+                    action: "login.failed",
+                    targetType: "user",
+                    targetId: user.id,
+                    payload: { email, reason: "employee-not-approved" },
+                    ...(req.ip !== undefined ? { ip: req.ip } : {}),
+                });
                 return next(
                     forbidden("Votre rattachement à l'entreprise n'a pas encore été validé par un administrateur"),
                 );

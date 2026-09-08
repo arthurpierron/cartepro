@@ -69,9 +69,61 @@ test("GET /admin/employees?status=pending — liste les salariés en attente, to
     const res = await agent.get(`${EMPLOYEES}?status=pending`);
 
     assert.equal(res.status, 200);
-    assert.equal(res.body.length, 2);
-    const emails = res.body.map((e: { email: string }) => e.email).sort();
+    assert.equal(res.body.total, 2);
+    assert.equal(res.body.data.length, 2);
+    const emails = res.body.data.map((e: { email: string }) => e.email).sort();
     assert.deepEqual(emails, ["pending-a@example.test", "pending-b@example.test"]);
+});
+
+test("GET /admin/employees — sans status, renvoie tous les salariés quel que soit leur statut", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    await makeEmployee({ email: "pending@example.test", employeeStatus: "pending" });
+    await makeEmployee({ email: "approved@example.test", employeeStatus: "approved" });
+    await makeEmployee({ email: "rejected@example.test", employeeStatus: "rejected" });
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.get(EMPLOYEES);
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.total, 3);
+    assert.equal(res.body.data.length, 3);
+});
+
+test("GET /admin/employees — pagination : 10 par page, page 2 renvoie le reste", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    for (let i = 0; i < 12; i++) {
+        await makeEmployee({ email: `salarie-${i}@example.test`, employeeStatus: "pending" });
+    }
+
+    const agent = await loginAs(admin.email, admin.password);
+
+    const page1 = await agent.get(`${EMPLOYEES}?status=pending&page=1`);
+    assert.equal(page1.status, 200);
+    assert.equal(page1.body.total, 12);
+    assert.equal(page1.body.page, 1);
+    assert.equal(page1.body.limit, 10);
+    assert.equal(page1.body.data.length, 10);
+
+    const page2 = await agent.get(`${EMPLOYEES}?status=pending&page=2`);
+    assert.equal(page2.status, 200);
+    assert.equal(page2.body.total, 12);
+    assert.equal(page2.body.page, 2);
+    assert.equal(page2.body.data.length, 2);
+
+    const idsPage1 = page1.body.data.map((e: { id: string }) => e.id);
+    const idsPage2 = page2.body.data.map((e: { id: string }) => e.id);
+    assert.equal(idsPage1.filter((id: string) => idsPage2.includes(id)).length, 0);
+});
+
+test("GET /admin/employees — page absente → page 1 par défaut", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    await makeEmployee({ email: "salarie@example.test", employeeStatus: "pending" });
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.get(`${EMPLOYEES}?status=pending`);
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.page, 1);
 });
 
 test("POST /admin/employees/:id/approve — fait passer le salarié en approved", async () => {
@@ -132,13 +184,13 @@ test("POST /admin/employees/:id/credit — crédite le salarié et journalise", 
     assert.equal(res.body.balanceCents, 5000);
 
     const { rows } = await db.query(
-        "select agent_user_id, action, target_id, motif from audit_log where target_id = $1",
+        "select actor_id, action, target_id, payload from audit_log where target_id = $1",
         [employee.id],
     );
     assert.equal(rows.length, 1);
-    assert.equal(rows[0].agent_user_id, admin.id);
+    assert.equal(rows[0].actor_id, admin.id);
     assert.equal(rows[0].action, "employee.credit");
-    assert.equal(rows[0].motif, "abondement mensuel");
+    assert.equal(rows[0].payload.motif, "abondement mensuel");
 });
 
 test("POST /admin/employees/:id/credit — montant invalide → 400", async () => {
@@ -359,14 +411,14 @@ test("POST /admin/users/:id/suspend — suspend, journalise, coupe l'accès à l
     assert.deepEqual(res.body, { id: employee.id, etat: "suspended" });
 
     const { rows } = await db.query(
-        "select agent_user_id, action, target_type, target_id, motif from audit_log where target_id = $1",
+        "select actor_id, action, target_type, target_id, payload from audit_log where target_id = $1",
         [employee.id],
     );
     assert.equal(rows.length, 1);
-    assert.equal(rows[0].agent_user_id, admin.id);
+    assert.equal(rows[0].actor_id, admin.id);
     assert.equal(rows[0].action, "account.suspend");
     assert.equal(rows[0].target_type, "user");
-    assert.equal(rows[0].motif, "fraude suspectée");
+    assert.equal(rows[0].payload.motif, "fraude suspectée");
 
     const me = await employeeAgent.get("/api/v1/auth/me");
     assert.equal(me.status, 403);

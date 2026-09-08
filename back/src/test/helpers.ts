@@ -3,6 +3,7 @@
 // de données entre chaque test.
 
 import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
 import { db } from "../config/database";
 import { hashPassword } from "../services/password";
 
@@ -18,15 +19,24 @@ const DATA_TABLES = [
     "companies",
     "audit_log",
     "transactions",
+    "qr_codes",
     "session",
 ];
 
+// TRUNCATE (et DELETE sur audit_log) exige des droits que le rôle
+// applicatif restreint (`db`, cartepro_app) n'a plus depuis la séparation
+// des rôles — c'est justement le but du revoke sur audit_log. Le nettoyage
+// entre tests reste un besoin du harnais de test, pas de l'app : il passe
+// par le rôle superuser des migrations.
+const adminDb = new Pool({ connectionString: process.env.MIGRATE_TEST_DATABASE_URL });
+
 export async function resetDb(): Promise<void> {
-    await db.query(`truncate ${DATA_TABLES.join(", ")} restart identity cascade`);
+    await adminDb.query(`truncate ${DATA_TABLES.join(", ")} restart identity cascade`);
 }
 
 export async function closeDb(): Promise<void> {
     await db.end();
+    await adminDb.end();
 }
 
 export type UserRole = "employee" | "partner" | "admin";

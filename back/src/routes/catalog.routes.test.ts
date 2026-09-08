@@ -41,7 +41,38 @@ test("GET /catalog — ne renvoie que les partenaires approuvés par défaut", a
         { nom: "Le Cadran", secteur: "Alimentation", region: "Hauts-de-France", etat: "approved" },
     ]);
     assert.equal(res.body.page, 1);
-    assert.equal(res.body.limit, 25);
+    assert.equal(res.body.limit, 10);
+});
+
+test("GET /catalog?secteur= — pagination : 10 par page, page 2 renvoie le reste", async () => {
+    const employee = await makeUser({ email: "employee@example.test", password: "passphrase-employee" });
+    for (let i = 0; i < 12; i++) {
+        await makePartner({
+            email: `partenaire-${i}@example.test`,
+            companyName: `Partenaire ${String(i).padStart(2, "0")}`,
+            partnerStatus: "approved",
+            category: "Sport",
+        });
+    }
+
+    const agent = await loginAs(employee.email, employee.password);
+
+    const page1 = await agent.get(`${CATALOG}?secteur=Sport&page=1`);
+    assert.equal(page1.status, 200);
+    assert.equal(page1.body.total, 12);
+    assert.equal(page1.body.page, 1);
+    assert.equal(page1.body.limit, 10);
+    assert.equal(page1.body.data.length, 10);
+
+    const page2 = await agent.get(`${CATALOG}?secteur=Sport&page=2`);
+    assert.equal(page2.status, 200);
+    assert.equal(page2.body.total, 12);
+    assert.equal(page2.body.page, 2);
+    assert.equal(page2.body.data.length, 2);
+
+    const noms1 = page1.body.data.map((p: { nom: string }) => p.nom);
+    const noms2 = page2.body.data.map((p: { nom: string }) => p.nom);
+    assert.equal(noms1.filter((n: string) => noms2.includes(n)).length, 0);
 });
 
 test("GET /catalog?secteur= — filtre par nom de catégorie", async () => {

@@ -14,6 +14,9 @@ export function listCategories(): CategoryDTO[] {
     return PARTNER_CATEGORIES.map((nom) => ({ nom }));
 }
 
+/** Une page = 10 partenaires (fixe, pas configurable par l'appelant). */
+export const CATALOG_PAGE_SIZE = 10;
+
 export type CatalogEtat = "approved" | "pending" | "suspended" | "archived";
 
 export interface CatalogItemDTO {

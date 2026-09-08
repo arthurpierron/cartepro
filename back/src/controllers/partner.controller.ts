@@ -13,15 +13,18 @@ import {
     chargeEmployeeByQr,
     EmployeeNotApprovedError,
     EmployeeNotFoundError,
+    getTransactionStats,
     InsufficientBalanceError,
     listPartnerTransactionHistory,
     listPartnerTransactions,
     PartnerNotApprovedError,
     PARTNER_TRANSACTIONS_PAGE_SIZE,
     QrAlreadyUsedError,
+    type StatsPeriod,
 } from "../services/transaction.service";
 
 const CODE_RE = /^\d{8}$/;
+const VALID_PERIODS = ["mois", "trimestre", "annee"];
 
 export async function getMe(req: Request, res: Response) {
     const profile = await getPartnerProfile(req.session.userId!);
@@ -56,6 +59,20 @@ export async function getTransactionHistory(req: Request, res: Response, next: N
         };
         const { data, total } = await listPartnerTransactionHistory(req.session.userId!, params);
         res.json(paginate(data, total, params));
+    } catch (err) {
+        next(err);
+    }
+}
+
+/** Chiffres clés pour ce partenaire uniquement (montant encaissé + nombre
+ * d'encaissements sur la période calendaire en cours) — cf. getTransactionStats. */
+export async function getStats(req: Request, res: Response, next: NextFunction) {
+    const periode = req.query.periode;
+    if (typeof periode !== "string" || !VALID_PERIODS.includes(periode)) {
+        return next(badRequest("periode doit être mois, trimestre ou annee"));
+    }
+    try {
+        res.json(await getTransactionStats(req.session.userId!, periode as StatsPeriod));
     } catch (err) {
         next(err);
     }

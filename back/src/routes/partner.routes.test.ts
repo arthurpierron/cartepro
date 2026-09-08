@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, beforeEach, test } from "node:test";
 import request from "supertest";
 import app from "../app";
+import { db } from "../config/database";
 import { creditEmployee } from "../services/transaction.service";
 import { generateEmployeeQr } from "../services/qr.service";
 import { closeDb, makeAdmin, makeEmployee, makePartner, resetDb } from "../test/helpers";
@@ -14,6 +15,7 @@ const ME = "/api/v1/partner/me";
 const CASHOUT = "/api/v1/partner/cashout";
 const EXPORT_CSV = "/api/v1/partner/transactions.csv";
 const HISTORY = "/api/v1/partner/transactions";
+const STATS = "/api/v1/partner/stats";
 
 async function loginAs(email: string, password: string) {
     const agent = request.agent(app);
@@ -300,6 +302,90 @@ test("GET /partner/transactions — sans historique → liste vide", async () =>
     assert.equal(res.status, 200);
     assert.deepEqual(res.body.data, []);
     assert.equal(res.body.total, 0);
+});
+
+test("GET /partner/stats — sans session → 401", async () => {
+    const res = await request(app).get(`${STATS}?periode=mois`);
+    assert.equal(res.status, 401);
+});
+
+test("GET /partner/stats — periode invalide → 400", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.get(`${STATS}?periode=semaine`);
+    assert.equal(res.status, 400);
+});
+
+test("GET /partner/stats?periode=mois — additionne les encaissements du mois, ignore credits, hors-période et autres partenaires", async () => {
+    const admin = await makeAdmin();
+    const partnerA = await makePartner({
+        email: "partnerA@example.test",
+        password: "passphrase-partner",
+        partnerStatus: "approved",
+    });
+    const partnerB = await makePartner({ email: "partnerB@example.test", partnerStatus: "approved" });
+    const employee = await makeEmployee({ email: "employee@example.test", employeeStatus: "approved" });
+    await creditEmployee(employee.id, 100000, admin.id);
+
+    await db.query(
+        `insert into transactions (employee_id, partner_id, amount_cents, type, created_at)
+         values ($1, $2, 1000, 'debit', now())`,
+        [employee.id, partnerA.id],
+    );
+    await db.query(
+        `insert into transactions (employee_id, partner_id, amount_cents, type, created_at)
+         values ($1, $2, 500, 'debit', now())`,
+        [employee.id, partnerA.id],
+    );
+    // encaissement d'un AUTRE partenaire — ne doit pas compter
+    await db.query(
+        `insert into transactions (employee_id, partner_id, amount_cents, type, created_at)
+         values ($1, $2, 77777, 'debit', now())`,
+        [employee.id, partnerB.id],
+    );
+    // abondement (credit, pas d'encaissement) — ne doit pas compter
+    await db.query(
+        `insert into transactions (employee_id, amount_cents, type, created_at)
+         values ($1, 10000, 'credit', now())`,
+        [employee.id],
+    );
+    // encaissement hors période (mois dernier) — ne doit pas compter
+    await db.query(
+        `insert into transactions (employee_id, partner_id, amount_cents, type, created_at)
+         values ($1, $2, 99999, 'debit', now() - interval '2 months')`,
+        [employee.id, partnerA.id],
+    );
+
+    const agent = await loginAs(partnerA.email, partnerA.password);
+    const res = await agent.get(`${STATS}?periode=mois`);
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.periode, "mois");
+    assert.equal(res.body.totalCents, 1500);
+    assert.equal(res.body.count, 2);
+    assert.ok(res.body.from);
+    assert.ok(res.body.to);
+});
+
+test("GET /partner/stats?periode=trimestre — 200, réponse bien formée", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.get(`${STATS}?periode=trimestre`);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.periode, "trimestre");
+    assert.equal(res.body.totalCents, 0);
+    assert.equal(res.body.count, 0);
+});
+
+test("GET /partner/stats?periode=annee — 200, réponse bien formée", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.get(`${STATS}?periode=annee`);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.periode, "annee");
 });
 
 test("GET /partner/transactions.csv — sans session → 401", async () => {

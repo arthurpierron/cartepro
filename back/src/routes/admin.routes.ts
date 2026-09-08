@@ -6,6 +6,7 @@ import {
     approvePartner,
     creditEmployeeBalance,
     getCompanies,
+    getCompanyEmployees,
     getUsers,
     listEmployees,
     listPartners,
@@ -19,8 +20,9 @@ import { authenticated } from "../middleware/auth.middleware";
 
 export const adminRouter = Router();
 
-adminRouter.get("/companies", ...authenticated("admin"), getCompanies);
 adminRouter.post("/companies", ...authenticated("admin"), postCompany);
+adminRouter.get("/companies", ...authenticated("admin"), getCompanies);
+adminRouter.get("/companies/:id/employees", ...authenticated("admin"), getCompanyEmployees);
 adminRouter.get("/employees", ...authenticated("admin"), listEmployees);
 adminRouter.post("/employees/:id/approve", ...authenticated("admin"), approveEmployee);
 adminRouter.post("/employees/:id/reject", ...authenticated("admin"), rejectEmployee);

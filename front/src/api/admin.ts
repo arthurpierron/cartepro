@@ -125,7 +125,6 @@ interface PartnerDetailApiResponse {
   id: string
   email: string
   companyName: string
-  companyTag: string | null
   companyDescription: string
   location: string
   siren: string

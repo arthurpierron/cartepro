@@ -4,10 +4,10 @@ import { triggerCsvDownload } from '../lib/csv'
 import type { StatsBreakdownBucket } from '../lib/statsBreakdown'
 import type { AgreementStatus, Establishment, Period, PartnerTransaction, TransactionStatus } from '../pages/partner/types'
 
-/** What `GET /api/v1/partner/me` returns (see back/src/services/partner.service.ts, PartnerMeProfile). */
+/** What `GET /api/v1/partner/me` returns (see back/src/services/partner.service.ts, PartnerMeProfile).
+ * nomCommercial existe côté back mais n'est pas affiché ici (pas de besoin identifié pour cette app). */
 interface PartnerMeApiResponse {
   raisonSociale: string
-  nomCommercial: string | null
   siren: string
   region: string
   secteur: string
@@ -31,7 +31,6 @@ function mapPartnerProfile(data: PartnerMeApiResponse): PartnerProfile {
   return {
     establishment: {
       name: data.raisonSociale,
-      commercialName: data.nomCommercial ?? '',
       siren: data.siren,
       region: data.region,
       sector: data.secteur,
@@ -50,11 +49,10 @@ export async function fetchPartnerProfile(): Promise<PartnerProfile> {
  * Le back autorise le partenaire à modifier email/companyName/companyTag/location/category (tout
  * sauf siren et objet social). Côté front, on verrouille aussi companyName (raison sociale) : ni
  * elle ni le siren ne sont envoyés — l'identité légale de l'établissement reste fixe une fois le
- * dossier créé, seule l'enseigne/les coordonnées/le secteur sont modifiables au fil de l'eau.
+ * dossier créé. companyTag (enseigne) n'est pas exposé ici, pas de besoin identifié pour cette app.
  */
 export interface PartnerProfileUpdate {
   email: string
-  companyTag: string
   location: string
   category: string
 }

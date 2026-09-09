@@ -24,7 +24,6 @@ export interface Bracket {
 
 export interface Establishment {
   name: string
-  commercialName: string
   siren: string
   region: string
   sector: string

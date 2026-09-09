@@ -33,7 +33,6 @@ function Register({ type }: { type: RegisterType }) {
 			email: '',
 			password: '',
 			companyName: '',
-			companyTag: '',
 			companyDescription: '',
 			category: '',
 			location: '',
@@ -61,8 +60,7 @@ function Register({ type }: { type: RegisterType }) {
 			if (type === 'employee') {
 				await registerEmployee(registerData as Employee);
 			} else {
-				const partnerData = registerData as Partner;
-				await registerPartner({ ...partnerData, companyTag: partnerData.companyTag?.trim() || undefined });
+				await registerPartner(registerData as Partner);
 			}
 			setRegistered(true);
 		} catch (error) {
@@ -170,15 +168,6 @@ function Register({ type }: { type: RegisterType }) {
 						onChange={(e) => updateRegisterData({ companyName: e.target.value })}
 					/>
 					<Input
-						label="Nom commercial (enseigne)"
-						id="company-tag"
-						name="company-tag"
-						type="text"
-						placeholder="Facultatif, si différent du nom de l'entreprise"
-						value={(registerData as Partner).companyTag ?? ''}
-						onChange={(e) => updateRegisterData({ companyTag: e.target.value })}
-					/>
-					<Input
 						label="Description de l'entreprise"
 						id="company-description"
 						name="company-description"
@@ -190,7 +179,7 @@ function Register({ type }: { type: RegisterType }) {
 				</>)}
 				{type === 'partner' && (<>
 					<Input
-						label="Raison sociale"
+						label="Objet social"
 						id="social-reason"
 						name="social-reason"
 						type="text"

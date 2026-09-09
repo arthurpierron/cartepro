@@ -64,7 +64,6 @@ export interface PartnerAccountDetail {
   id: string
   email: string
   companyName: string
-  companyTag: string | null
   companyDescription: string
   location: string
   siren: string
@@ -86,7 +85,6 @@ export interface EmployeeAccountUpdate {
 export interface PartnerAccountUpdate {
   email?: string
   companyName?: string
-  companyTag?: string
   companyDescription?: string
   location?: string
   category?: string

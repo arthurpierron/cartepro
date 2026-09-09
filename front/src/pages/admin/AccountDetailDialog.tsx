@@ -105,7 +105,6 @@ export function AccountDetailDialog({
         const updated = await updatePartnerAccount(account.id, {
           email: draft.email,
           companyName: draft.companyName,
-          companyTag: draft.companyTag ?? '',
           companyDescription: draft.companyDescription,
           location: draft.location,
           category: draft.category,
@@ -197,11 +196,6 @@ export function AccountDetailDialog({
                   label="Nom de l'entreprise"
                   value={draft.companyName}
                   onChange={(e) => setDraft({ ...draft, companyName: e.target.value })}
-                />
-                <Input
-                  label="Nom commercial (enseigne)"
-                  value={draft.companyTag ?? ''}
-                  onChange={(e) => setDraft({ ...draft, companyTag: e.target.value })}
                 />
                 <Input
                   label="Description de l'entreprise"

@@ -6,16 +6,16 @@ import type { AgreementStatus, Establishment, Period, PartnerTransaction, Transa
 
 /** What `GET /api/v1/partner/me` returns (see back/src/services/partner.service.ts, PartnerMeProfile). */
 interface PartnerMeApiResponse {
-  raisonSociale: string
-  nomCommercial: string | null
+  companyName: string
+  socialPurpose: string
   siren: string
-  region: string
-  secteur: string
-  courriel: string
-  etat: 'pending' | 'approved' | 'rejected' | 'archived'
+  location: string
+  category: string
+  email: string
+  status: 'pending' | 'approved' | 'rejected' | 'archived'
 }
 
-const ETAT_TO_AGREEMENT_STATUS: Record<PartnerMeApiResponse['etat'], AgreementStatus> = {
+const STATUS_TO_AGREEMENT_STATUS: Record<PartnerMeApiResponse['status'], AgreementStatus> = {
   approved: 'Agréé',
   pending: 'En attente',
   rejected: 'Refusé',
@@ -30,14 +30,14 @@ export interface PartnerProfile {
 function mapPartnerProfile(data: PartnerMeApiResponse): PartnerProfile {
   return {
     establishment: {
-      name: data.raisonSociale,
-      commercialName: data.nomCommercial ?? '',
+      name: data.socialPurpose,
+      commercialName: data.companyName,
       siren: data.siren,
-      region: data.region,
-      sector: data.secteur,
-      email: data.courriel,
+      region: data.location,
+      sector: data.category,
+      email: data.email,
     },
-    agreementStatus: ETAT_TO_AGREEMENT_STATUS[data.etat],
+    agreementStatus: STATUS_TO_AGREEMENT_STATUS[data.status],
   }
 }
 
@@ -48,13 +48,12 @@ export async function fetchPartnerProfile(): Promise<PartnerProfile> {
 
 /**
  * Le back autorise le partenaire à modifier email/companyName/companyTag/location/category (tout
- * sauf siren et objet social). Côté front, on verrouille aussi companyName (raison sociale) : ni
- * elle ni le siren ne sont envoyés — l'identité légale de l'établissement reste fixe une fois le
- * dossier créé, seule l'enseigne/les coordonnées/le secteur sont modifiables au fil de l'eau.
+ * sauf siren et objet social). "Nom commercial (enseigne)" à l'écran affiche et modifie
+ * companyName (pas companyTag) — cf. mapPartnerProfile.
  */
 export interface PartnerProfileUpdate {
   email: string
-  companyTag: string
+  companyName: string
   location: string
   category: string
 }

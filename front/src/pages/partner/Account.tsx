@@ -82,7 +82,7 @@ export function Account() {
     try {
       const updated = await updatePartnerProfile({
         email: draft.email,
-        companyTag: draft.commercialName,
+        companyName: draft.commercialName,
         location: draft.region,
         category: draft.sector,
       })

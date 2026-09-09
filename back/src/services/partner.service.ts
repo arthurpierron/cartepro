@@ -6,9 +6,7 @@ import { recordAuditLog } from "../lib/audit-log";
 
 export type PartnerAgreementStatus = "pending" | "approved" | "rejected" | "archived";
 
-/** Forme consommée par front/src/api/partner.ts (PartnerMeApiResponse) — à
- * mettre à jour côté front en même temps (clés anglaises camelCase, plus de
- * raisonSociale/nomCommercial/region/secteur/courriel/etat). */
+/** Forme consommée par front/src/api/partner.ts (PartnerMeApiResponse). */
 export interface PartnerMeProfile {
     companyName: string;
     socialPurpose: string;

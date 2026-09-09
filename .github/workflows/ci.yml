@@ -78,7 +78,7 @@ jobs:
         working-directory: front
       - uses: actions/upload-artifact@v4
         with:
-          name: ticket-tout-front
+          name: carte-pro
           path: front/dist
           if-no-files-found: error
 

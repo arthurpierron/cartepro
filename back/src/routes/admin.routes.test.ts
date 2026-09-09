@@ -22,19 +22,19 @@ async function loginAs(email: string, password: string) {
 }
 
 test("GET /admin/stats — sans session → 401", async () => {
-    const res = await request(app).get(`${STATS}?periode=mois`);
+    const res = await request(app).get(`${STATS}?period=month`);
     assert.equal(res.status, 401);
 });
 
-test("GET /admin/stats — periode invalide → 400", async () => {
+test("GET /admin/stats — period invalide → 400", async () => {
     const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
     const agent = await loginAs(admin.email, admin.password);
 
-    const res = await agent.get(`${STATS}?periode=semaine`);
+    const res = await agent.get(`${STATS}?period=week`);
     assert.equal(res.status, 400);
 });
 
-test("GET /admin/stats?periode=mois — crédits donnés/consommés du mois, ignore le hors-période", async () => {
+test("GET /admin/stats?period=month — crédits donnés/consommés du mois, ignore le hors-période", async () => {
     const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
     const employee = await makeEmployee({ email: "employee@example.test", employeeStatus: "approved" });
     const partner = await makePartner({ email: "partner@example.test", partnerStatus: "approved" });
@@ -64,10 +64,10 @@ test("GET /admin/stats?periode=mois — crédits donnés/consommés du mois, ign
     );
 
     const agent = await loginAs(admin.email, admin.password);
-    const res = await agent.get(`${STATS}?periode=mois`);
+    const res = await agent.get(`${STATS}?period=month`);
 
     assert.equal(res.status, 200);
-    assert.equal(res.body.periode, "mois");
+    assert.equal(res.body.period, "month");
     assert.equal(res.body.creditsGivenCents, 5000);
     assert.equal(res.body.creditsConsumedCents, 1200);
 });
@@ -81,20 +81,20 @@ test("GET /admin/stats — partnersTotal ne compte que les partenaires agréés,
     await makeEmployee({ email: "approved-emp@example.test", employeeStatus: "approved" });
 
     const agent = await loginAs(admin.email, admin.password);
-    const res = await agent.get(`${STATS}?periode=annee`);
+    const res = await agent.get(`${STATS}?period=year`);
 
     assert.equal(res.status, 200);
     assert.equal(res.body.partnersTotal, 2);
     assert.equal(res.body.employeesTotal, 2);
 });
 
-test("GET /admin/stats?periode=trimestre — 200, réponse bien formée", async () => {
+test("GET /admin/stats?period=quarter — 200, réponse bien formée", async () => {
     const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
     const agent = await loginAs(admin.email, admin.password);
 
-    const res = await agent.get(`${STATS}?periode=trimestre`);
+    const res = await agent.get(`${STATS}?period=quarter`);
     assert.equal(res.status, 200);
-    assert.equal(res.body.periode, "trimestre");
+    assert.equal(res.body.period, "quarter");
     assert.equal(res.body.creditsGivenCents, 0);
     assert.equal(res.body.creditsConsumedCents, 0);
     assert.equal(res.body.partnersTotal, 0);
@@ -107,7 +107,7 @@ test("GET /admin/stats?periode=trimestre — 200, réponse bien formée", async 
     );
 });
 
-test("GET /admin/stats?periode=mois — regionBreakdown agrège les encaissements par région du partenaire", async () => {
+test("GET /admin/stats?period=month — regionBreakdown agrège les encaissements par région du partenaire", async () => {
     const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
     const employee = await makeEmployee({ email: "employee@example.test", employeeStatus: "approved" });
     const partnerBretagne = await makePartner({
@@ -138,7 +138,7 @@ test("GET /admin/stats?periode=mois — regionBreakdown agrège les encaissement
     );
 
     const agent = await loginAs(admin.email, admin.password);
-    const res = await agent.get(`${STATS}?periode=mois`);
+    const res = await agent.get(`${STATS}?period=month`);
 
     assert.equal(res.status, 200);
     const regions: { region: string; totalCents: number; count: number }[] = res.body.regionBreakdown;
@@ -151,7 +151,7 @@ test("GET /admin/stats?periode=mois — regionBreakdown agrège les encaissement
     assert.deepEqual(untouched, { region: "Guyane", totalCents: 0, count: 0 });
 });
 
-test("GET /admin/stats?periode=mois — breakdown agrège les encaissements de tous les partenaires", async () => {
+test("GET /admin/stats?period=month — breakdown agrège les encaissements de tous les partenaires", async () => {
     const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
     const employee = await makeEmployee({ email: "employee@example.test", employeeStatus: "approved" });
     const partnerA = await makePartner({ email: "partner-a@example.test", partnerStatus: "approved" });
@@ -169,7 +169,7 @@ test("GET /admin/stats?periode=mois — breakdown agrège les encaissements de t
     );
 
     const agent = await loginAs(admin.email, admin.password);
-    const res = await agent.get(`${STATS}?periode=mois`);
+    const res = await agent.get(`${STATS}?period=month`);
 
     assert.equal(res.status, 200);
     const sumCents = res.body.breakdown.reduce((acc: number, b: { totalCents: number }) => acc + b.totalCents, 0);

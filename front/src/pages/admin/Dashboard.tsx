@@ -21,7 +21,7 @@ type StatsState =
   | { status: 'error'; message: string }
 
 export function DashboardView() {
-  const [period, setPeriod] = useState<Period>('mois')
+  const [period, setPeriod] = useState<Period>('month')
   const [statsState, setStatsState] = useState<StatsState>({ status: 'loading' })
 
   useEffect(() => {
@@ -46,7 +46,7 @@ export function DashboardView() {
   // sans ce garde, une frame de transition afficherait les anciennes données avec la nouvelle
   // granularité, produisant des libellés de bracket en double (ex. plusieurs semaines de "mois"
   // réinterprétées comme "mois" de "trimestre" → plusieurs fois "Sept.").
-  if (statsState.status !== 'ready' || statsState.stats.periode !== period) {
+  if (statsState.status !== 'ready' || statsState.stats.period !== period) {
     return <div className="font-serif p-8 text-center text-base text-slate">Chargement des statistiques…</div>
   }
 
@@ -58,7 +58,7 @@ export function DashboardView() {
   function exportCsv() {
     downloadCsv(
       `tableau-de-bord-national-${period}.csv`,
-      ['Période', 'Transactions', 'Montant (€)'],
+      ['Period', 'Transactions', 'Amount (€)'],
       brackets.map((b) => [b.period, b.count, b.amount.toFixed(2).replace('.', ',')]),
     )
   }

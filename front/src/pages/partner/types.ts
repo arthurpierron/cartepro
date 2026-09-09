@@ -13,7 +13,7 @@ export interface PartnerTransaction {
   status: TransactionStatus
 }
 
-export type Period = 'mois' | 'trimestre' | 'annee'
+export type Period = 'month' | 'quarter' | 'year'
 
 export interface Bracket {
   label: string

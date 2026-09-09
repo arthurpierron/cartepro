@@ -414,19 +414,19 @@ test("GET /partner/transactions — sans historique → liste vide", async () =>
 });
 
 test("GET /partner/stats — sans session → 401", async () => {
-    const res = await request(app).get(`${STATS}?periode=mois`);
+    const res = await request(app).get(`${STATS}?period=month`);
     assert.equal(res.status, 401);
 });
 
-test("GET /partner/stats — periode invalide → 400", async () => {
+test("GET /partner/stats — period invalide → 400", async () => {
     const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
     const agent = await loginAs(partner.email, partner.password);
 
-    const res = await agent.get(`${STATS}?periode=semaine`);
+    const res = await agent.get(`${STATS}?period=week`);
     assert.equal(res.status, 400);
 });
 
-test("GET /partner/stats?periode=mois — additionne les encaissements du mois, ignore credits, hors-période et autres partenaires", async () => {
+test("GET /partner/stats?period=month — additionne les encaissements du mois, ignore credits, hors-période et autres partenaires", async () => {
     const admin = await makeAdmin();
     const partnerA = await makePartner({
         email: "partnerA@example.test",
@@ -467,10 +467,10 @@ test("GET /partner/stats?periode=mois — additionne les encaissements du mois, 
     );
 
     const agent = await loginAs(partnerA.email, partnerA.password);
-    const res = await agent.get(`${STATS}?periode=mois`);
+    const res = await agent.get(`${STATS}?period=month`);
 
     assert.equal(res.status, 200);
-    assert.equal(res.body.periode, "mois");
+    assert.equal(res.body.period, "month");
     assert.equal(res.body.totalCents, 1500);
     assert.equal(res.body.count, 2);
     assert.ok(res.body.from);
@@ -489,26 +489,26 @@ test("GET /partner/stats?periode=mois — additionne les encaissements du mois, 
     assert.equal(sumCount, res.body.count);
 });
 
-test("GET /partner/stats?periode=trimestre — 200, breakdown par mois (3 buckets)", async () => {
+test("GET /partner/stats?period=quarter — 200, breakdown par mois (3 buckets)", async () => {
     const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
     const agent = await loginAs(partner.email, partner.password);
 
-    const res = await agent.get(`${STATS}?periode=trimestre`);
+    const res = await agent.get(`${STATS}?period=quarter`);
     assert.equal(res.status, 200);
-    assert.equal(res.body.periode, "trimestre");
+    assert.equal(res.body.period, "quarter");
     assert.equal(res.body.totalCents, 0);
     assert.equal(res.body.count, 0);
     assert.equal(res.body.breakdown.length, 3);
     assert.ok(res.body.breakdown.every((b: { totalCents: number; count: number }) => b.totalCents === 0 && b.count === 0));
 });
 
-test("GET /partner/stats?periode=annee — 200, breakdown par trimestre (4 buckets)", async () => {
+test("GET /partner/stats?period=year — 200, breakdown par trimestre (4 buckets)", async () => {
     const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
     const agent = await loginAs(partner.email, partner.password);
 
-    const res = await agent.get(`${STATS}?periode=annee`);
+    const res = await agent.get(`${STATS}?period=year`);
     assert.equal(res.status, 200);
-    assert.equal(res.body.periode, "annee");
+    assert.equal(res.body.period, "year");
     assert.equal(res.body.breakdown.length, 4);
 });
 
@@ -525,7 +525,7 @@ test("GET /partner/transactions.csv — juste l'en-tête sans transaction", asyn
 
     assert.equal(res.status, 200);
     assert.match(res.headers["content-type"] ?? "", /text\/csv/);
-    assert.equal(res.text, "﻿Référence;Date;Salarié;Montant (€)");
+    assert.equal(res.text, "﻿Reference;Date;Employee;Amount (€)");
 });
 
 test("GET /partner/transactions.csv — une ligne par encaissement, colonnes correctes", async () => {
@@ -553,7 +553,7 @@ test("GET /partner/transactions.csv — une ligne par encaissement, colonnes cor
     assert.equal(res.status, 200);
     const lines = res.text.replace(/^﻿/, "").split("\r\n");
     assert.equal(lines.length, 2);
-    assert.equal(lines[0], "Référence;Date;Salarié;Montant (€)");
+    assert.equal(lines[0], "Reference;Date;Employee;Amount (€)");
     const cells = (lines[1] ?? "").split(";");
     assert.equal(cells[2], "Jean Dupont");
     assert.equal(cells[3], "12,34");

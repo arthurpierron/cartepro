@@ -25,7 +25,7 @@ import {
 } from "../services/transaction.service";
 
 const CODE_RE = /^\d{8}$/;
-const VALID_PERIODS = ["mois", "trimestre", "annee"];
+const VALID_PERIODS = ["month", "quarter", "year"];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Doit rester synchronisé avec le type french_region (init.sql) — même
 // liste que auth.controller.ts (dupliquée volontairement, cf. ce fichier-là).
@@ -165,12 +165,12 @@ export async function getTransactionHistory(req: Request, res: Response, next: N
 /** Chiffres clés pour ce partenaire uniquement (montant encaissé + nombre
  * d'encaissements sur la période calendaire en cours) — cf. getTransactionStats. */
 export async function getStats(req: Request, res: Response, next: NextFunction) {
-    const periode = req.query.periode;
-    if (typeof periode !== "string" || !VALID_PERIODS.includes(periode)) {
-        return next(badRequest("periode doit être mois, trimestre ou annee"));
+    const period = req.query.period;
+    if (typeof period !== "string" || !VALID_PERIODS.includes(period)) {
+        return next(badRequest("period doit être month, quarter ou year"));
     }
     try {
-        res.json(await getTransactionStats(req.session.userId!, periode as StatsPeriod));
+        res.json(await getTransactionStats(req.session.userId!, period as StatsPeriod));
     } catch (err) {
         next(err);
     }
@@ -180,7 +180,7 @@ export async function exportTransactionsCsv(req: Request, res: Response, next: N
     try {
         const transactions = await listPartnerTransactions(req.session.userId!);
         const csv = toCsv(
-            ["Référence", "Date", "Salarié", "Montant (€)"],
+            ["Reference", "Date", "Employee", "Amount (€)"],
             transactions.map((t) => [t.id, formatDate(t.createdAt), t.employeeName, formatEuros(t.amountCents)]),
         );
         res.setHeader("Content-Type", "text/csv; charset=utf-8");

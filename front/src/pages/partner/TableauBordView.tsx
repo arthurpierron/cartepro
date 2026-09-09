@@ -20,7 +20,7 @@ type StatsState =
   | { status: 'error'; message: string }
 
 export function TableauBordView() {
-  const [period, setPeriod] = useState<Period>('mois')
+  const [period, setPeriod] = useState<Period>('month')
   const [statsState, setStatsState] = useState<StatsState>({ status: 'loading' })
 
   useEffect(() => {
@@ -44,7 +44,7 @@ export function TableauBordView() {
   // Le fetch d'une nouvelle période passe par un effet (donc après le rendu qui suit le clic) :
   // sans ce garde, une frame de transition afficherait les anciennes données avec la nouvelle
   // granularité, produisant des libellés de bracket en double.
-  if (statsState.status !== 'ready' || statsState.stats.periode !== period) {
+  if (statsState.status !== 'ready' || statsState.stats.period !== period) {
     return <div className="font-serif p-8 text-center text-base text-slate">Chargement des statistiques…</div>
   }
 
@@ -57,7 +57,7 @@ export function TableauBordView() {
   function exportCsv() {
     downloadCsv(
       `tableau-de-bord-${period}.csv`,
-      ['Période', 'Transactions', 'Montant (€)'],
+      ['Period', 'Transactions', 'Amount (€)'],
       brackets.map((b) => [b.period, b.count, b.amount.toFixed(2).replace('.', ',')]),
     )
   }

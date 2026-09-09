@@ -2,11 +2,11 @@ import { formatDateFr } from './format'
 import type { Bracket, Period } from '../pages/partner/types'
 
 /** Libellés du sélecteur de période — partagé entre le dashboard admin et
- * le dashboard partenaire (les deux appellent GET .../stats?periode=). */
+ * le dashboard partenaire (les deux appellent GET .../stats?period=). */
 export const PERIODS: { key: Period; label: string }[] = [
-  { key: 'mois', label: 'Mois' },
-  { key: 'trimestre', label: 'Trimestre' },
-  { key: 'annee', label: 'Année' },
+  { key: 'month', label: 'Mois' },
+  { key: 'quarter', label: 'Trimestre' },
+  { key: 'year', label: 'Année' },
 ]
 
 /** Une ligne du `breakdown` renvoyé par GET /admin/stats et GET /partner/stats. */
@@ -19,11 +19,13 @@ export interface StatsBreakdownBucket {
 
 /** mois → semaines, trimestre → mois, année → trimestres — même règle que
  * back/src/services/transaction.service.ts (breakdownGranularity), pour
- * afficher un intitulé cohérent avec les buckets réellement renvoyés. */
+ * afficher un intitulé cohérent avec les buckets réellement renvoyés. Les
+ * valeurs restent en français : ce sont des mots affichés à l'écran
+ * ("Détail par semaine"...), pas l'identifiant de période envoyé à l'API. */
 const GRANULARITY_BY_PERIOD: Record<Period, string> = {
-  mois: 'semaine',
-  trimestre: 'mois',
-  annee: 'trimestre',
+  month: 'semaine',
+  quarter: 'mois',
+  year: 'trimestre',
 }
 
 const MONTHS_FR = [

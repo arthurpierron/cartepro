@@ -50,7 +50,7 @@ const SIREN_RE = /^\d{9}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const VALID_STATUSES = ["pending", "approved", "rejected"];
-const VALID_PERIODS = ["mois", "trimestre", "annee"];
+const VALID_PERIODS = ["month", "quarter", "year"];
 // Doit rester synchronisé avec le type french_region (init.sql) — même
 // liste que auth.controller.ts / partner.controller.ts (dupliquée
 // volontairement, cf. ces fichiers-là).
@@ -107,15 +107,15 @@ export async function postCompany(req: Request, res: Response, next: NextFunctio
 /** Dashboard admin : crédits donnés/consommés sur la période + effectifs
  * réseau (partenaires agréés, salariés créés — jamais filtrés par période). */
 export async function getStats(req: Request, res: Response, next: NextFunction) {
-    const periode = req.query.periode;
-    if (typeof periode !== "string" || !VALID_PERIODS.includes(periode)) {
-        return next(badRequest("periode doit être mois, trimestre ou annee"));
+    const period = req.query.period;
+    if (typeof period !== "string" || !VALID_PERIODS.includes(period)) {
+        return next(badRequest("period doit être month, quarter ou year"));
     }
     try {
         const [txStats, counts, regionBreakdown] = await Promise.all([
-            getAdminTransactionStats(periode as StatsPeriod),
+            getAdminTransactionStats(period as StatsPeriod),
             getNetworkCounts(),
-            getRegionBreakdown(periode as StatsPeriod),
+            getRegionBreakdown(period as StatsPeriod),
         ]);
         res.json({ ...txStats, ...counts, regionBreakdown });
     } catch (err) {

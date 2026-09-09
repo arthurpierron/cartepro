@@ -362,7 +362,7 @@ async function chargeEmployeeByJti(
     }
 }
 
-export type StatsPeriod = "mois" | "trimestre" | "annee";
+export type StatsPeriod = "month" | "quarter" | "year";
 
 export interface StatsBreakdownBucket {
     from: string;
@@ -372,7 +372,7 @@ export interface StatsBreakdownBucket {
 }
 
 export interface TransactionStats {
-    periode: StatsPeriod;
+    period: StatsPeriod;
     from: string;
     to: string;
     totalCents: number;
@@ -386,10 +386,10 @@ function periodBounds(period: StatsPeriod, now: Date): { from: Date; to: Date } 
     const y = now.getUTCFullYear();
     const m = now.getUTCMonth();
 
-    if (period === "mois") {
+    if (period === "month") {
         return { from: new Date(Date.UTC(y, m, 1)), to: new Date(Date.UTC(y, m + 1, 1)) };
     }
-    if (period === "trimestre") {
+    if (period === "quarter") {
         const quarterStart = Math.floor(m / 3) * 3;
         return { from: new Date(Date.UTC(y, quarterStart, 1)), to: new Date(Date.UTC(y, quarterStart + 3, 1)) };
     }
@@ -408,8 +408,8 @@ function periodBounds(period: StatsPeriod, now: Date): { from: Date; to: Date } 
 type BreakdownGranularity = "week" | "month" | "quarter";
 
 function breakdownGranularity(period: StatsPeriod): BreakdownGranularity {
-    if (period === "mois") return "week";
-    if (period === "trimestre") return "month";
+    if (period === "month") return "week";
+    if (period === "quarter") return "month";
     return "quarter";
 }
 
@@ -501,7 +501,7 @@ export async function getTransactionStats(partnerId: string, period: StatsPeriod
     );
     const breakdown = await getBreakdown(period, from, to, partnerId);
     return {
-        periode: period,
+        period: period,
         from: from.toISOString(),
         to: to.toISOString(),
         totalCents: Number(rows[0].total),
@@ -511,7 +511,7 @@ export async function getTransactionStats(partnerId: string, period: StatsPeriod
 }
 
 export interface AdminTransactionStats {
-    periode: StatsPeriod;
+    period: StatsPeriod;
     from: string;
     to: string;
     creditsGivenCents: number;
@@ -539,7 +539,7 @@ export async function getAdminTransactionStats(period: StatsPeriod): Promise<Adm
     );
     const breakdown = await getBreakdown(period, from, to, null);
     return {
-        periode: period,
+        period: period,
         from: from.toISOString(),
         to: to.toISOString(),
         creditsGivenCents: Number(rows[0].credits_given),

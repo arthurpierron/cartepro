@@ -291,7 +291,7 @@ export interface RegionBreakdownBucket {
 }
 
 export interface AdminStats {
-  periode: Period
+  period: Period
   from: string
   to: string
   creditsGivenCents: number
@@ -302,7 +302,7 @@ export interface AdminStats {
   regionBreakdown: RegionBreakdownBucket[]
 }
 
-export async function fetchAdminStats(periode: Period): Promise<AdminStats> {
-  const response = await api.get<AdminStats>('/admin/stats', { params: { periode } })
+export async function fetchAdminStats(period: Period): Promise<AdminStats> {
+  const response = await api.get<AdminStats>('/admin/stats', { params: { period } })
   return response.data
 }

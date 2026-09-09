@@ -128,7 +128,7 @@ export async function downloadPartnerTransactionsCsv(filename: string): Promise<
 
 /** What `GET /api/v1/partner/stats` returns (see back/transaction.service: getTransactionStats). */
 export interface PartnerStats {
-  periode: Period
+  period: Period
   from: string
   to: string
   totalCents: number
@@ -136,7 +136,7 @@ export interface PartnerStats {
   breakdown: StatsBreakdownBucket[]
 }
 
-export async function fetchPartnerStats(periode: Period): Promise<PartnerStats> {
-  const response = await api.get<PartnerStats>('/partner/stats', { params: { periode } })
+export async function fetchPartnerStats(period: Period): Promise<PartnerStats> {
+  const response = await api.get<PartnerStats>('/partner/stats', { params: { period } })
   return response.data
 }

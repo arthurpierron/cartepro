@@ -419,11 +419,11 @@ export async function setPartnerApproval(
     }
 }
 
-export type AdminAccountType = "employee" | "partner";
+export type AdminAccountType = "employee" | "partner" | "employer";
 export type AdminAccountStatus = "active" | "suspended";
 
 /** Identité affichée : nom/prénom/email pour un salarié, company_name/siren
- * pour un partenaire (l'employeur) — jamais les deux à la fois. */
+ * pour un partenaire ou un employeur créé à la main — jamais les deux à la fois. */
 export interface AdminUserDTO {
     id: string;
     type: AdminAccountType;
@@ -456,19 +456,41 @@ function toIsoDate(value: unknown): string {
     return date.toISOString().slice(0, 10);
 }
 
+/**
+ * Comptes salariés/partenaires (table users) et employeurs créés à la main
+ * par un admin (table companies, sans compte/login) : une entreprise créée
+ * à l'inscription d'un partenaire a déjà son propre compte listé comme tel
+ * ci-dessus, elle n'est donc pas reprise ici (not exists sur partners).
+ */
+const ACCOUNTS_CTE = `
+    with accounts as (
+        select u.id, u.role::text as role, u.user_status::text as status, u.created_at, u.email,
+               p.company_name, p.siren, e.first_name, e.last_name
+        from users u
+        left join partners p on p.user_id = u.id
+        left join employees e on e.user_id = u.id
+        where u.role in ('employee', 'partner')
+        union all
+        select c.company_id as id, 'employer' as role, 'active' as status, c.created_at,
+               null as email, c.company_name, c.siren, null as first_name, null as last_name
+        from companies c
+        where not exists (select 1 from partners p where p.company_id = c.company_id)
+    )
+`;
+
 function baseFilter(filters: Pick<AdminUserFilters, "q" | "role">, params: unknown[]): string {
-    const conditions = ["u.role in ('employee', 'partner')"];
+    const conditions: string[] = [];
     if (filters.role) {
         params.push(filters.role);
-        conditions.push(`u.role = $${params.length}`);
+        conditions.push(`role = $${params.length}`);
     }
     if (filters.q) {
         params.push(`%${filters.q}%`);
         conditions.push(
-            `(u.email ilike $${params.length} or p.company_name ilike $${params.length} or p.siren ilike $${params.length})`,
+            `(email ilike $${params.length} or company_name ilike $${params.length} or siren ilike $${params.length})`,
         );
     }
-    return conditions.join(" and ");
+    return conditions.length > 0 ? conditions.join(" and ") : "true";
 }
 
 export async function listUsers(
@@ -479,13 +501,12 @@ export async function listUsers(
     const baseWhere = baseFilter(filters, baseParams);
 
     const { rows: countRows } = await db.query(
-        `select
+        `${ACCOUNTS_CTE}
+         select
             count(*)::int as total,
-            (count(*) filter (where u.user_status = 'active'))::int as active,
-            (count(*) filter (where u.user_status = 'suspended'))::int as suspended
-         from users u
-         left join partners p on p.user_id = u.id
-         left join employees e on e.user_id = u.id
+            (count(*) filter (where status = 'active'))::int as active,
+            (count(*) filter (where status = 'suspended'))::int as suspended
+         from accounts
          where ${baseWhere}`,
         baseParams,
     );
@@ -496,18 +517,16 @@ export async function listUsers(
     let where = baseWhere;
     if (filters.status) {
         dataParams.push(filters.status);
-        where += ` and u.user_status = $${dataParams.length}`;
+        where += ` and status = $${dataParams.length}`;
     }
     dataParams.push(limit, offset);
 
     const { rows } = await db.query(
-        `select u.id, u.role, u.user_status as status, u.created_at, u.email,
-                p.company_name, p.siren, e.first_name, e.last_name
-         from users u
-         left join partners p on p.user_id = u.id
-         left join employees e on e.user_id = u.id
+        `${ACCOUNTS_CTE}
+         select id, role, status, created_at, email, company_name, siren, first_name, last_name
+         from accounts
          where ${where}
-         order by u.created_at desc
+         order by created_at desc
          limit $${dataParams.length - 1} offset $${dataParams.length}`,
         dataParams,
     );
@@ -517,7 +536,7 @@ export async function listUsers(
         type: r.role,
         cree: toIsoDate(r.created_at),
         etat: r.status,
-        ...(r.role === "partner"
+        ...(r.role === "partner" || r.role === "employer"
             ? { companyName: r.company_name, siren: r.siren }
             : { firstName: r.first_name, lastName: r.last_name, email: r.email }),
     }));

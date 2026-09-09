@@ -447,8 +447,8 @@ export async function creditEmployeeBalance(req: Request, res: Response, next: N
 export async function getUsers(req: Request, res: Response, next: NextFunction) {
     try {
         const role = req.query.role;
-        if (role !== undefined && role !== "employee" && role !== "partner") {
-            throw badRequest("role doit être employee ou partner");
+        if (role !== undefined && role !== "employee" && role !== "partner" && role !== "employer") {
+            throw badRequest("role doit être employee, partner ou employer");
         }
         const status = req.query.status;
         if (status !== undefined && status !== "active" && status !== "suspended") {

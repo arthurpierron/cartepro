@@ -6,7 +6,9 @@ import { pageParams, paginate, type PageParams } from "../lib/pagination";
 import { badRequest, conflict, notFound, unprocessable } from "../lib/http-error";
 import {
     AlreadyInStatusError,
+    CannotDeleteAdminError,
     COMPANY_EMPLOYEES_PAGE_SIZE,
+    deleteUserAccount,
     EMPLOYEES_PAGE_SIZE,
     EmployeeNotFoundError,
     getEmployeeDetail,
@@ -21,6 +23,7 @@ import {
     setPartnerApproval,
     setUserStatus,
     updateEmployeeProfile,
+    UserHasTransactionsError,
     UserNotFoundError,
     USERS_PAGE_SIZE,
     type AdminAccountStatus,
@@ -28,8 +31,10 @@ import {
 import { PARTNER_CATEGORIES } from "../services/catalog.service";
 import {
     CompanyAlreadyInStatusError,
+    CompanyHasAccountsError,
     CompanyNotFoundError,
     createCompany,
+    deleteCompanyAccount,
     listCompanies,
     setCompanyStatus,
 } from "../services/company.service";
@@ -168,6 +173,27 @@ export function suspendCompany(req: Request, res: Response, next: NextFunction) 
 
 export function reactivateCompany(req: Request, res: Response, next: NextFunction) {
     return changeCompanyStatus(req, res, next, "active");
+}
+
+export async function deleteCompany(req: Request, res: Response, next: NextFunction) {
+    const companyId = req.params.id as string;
+    if (!UUID_RE.test(companyId)) {
+        return next(badRequest("companyId doit être un identifiant valide"));
+    }
+    try {
+        res.json(await deleteCompanyAccount(companyId, req.session.userId!, req.ip));
+    } catch (err) {
+        if (err instanceof CompanyNotFoundError) return next(notFound("Entreprise introuvable"));
+        if (err instanceof CompanyHasAccountsError) {
+            return next(
+                conflict("Cet employeur a des salariés ou partenaires rattachés : détachez-les d'abord, ou suspendez l'employeur"),
+            );
+        }
+        if (pgErrorCode(err) === "23503") {
+            return next(conflict("Cet employeur a des données liées et ne peut pas être supprimé"));
+        }
+        next(err);
+    }
 }
 
 export async function getCompanyEmployees(req: Request, res: Response, next: NextFunction) {
@@ -547,4 +573,26 @@ export function suspendUser(req: Request, res: Response, next: NextFunction) {
 
 export function reactivateUser(req: Request, res: Response, next: NextFunction) {
     return changeStatus(req, res, next, "active");
+}
+
+export async function deleteUser(req: Request, res: Response, next: NextFunction) {
+    const id = req.params.id as string;
+    if (!UUID_RE.test(id)) {
+        return next(badRequest("id doit être un identifiant valide"));
+    }
+    try {
+        res.json(await deleteUserAccount(id, req.session.userId!, "admin", req.ip));
+    } catch (err) {
+        if (err instanceof UserNotFoundError) return next(notFound("Utilisateur introuvable"));
+        if (err instanceof CannotDeleteAdminError) {
+            return next(conflict("Impossible de supprimer un compte administrateur depuis cet écran"));
+        }
+        if (err instanceof UserHasTransactionsError) {
+            return next(conflict("Ce compte a un historique de transactions : suspendez-le plutôt que de le supprimer"));
+        }
+        if (pgErrorCode(err) === "23503") {
+            return next(conflict("Ce compte a des données liées et ne peut pas être supprimé"));
+        }
+        next(err);
+    }
 }

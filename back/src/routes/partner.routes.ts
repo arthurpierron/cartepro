@@ -3,6 +3,7 @@
 import { Router } from "express";
 import {
     cashout,
+    deleteMe,
     exportTransactionsCsv,
     getMe,
     getStats,
@@ -15,6 +16,7 @@ export const partnerRouter = Router();
 
 partnerRouter.get("/me", ...authenticated("partner"), getMe);
 partnerRouter.patch("/me", ...authenticated("partner"), updateMe);
+partnerRouter.delete("/me", ...authenticated("partner"), deleteMe);
 partnerRouter.get("/stats", ...authenticated("partner"), getStats);
 partnerRouter.post("/cashout", ...authenticated("partner"), cashout);
 partnerRouter.get("/transactions", ...authenticated("partner"), getTransactionHistory);

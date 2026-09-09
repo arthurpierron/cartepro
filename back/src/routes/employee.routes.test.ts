@@ -85,6 +85,57 @@ test("PATCH /employees/me — connecté en tant que partenaire → 403", async (
     assert.equal(res.status, 403);
 });
 
+test("DELETE /employees/me — sans session → 401", async () => {
+    const res = await request(app).delete(ME);
+    assert.equal(res.status, 401);
+});
+
+test("DELETE /employees/me — connecté en tant que partenaire → 403", async () => {
+    const partner = await makePartner({ password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.delete(ME);
+    assert.equal(res.status, 403);
+});
+
+test("DELETE /employees/me — supprime le compte, journalise et déconnecte", async () => {
+    const employee = await makeEmployee({ password: "passphrase-employee", employeeStatus: "approved" });
+    const agent = await loginAs(employee.email, employee.password);
+
+    const res = await agent.delete(ME);
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { id: employee.id });
+
+    const { rows: userRows } = await db.query("select 1 from users where id = $1", [employee.id]);
+    assert.equal(userRows.length, 0);
+
+    const { rows } = await db.query(
+        "select actor_id, actor_role, action, target_type, payload from audit_log where target_id = $1",
+        [employee.id],
+    );
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].actor_id, null);
+    assert.equal(rows[0].actor_role, "employee");
+    assert.equal(rows[0].action, "account.delete");
+    assert.equal(rows[0].payload.role, "employee");
+
+    const me = await agent.get("/api/v1/auth/me");
+    assert.equal(me.status, 401);
+});
+
+test("DELETE /employees/me — historique de transactions → 409", async () => {
+    const employee = await makeEmployee({ password: "passphrase-employee", employeeStatus: "approved" });
+    await creditEmployee(employee.id, 5000, (await makeAdmin()).id);
+    const agent = await loginAs(employee.email, employee.password);
+
+    const res = await agent.delete(ME);
+
+    assert.equal(res.status, 409);
+    const { rows } = await db.query("select 1 from users where id = $1", [employee.id]);
+    assert.equal(rows.length, 1);
+});
+
 test("POST /me/qr-code — sans session → 401", async () => {
     const res = await request(app).post(QR_CODE);
     assert.equal(res.status, 401);

@@ -576,6 +576,70 @@ export async function setUserStatus(
     return { id: targetId, etat: status };
 }
 
+export class UserHasTransactionsError extends Error {}
+export class CannotDeleteAdminError extends Error {}
+
+/**
+ * Suppression définitive (pas un statut de plus) : bloquée si le compte a un
+ * historique de transactions — transactions.employee_id/partner_id n'a
+ * volontairement pas de cascade (cf. init.sql), l'historique financier ne
+ * doit pas pouvoir disparaître avec le compte. Bloque aussi un admin : hors
+ * périmètre de cet écran, et de toute façon rattrapé par les FK de
+ * partner_validations.agent_id / audit_log.actor_id dès qu'il a agi.
+ */
+export async function deleteUserAccount(
+    targetId: string,
+    agentUserId: string,
+    actorRole: "admin" | "employee" | "partner",
+    ip?: string,
+): Promise<{ id: string }> {
+    const client = await db.connect();
+    try {
+        await client.query("begin");
+        const { rows } = await client.query("select role from users where id = $1 for update", [targetId]);
+        if (!rows[0]) {
+            throw new UserNotFoundError();
+        }
+        if (rows[0].role === "admin") {
+            throw new CannotDeleteAdminError();
+        }
+
+        const { rows: txRows } = await client.query(
+            "select 1 from transactions where employee_id = $1 or partner_id = $1 limit 1",
+            [targetId],
+        );
+        if (txRows.length > 0) {
+            throw new UserHasTransactionsError();
+        }
+
+        await client.query("delete from users where id = $1", [targetId]);
+        await recordAuditLog(
+            {
+                // Auto-suppression (agentUserId === targetId) : actor_id référence
+                // users(id), la ligne vient de disparaître, impossible de la
+                // renseigner (avant ou après le delete, ça viole la FK dans les
+                // deux sens). target_id + actor_role suffisent à tracer que le
+                // compte s'est supprimé lui-même.
+                ...(agentUserId === targetId ? {} : { actorId: agentUserId }),
+                actorRole,
+                action: "account.delete",
+                targetType: "user",
+                targetId,
+                payload: { role: rows[0].role },
+                ...(ip !== undefined ? { ip } : {}),
+            },
+            client,
+        );
+        await client.query("commit");
+        return { id: targetId };
+    } catch (err) {
+        await client.query("rollback");
+        throw err;
+    } finally {
+        client.release();
+    }
+}
+
 export interface NetworkCounts {
     partnersTotal: number;
     employeesTotal: number;

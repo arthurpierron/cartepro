@@ -333,6 +333,69 @@ test("POST /admin/companies/:id/reactivate — déjà actif → 409", async () =
     assert.equal(res.status, 409);
 });
 
+test("DELETE /admin/companies/:id — sans session → 401", async () => {
+    const employer = await makeCompany();
+    const res = await request(app).delete(`${COMPANIES}/${employer.id}`);
+    assert.equal(res.status, 401);
+});
+
+test("DELETE /admin/companies/:id — connecté en tant que salarié → 403", async () => {
+    const employee = await makeEmployee({
+        email: "employee@example.test",
+        password: "passphrase-employee",
+        employeeStatus: "approved",
+    });
+    const employer = await makeCompany();
+    const agent = await loginAs(employee.email, employee.password);
+
+    const res = await agent.delete(`${COMPANIES}/${employer.id}`);
+    assert.equal(res.status, 403);
+});
+
+test("DELETE /admin/companies/:id — supprime et journalise", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const employer = await makeCompany();
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.delete(`${COMPANIES}/${employer.id}`);
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { id: employer.id });
+
+    const { rows: companyRows } = await db.query("select 1 from companies where company_id = $1", [employer.id]);
+    assert.equal(companyRows.length, 0);
+
+    const { rows } = await db.query(
+        "select actor_id, action, target_type, target_id from audit_log where target_id = $1",
+        [employer.id],
+    );
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].actor_id, admin.id);
+    assert.equal(rows[0].action, "employer.delete");
+    assert.equal(rows[0].target_type, "company");
+});
+
+test("DELETE /admin/companies/:id — id inconnu → 404", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const agent = await loginAs(admin.email, admin.password);
+
+    const res = await agent.delete(`${COMPANIES}/00000000-0000-0000-0000-000000000000`);
+    assert.equal(res.status, 404);
+});
+
+test("DELETE /admin/companies/:id — des salariés y sont rattachés → 409", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const employer = await makeCompany();
+    await makeEmployee({ email: "employee@example.test", employerId: employer.id });
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.delete(`${COMPANIES}/${employer.id}`);
+
+    assert.equal(res.status, 409);
+    const { rows } = await db.query("select 1 from companies where company_id = $1", [employer.id]);
+    assert.equal(rows.length, 1);
+});
+
 test("GET /admin/companies/:id/employees — sans session → 401", async () => {
     const company = await makeCompany();
     const res = await request(app).get(`${COMPANIES}/${company.id}/employees`);
@@ -1156,4 +1219,94 @@ test("POST /admin/users/:id/reactivate — déjà actif → 409", async () => {
     const res = await agent.post(`${USERS}/${employee.id}/reactivate`).send({});
 
     assert.equal(res.status, 409);
+});
+
+test("DELETE /admin/users/:id — sans session → 401", async () => {
+    const employee = await makeEmployee({ email: "employee@example.test" });
+    const res = await request(app).delete(`${USERS}/${employee.id}`);
+    assert.equal(res.status, 401);
+});
+
+test("DELETE /admin/users/:id — connecté en tant que partenaire → 403", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const employee = await makeEmployee({ email: "employee@example.test" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.delete(`${USERS}/${employee.id}`);
+    assert.equal(res.status, 403);
+});
+
+test("DELETE /admin/users/:id — supprime un salarié sans historique et journalise", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const employee = await makeEmployee({ email: "employee@example.test" });
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.delete(`${USERS}/${employee.id}`);
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { id: employee.id });
+
+    const { rows: userRows } = await db.query("select 1 from users where id = $1", [employee.id]);
+    assert.equal(userRows.length, 0);
+    const { rows: employeeRows } = await db.query("select 1 from employees where user_id = $1", [employee.id]);
+    assert.equal(employeeRows.length, 0);
+
+    const { rows } = await db.query(
+        "select actor_id, action, target_type, target_id, payload from audit_log where target_id = $1",
+        [employee.id],
+    );
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].actor_id, admin.id);
+    assert.equal(rows[0].action, "account.delete");
+    assert.equal(rows[0].target_type, "user");
+    assert.equal(rows[0].payload.role, "employee");
+});
+
+test("DELETE /admin/users/:id — supprime un partenaire sans historique", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const partner = await makePartner({ email: "partner@example.test" });
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.delete(`${USERS}/${partner.id}`);
+
+    assert.equal(res.status, 200);
+    const { rows } = await db.query("select 1 from partners where user_id = $1", [partner.id]);
+    assert.equal(rows.length, 0);
+});
+
+test("DELETE /admin/users/:id — id inconnu → 404", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const agent = await loginAs(admin.email, admin.password);
+
+    const res = await agent.delete(`${USERS}/00000000-0000-0000-0000-000000000000`);
+    assert.equal(res.status, 404);
+});
+
+test("DELETE /admin/users/:id — compte avec historique de transactions → 409", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const employee = await makeEmployee({ email: "employee@example.test", employeeStatus: "approved" });
+    await db.query(
+        `insert into transactions (employee_id, amount_cents, type, created_at)
+         values ($1, 5000, 'credit', now())`,
+        [employee.id],
+    );
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.delete(`${USERS}/${employee.id}`);
+
+    assert.equal(res.status, 409);
+    const { rows } = await db.query("select 1 from users where id = $1", [employee.id]);
+    assert.equal(rows.length, 1);
+});
+
+test("DELETE /admin/users/:id — cible un compte admin → 409", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const otherAdmin = await makeAdmin({ email: "autre-admin@example.test" });
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.delete(`${USERS}/${otherAdmin.id}`);
+
+    assert.equal(res.status, 409);
+    const { rows } = await db.query("select 1 from users where id = $1", [otherAdmin.id]);
+    assert.equal(rows.length, 1);
 });

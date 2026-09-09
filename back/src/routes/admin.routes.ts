@@ -5,6 +5,8 @@ import {
     approveEmployee,
     approvePartner,
     creditEmployeeBalance,
+    deleteCompany,
+    deleteUser,
     getCompanies,
     getCompanyEmployees,
     getEmployee,
@@ -33,6 +35,7 @@ adminRouter.get("/companies", ...authenticated("admin"), getCompanies);
 adminRouter.get("/companies/:id/employees", ...authenticated("admin"), getCompanyEmployees);
 adminRouter.post("/companies/:id/suspend", ...authenticated("admin"), suspendCompany);
 adminRouter.post("/companies/:id/reactivate", ...authenticated("admin"), reactivateCompany);
+adminRouter.delete("/companies/:id", ...authenticated("admin"), deleteCompany);
 adminRouter.get("/employees", ...authenticated("admin"), listEmployees);
 adminRouter.get("/employees/:id", ...authenticated("admin"), getEmployee);
 adminRouter.patch("/employees/:id", ...authenticated("admin"), updateEmployee);
@@ -47,3 +50,4 @@ adminRouter.post("/partners/:id/reject", ...authenticated("admin"), rejectPartne
 adminRouter.get("/users", ...authenticated("admin"), getUsers);
 adminRouter.post("/users/:id/suspend", ...authenticated("admin"), suspendUser);
 adminRouter.post("/users/:id/reactivate", ...authenticated("admin"), reactivateUser);
+adminRouter.delete("/users/:id", ...authenticated("admin"), deleteUser);

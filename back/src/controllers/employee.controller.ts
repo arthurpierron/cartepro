@@ -4,6 +4,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { generateEmployeeQr } from "../services/qr.service";
 import { updateEmployeeEmail } from "../services/auth.service";
+import { deleteUserAccount, UserHasTransactionsError } from "../services/admin.service";
 import {
     EmployeeNotFoundError,
     getEmployeeBalance,
@@ -73,6 +74,27 @@ export async function getTransactions(req: Request, res: Response, next: NextFun
         const { data, total } = await listEmployeeTransactions(req.session.userId!, params);
         res.json(paginate(data, total, params));
     } catch (err) {
+        next(err);
+    }
+}
+
+/** Auto-suppression : mêmes garde-fous que la suppression admin
+ * (deleteUserAccount, admin.service.ts), suivie de la destruction de la
+ * session (même geste que logout, auth.controller.ts) puisque le compte
+ * connecté vient de disparaître. */
+export async function deleteMe(req: Request, res: Response, next: NextFunction) {
+    const id = req.session.userId!;
+    try {
+        const result = await deleteUserAccount(id, id, "employee", req.ip);
+        req.session.destroy((err) => {
+            if (err) return next(err);
+            res.clearCookie("connect.sid");
+            res.json(result);
+        });
+    } catch (err) {
+        if (err instanceof UserHasTransactionsError) {
+            return next(conflict("Votre compte a un historique de transactions et ne peut pas être supprimé : contactez l'administration"));
+        }
         next(err);
     }
 }

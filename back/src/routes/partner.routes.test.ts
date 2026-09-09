@@ -184,6 +184,64 @@ test("PATCH /partner/me — email déjà utilisé par un autre compte → 409", 
     assert.equal(res.status, 409);
 });
 
+test("DELETE /partner/me — sans session → 401", async () => {
+    const res = await request(app).delete(ME);
+    assert.equal(res.status, 401);
+});
+
+test("DELETE /partner/me — connecté en tant que salarié → 403", async () => {
+    const employee = await makeEmployee({ password: "passphrase-employee", employeeStatus: "approved" });
+    const agent = await loginAs(employee.email, employee.password);
+
+    const res = await agent.delete(ME);
+    assert.equal(res.status, 403);
+});
+
+test("DELETE /partner/me — supprime le compte, journalise et déconnecte", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.delete(ME);
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { id: partner.id });
+
+    const { rows: userRows } = await db.query("select 1 from users where id = $1", [partner.id]);
+    assert.equal(userRows.length, 0);
+
+    const { rows } = await db.query(
+        "select actor_id, actor_role, action, target_type, payload from audit_log where target_id = $1",
+        [partner.id],
+    );
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].actor_id, null);
+    assert.equal(rows[0].actor_role, "partner");
+    assert.equal(rows[0].action, "account.delete");
+    assert.equal(rows[0].payload.role, "partner");
+
+    const me = await agent.get("/api/v1/auth/me");
+    assert.equal(me.status, 401);
+});
+
+test("DELETE /partner/me — historique de transactions → 409", async () => {
+    const admin = await makeAdmin();
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const employee = await makeEmployee({ email: "employee@example.test", employeeStatus: "approved" });
+    await creditEmployee(employee.id, 5000, admin.id);
+    await db.query(
+        `insert into transactions (employee_id, partner_id, amount_cents, type, created_at)
+         values ($1, $2, 1200, 'debit', now())`,
+        [employee.id, partner.id],
+    );
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.delete(ME);
+
+    assert.equal(res.status, 409);
+    const { rows } = await db.query("select 1 from users where id = $1", [partner.id]);
+    assert.equal(rows.length, 1);
+});
+
 test("POST /partner/cashout — sans session → 401", async () => {
     const res = await request(app).post(CASHOUT).send({ qrToken: "x", amountCents: 100 });
     assert.equal(res.status, 401);

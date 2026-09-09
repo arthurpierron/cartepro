@@ -7,6 +7,7 @@ import { badRequest, conflict, notFound, unprocessable } from "../lib/http-error
 import { toCsv } from "../lib/csv";
 import { pageParams, paginate, type PageParams } from "../lib/pagination";
 import { getPartnerProfile, updatePartnerProfile } from "../services/partner.service";
+import { deleteUserAccount, UserHasTransactionsError } from "../services/admin.service";
 import { InvalidQrError } from "../services/qr.service";
 import { PARTNER_CATEGORIES } from "../services/catalog.service";
 import {
@@ -127,6 +128,27 @@ export async function updateMe(req: Request, res: Response, next: NextFunction) 
     } catch (err) {
         if (typeof err === "object" && err !== null && "code" in err && (err as { code: string }).code === "23505") {
             return next(conflict("Un compte existe déjà avec cet email"));
+        }
+        next(err);
+    }
+}
+
+/** Auto-suppression : mêmes garde-fous que la suppression admin
+ * (deleteUserAccount, admin.service.ts), suivie de la destruction de la
+ * session (même geste que logout, auth.controller.ts) puisque le compte
+ * connecté vient de disparaître. */
+export async function deleteMe(req: Request, res: Response, next: NextFunction) {
+    const id = req.session.userId!;
+    try {
+        const result = await deleteUserAccount(id, id, "partner", req.ip);
+        req.session.destroy((err) => {
+            if (err) return next(err);
+            res.clearCookie("connect.sid");
+            res.json(result);
+        });
+    } catch (err) {
+        if (err instanceof UserHasTransactionsError) {
+            return next(conflict("Votre compte a un historique de transactions et ne peut pas être supprimé : contactez l'administration"));
         }
         next(err);
     }

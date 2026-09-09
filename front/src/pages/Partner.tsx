@@ -1,34 +1,32 @@
 import { useState } from 'react'
 import { SpaceNav } from '../components/spacenav'
-import { ETABLISSEMENT, NAV_ITEMS } from './partner/mockData'
 import type { PartnerView } from './partner/types'
 import { EncaisserView } from './partner/EncaisserView'
 import { TableauBordView } from './partner/TableauBordView'
-import { MonCompteView } from './partner/MonCompteView'
-import { SalariesView } from './partner/SalariesView'
-import { CatalogueView } from './partner/CatalogueView'
+import { Account } from './partner/Account'
+import { Partners } from './employee/Partners'
+
+const NAV_ITEMS: { key: PartnerView; label: string }[] = [
+  { key: 'cashIn', label: 'Encaisser' },
+  { key: 'dashboard', label: 'Tableau de bord' },
+  { key: 'account', label: 'Mon compte' },
+  { key: 'partners', label: 'Catalogue du réseau' },
+]
 
 function Partner() {
-  const [view, setView] = useState<PartnerView>('encaisser')
+  const [view, setView] = useState<PartnerView>('cashIn')
 
   return (
-    <div className="min-h-screen bg-paper">
-      <div className="flex flex-col gap-4 bg-white px-6 pt-6">
-        <div className="flex flex-col gap-1">
-          <span className="font-marianne text-[1.75rem] font-bold text-blue-deep">Espace partenaire</span>
-          <span className="font-marianne text-[0.9375rem] text-slate">
-            {ETABLISSEMENT.raisonSociale} · {ETABLISSEMENT.siret}
-          </span>
-        </div>
+    <div className="w-full">
+      <div className="overflow-x-auto">
         <SpaceNav variant="tabs" activeKey={view} onChange={(key) => setView(key as PartnerView)} items={NAV_ITEMS} />
       </div>
 
       <main className="flex flex-col gap-7 p-7">
-        {view === 'encaisser' && <EncaisserView />}
-        {view === 'tdb' && <TableauBordView />}
-        {view === 'compte' && <MonCompteView />}
-        {view === 'salaries' && <SalariesView />}
-        {view === 'catalogue' && <CatalogueView />}
+        {view === 'cashIn' && <EncaisserView />}
+        {view === 'dashboard' && <TableauBordView />}
+        {view === 'account' && <Account />}
+        {view === 'partners' && <Partners />}
       </main>
     </div>
   )

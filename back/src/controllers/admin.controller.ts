@@ -220,7 +220,7 @@ export async function updateEmployee(req: Request, res: Response, next: NextFunc
     }
 
     try {
-        res.json(await updateEmployeeProfile(id, updates, req.session.userId!, req.ip));
+        res.json(await updateEmployeeProfile(id, updates, { actorId: req.session.userId!, actorRole: "admin" }, req.ip));
     } catch (err) {
         if (err instanceof EmployeeNotFoundError) {
             return next(notFound("Aucun salarié trouvé"));

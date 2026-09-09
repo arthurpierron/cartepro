@@ -1,21 +1,29 @@
-import type { StatutTransaction } from '../../lib/transactionStatus'
+import type { StateColor } from '../../components/stateLabel'
 
-export type EmployeeView = 'carte' | 'payer' | 'historique' | 'partenaires'
+export type EmployeeView = 'dashboard' | 'pay' | 'history' | 'partners' | 'account'
 
-export interface TransactionEmploye {
-  reference: string
-  date: string
-  partenaire: string
-  montant: number
-  etat: StatutTransaction
-  /** Motif affiché sous l'état pour une transaction refusée, ex. « Solde insuffisant ». */
-  motif?: string
+export type EmployeeTransactionStatus = 'Validée' | 'Refusée'
+
+export const EMPLOYEE_TRANSACTION_STATUS_COLOR: Record<EmployeeTransactionStatus, StateColor> = {
+  Validée: 'success',
+  Refusée: 'danger',
 }
 
-/** Réponse de `POST /api/v1/employees/me/qr-code` — voir back/src/services/qr.service.ts. */
-export interface QrPaiement {
+export interface EmployeeTransaction {
+  reference: string
+  date: string
+  partner: string
+  amount: number
+  amountCents: number
+  type: 'credit' | 'debit'
+  status: EmployeeTransactionStatus
+  reason?: string
+}
+
+export interface QrPayment {
   token: string
   jti: string
   expiresIn: number
   qrImage: string
+  code: string
 }

@@ -1,36 +1,32 @@
 import { useState } from 'react'
 import { SpaceNav } from '../components/spacenav'
-import { NAV_ITEMS } from './admin/mockData'
 import type { AdminView } from './admin/types'
-import { DashboardView } from './admin/DashboardView'
-import { DemandesView } from './admin/DemandesView'
-import { ComptesView } from './admin/ComptesView'
-import { AbondementsView } from './admin/AbondementsView'
-import type { Employeur } from '../lib/catalog'
+import { DashboardView } from './admin/Dashboard'
+import { Applications } from './admin/Applications'
+import { AccountsView } from './admin/Accounts'
+import { TopUpsView } from './admin/TopUps'
+
+const NAV_ITEMS: { key: AdminView; label: string }[] = [
+  { key: 'dashboard', label: 'Tableau de bord' },
+  { key: 'applications', label: 'Demandes de validation' },
+  { key: 'accounts', label: 'Gestion des comptes' },
+  { key: 'topUps', label: 'Abondements employeurs' },
+]
 
 function Admin() {
-  const [view, setView] = useState<AdminView>('tdb')
-  // Créé dans Gestion des comptes, utilisé dans Abondements employeurs : partagé ici plutôt
-  // que local à une vue, sinon un employeur fraîchement créé serait invisible dans l'autre onglet.
-  const [employeursCrees, setEmployeursCrees] = useState<Employeur[]>([])
+  const [view, setView] = useState<AdminView>('dashboard')
 
   return (
-    <div className="min-h-screen bg-paper">
-      <div className="bg-white px-6">
+    <div className="w-full">
+      <div className="overflow-x-auto">
         <SpaceNav variant="tabs" activeKey={view} onChange={(key) => setView(key as AdminView)} items={NAV_ITEMS} />
       </div>
 
       <main className="flex flex-col gap-7 p-7">
-        {view === 'tdb' && <DashboardView onGererAbondements={() => setView('abondements')} />}
-        {view === 'demandes' && <DemandesView />}
-        {view === 'comptes' && (
-          <ComptesView
-            onConsulter={() => setView('abondements')}
-            employeursCrees={employeursCrees}
-            onCreerEmployeur={(employeur) => setEmployeursCrees((prev) => [...prev, employeur])}
-          />
-        )}
-        {view === 'abondements' && <AbondementsView employeursCrees={employeursCrees} />}
+        {view === 'dashboard' && <DashboardView />}
+        {view === 'applications' && <Applications />}
+        {view === 'accounts' && <AccountsView />}
+        {view === 'topUps' && <TopUpsView />}
       </main>
     </div>
   )

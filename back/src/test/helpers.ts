@@ -129,6 +129,7 @@ export async function makeEmployee(options: MakeEmployeeOptions = {}): Promise<T
 
 interface MakePartnerOptions extends MakeUserOptions {
     companyName?: string;
+    companyTag?: string;
     companyDescription?: string;
     location?: string;
     siren?: string;
@@ -151,13 +152,14 @@ export async function makePartner(options: MakePartnerOptions = {}): Promise<Tes
 
     await db.query(
         `insert into partners
-           (user_id, company_id, company_name, company_description, location, siren, social_purpose,
+           (user_id, company_id, company_name, company_tag, company_description, location, siren, social_purpose,
             partners_status, category)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
         [
             user.id,
             companyId,
             companyName,
+            options.companyTag ?? null,
             options.companyDescription ?? "Vente de biens et services.",
             options.location ?? "Hauts-de-France",
             siren,

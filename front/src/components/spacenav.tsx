@@ -34,7 +34,7 @@ export function SpaceNav({ items, activeKey, onChange, variant = 'tabs', classNa
             aria-current={active ? 'page' : undefined}
             onClick={() => onChange(item.key)}
             className={[
-              'font-marianne shrink-0 cursor-pointer border-0 whitespace-nowrap',
+              'font-sans shrink-0 cursor-pointer border-0 whitespace-nowrap',
               'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper',
               isBottom
                 ? 'min-h-[3rem] border-t-[0.1875rem] px-1 py-[0.75rem] text-xs'

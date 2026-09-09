@@ -1,9 +1,8 @@
-import type { EtatColor } from '../components/etatlabel'
+import type { StateColor } from '../components/stateLabel'
 
-/** Partagé entre l'espace partenaire (transactions reçues) et l'espace salarié (historique) : même registre. */
-export type StatutTransaction = 'Validée' | 'En attente' | 'Refusée'
+export type TransactionStatus = 'Validée' | 'En attente' | 'Refusée'
 
-export const STATUT_TRANSACTION_COLOR: Record<StatutTransaction, EtatColor> = {
+export const TRANSACTION_STATUS_COLOR: Record<TransactionStatus, StateColor> = {
   Validée: 'success',
   'En attente': 'warning',
   Refusée: 'danger',

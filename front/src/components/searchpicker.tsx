@@ -58,7 +58,7 @@ export function SearchPicker<T>({
         className="flex max-h-[70vh] w-full max-w-[32rem] flex-col gap-4 border border-line bg-white p-6"
         onClick={(e) => e.stopPropagation()}
       >
-        <span id="search-picker-title" className="font-marianne text-xl font-bold text-blue-deep">
+        <span id="search-picker-title" className="font-sans text-xl font-bold text-blue-deep">
           {title}
         </span>
         <Input
@@ -76,13 +76,13 @@ export function SearchPicker<T>({
                 key={getKey(item)}
                 type="button"
                 onClick={() => onSelect(item)}
-                className="font-marianne flex cursor-pointer flex-col items-start gap-0.5 border-b border-line px-4 py-3 text-left last:border-b-0 hover:bg-blue-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-copper"
+                className="font-sans flex cursor-pointer flex-col items-start gap-0.5 border-b border-line px-4 py-3 text-left last:border-b-0 hover:bg-blue-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-copper"
               >
                 {renderItem(item)}
               </button>
             ))
           ) : (
-            <div className="p-4 text-center font-spectral text-base text-slate">{emptyMessage}</div>
+            <div className="p-4 text-center font-serif text-base text-slate">{emptyMessage}</div>
           )}
         </div>
       </div>

@@ -11,7 +11,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const BASE_CLASSES = [
-  'font-marianne font-medium cursor-pointer transition-colors duration-150',
+  'font-sans font-medium cursor-pointer transition-colors duration-150',
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper',
   'disabled:cursor-not-allowed disabled:border-0 disabled:bg-disabled-bg disabled:text-disabled-text disabled:hover:bg-disabled-bg',
 ].join(' ')

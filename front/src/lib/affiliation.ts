@@ -1,14 +1,9 @@
-import type { EtatColor } from '../components/etatlabel'
+import type { StateColor } from '../components/stateLabel'
 
-/**
- * Partagé entre l'espace partenaire (rattachement à un partenaire-employeur)
- * et l'admin (rattachement à un employeur hors réseau, sans espace propre
- * pour se prononcer lui-même) : même registre d'états.
- */
-export type StatutAffiliation = 'en_attente' | 'acceptee' | 'refusee'
+export type AffiliationStatus = 'pending' | 'approved' | 'rejected'
 
-export const STATUT_AFFILIATION_COLOR: Record<StatutAffiliation, EtatColor> = {
-  en_attente: 'warning',
-  acceptee: 'success',
-  refusee: 'danger',
+export const AFFILIATION_STATUS_COLOR: Record<AffiliationStatus, StateColor> = {
+  pending: 'warning',
+  approved: 'success',
+  rejected: 'danger',
 }

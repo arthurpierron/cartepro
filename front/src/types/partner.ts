@@ -2,8 +2,10 @@ export interface Partner {
     email: string,
     password: string,
     companyName: string,
+    companyTag?: string,
     companyDescription: string,
-    companyLocation: string,
+    category: string,
+    location: string,
     siren: string,
-    objetSocial: string
+    socialPurpose: string
 }

@@ -92,14 +92,15 @@ export interface TestCompany {
 interface MakeCompanyOptions {
     siren?: string;
     companyName?: string;
+    status?: "active" | "suspended";
 }
 
 export async function makeCompany(options: MakeCompanyOptions = {}): Promise<TestCompany> {
     const { rows } = await db.query(
-        `insert into companies (siren, company_name)
-         values ($1, $2)
+        `insert into companies (siren, company_name, status)
+         values ($1, $2, $3)
          returning company_id as id, siren, company_name as "companyName"`,
-        [options.siren ?? randomSiren(), options.companyName ?? "ACME Corp"],
+        [options.siren ?? randomSiren(), options.companyName ?? "ACME Corp", options.status ?? "active"],
     );
     return rows[0];
 }

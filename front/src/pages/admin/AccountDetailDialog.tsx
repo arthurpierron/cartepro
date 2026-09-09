@@ -54,9 +54,16 @@ export function AccountDetailDialog({
 
   useEffect(() => {
     if (!account) return
+    setSaveError(null)
+    // Un employeur créé à la main n'a pas de compte à récupérer : la fiche
+    // de la liste (Account) porte déjà tout ce qu'il y a à consulter.
+    if (account.role === 'employer') {
+      setDraft({ role: 'employer', id: account.id, companyName: account.name, siren: account.identifier })
+      setDetailState({ status: 'ready' })
+      return
+    }
     setDetailState({ status: 'loading' })
     setDraft(null)
-    setSaveError(null)
     const fetchDetail = account.role === 'employee' ? fetchEmployeeAccount(account.id) : fetchPartnerAccount(account.id)
     fetchDetail
       .then((detail) => {
@@ -105,7 +112,6 @@ export function AccountDetailDialog({
         const updated = await updatePartnerAccount(account.id, {
           email: draft.email,
           companyName: draft.companyName,
-          companyTag: draft.companyTag ?? '',
           companyDescription: draft.companyDescription,
           location: draft.location,
           category: draft.category,
@@ -123,17 +129,18 @@ export function AccountDetailDialog({
   }
 
   const ready = detailState.status === 'ready' && draft !== null
+  const readOnly = account?.role === 'employer'
 
   return (
     <>
       <ConfirmDialog
         open={account !== null}
         title={account ? account.name : ''}
-        confirmLabel={saving ? 'Enregistrement…' : 'Enregistrer'}
-        confirmVariant="primary"
-        confirmDisabled={!ready || saving}
-        onConfirm={save}
-        onCancel={onClose}
+        confirmLabel={readOnly ? 'Fermer' : saving ? 'Enregistrement…' : 'Enregistrer'}
+        confirmVariant={readOnly ? 'secondary' : 'primary'}
+        confirmDisabled={readOnly ? false : !ready || saving}
+        onConfirm={readOnly ? onClose : save}
+        onCancel={readOnly ? undefined : onClose}
       >
         {detailState.status === 'loading' && (
           <div className="font-serif p-4 text-center text-base text-slate">Chargement de la fiche…</div>
@@ -153,23 +160,34 @@ export function AccountDetailDialog({
               <span className="text-slate">Statut du compte</span>
               <StateLabel color={ACCOUNT_STATUS_COLOR[account.status]}>{account.status}</StateLabel>
             </div>
-            <div className="flex justify-between gap-4 border-t border-line pt-3">
-              <span className="text-slate">{draft.role === 'employee' ? 'Rattachement' : 'Agrément'}</span>
-              <StateLabel color={APPLICATION_STATUS_COLOR[draft.status]}>{APPROVAL_STATUS_LABEL[draft.status]}</StateLabel>
-            </div>
+            {draft.role !== 'employer' && (
+              <div className="flex justify-between gap-4 border-t border-line pt-3">
+                <span className="text-slate">{draft.role === 'employee' ? 'Rattachement' : 'Agrément'}</span>
+                <StateLabel color={APPLICATION_STATUS_COLOR[draft.status]}>{APPROVAL_STATUS_LABEL[draft.status]}</StateLabel>
+              </div>
+            )}
             <div className="flex justify-between gap-4 border-t border-line pt-3">
               <span className="text-slate">Créé le</span>
-              <span className="font-medium text-ink tabular-nums">{formatDateFr(new Date(draft.createdAt))}</span>
+              <span className="font-medium text-ink tabular-nums">
+                {draft.role === 'employer' ? account.createdAt : formatDateFr(new Date(draft.createdAt))}
+              </span>
             </div>
 
-            <Input
-              label="Courriel"
-              type="email"
-              value={draft.email}
-              onChange={(e) => setDraft({ ...draft, email: e.target.value })}
-            />
+            {draft.role !== 'employer' && (
+              <Input
+                label="Courriel"
+                type="email"
+                value={draft.email}
+                onChange={(e) => setDraft({ ...draft, email: e.target.value })}
+              />
+            )}
 
-            {draft.role === 'employee' ? (
+            {draft.role === 'employer' ? (
+              <>
+                <Input label="Nom de l'entreprise" value={draft.companyName} readOnly disabled />
+                <Input label="SIREN" value={draft.siren} readOnly disabled />
+              </>
+            ) : draft.role === 'employee' ? (
               <>
                 <Input
                   label="Prénom"
@@ -197,11 +215,6 @@ export function AccountDetailDialog({
                   label="Nom de l'entreprise"
                   value={draft.companyName}
                   onChange={(e) => setDraft({ ...draft, companyName: e.target.value })}
-                />
-                <Input
-                  label="Nom commercial (enseigne)"
-                  value={draft.companyTag ?? ''}
-                  onChange={(e) => setDraft({ ...draft, companyTag: e.target.value })}
                 />
                 <Input
                   label="Description de l'entreprise"

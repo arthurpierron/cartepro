@@ -5,6 +5,7 @@ import type { NextFunction, Request, Response } from "express";
 import { verifyPassword } from "../services/password";
 import {
     CompanyNotFoundError,
+    CompanySuspendedError,
     findUserByEmail,
     findUserById,
     registerEmployee,
@@ -134,6 +135,9 @@ export async function register(req: Request, res: Response, next: NextFunction) 
         }
         if (err instanceof CompanyNotFoundError || isForeignKeyViolation(err)) {
             return next(badRequest("Aucune entreprise trouvée pour ce SIREN"));
+        }
+        if (err instanceof CompanySuspendedError) {
+            return next(conflict("Cet employeur est temporairement suspendu, contactez votre administrateur"));
         }
         next(err);
     }

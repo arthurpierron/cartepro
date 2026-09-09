@@ -2,6 +2,7 @@ import { api } from './client'
 import { formatDateFr, formatSiren } from '../lib/format'
 import type {
   Account,
+  AccountRole,
   AccountStatus,
   AffiliationStatus,
   ApplicationStatus,
@@ -47,7 +48,7 @@ export async function fetchCompanies(): Promise<Employer[]> {
 
 interface AdminUserApiItem {
   id: string
-  type: 'employee' | 'partner'
+  type: 'employee' | 'partner' | 'employer'
   cree: string
   etat: 'active' | 'suspended'
   firstName?: string
@@ -60,6 +61,7 @@ interface AdminUserApiItem {
 const TYPE_TO_LABEL: Record<AdminUserApiItem['type'], string> = {
   employee: 'Salarié',
   partner: 'Partenaire',
+  employer: 'Employeur',
 }
 
 const ETAT_TO_ACCOUNT_STATUS: Record<AdminUserApiItem['etat'], AccountStatus> = {
@@ -83,12 +85,16 @@ export async function fetchAccounts(page: number): Promise<{ accounts: Account[]
   }
 }
 
-export async function suspendAccount(id: string, reason: string): Promise<void> {
-  await api.post(`/admin/users/${id}/suspend`, { motif: reason })
+/** Un employeur créé à la main n'a pas de compte (pas de ligne dans users) :
+ * suspendre/réactiver passe par /admin/companies, pas /admin/users. */
+export async function suspendAccount(id: string, role: AccountRole, reason: string): Promise<void> {
+  const base = role === 'employer' ? '/admin/companies' : '/admin/users'
+  await api.post(`${base}/${id}/suspend`, { motif: reason })
 }
 
-export async function reactivateAccount(id: string): Promise<void> {
-  await api.post(`/admin/users/${id}/reactivate`)
+export async function reactivateAccount(id: string, role: AccountRole): Promise<void> {
+  const base = role === 'employer' ? '/admin/companies' : '/admin/users'
+  await api.post(`${base}/${id}/reactivate`)
 }
 
 /** What `GET /api/v1/admin/employees/:id` returns (see back/admin.service: EmployeeDetail). */
@@ -125,7 +131,6 @@ interface PartnerDetailApiResponse {
   id: string
   email: string
   companyName: string
-  companyTag: string | null
   companyDescription: string
   location: string
   siren: string

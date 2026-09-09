@@ -12,9 +12,9 @@ import { fetchCategories } from '../../api/categories'
 import { REGIONS } from '../../lib/regions'
 import { ApiError } from '../../api/client'
 
-type EditableField = 'commercialName' | 'region' | 'sector' | 'email'
+type EditableField = 'region' | 'sector' | 'email'
 
-const EDITABLE_FIELDS: EditableField[] = ['commercialName', 'region', 'sector', 'email']
+const EDITABLE_FIELDS: EditableField[] = ['region', 'sector', 'email']
 
 const AGREEMENT_BADGE: Record<AgreementStatus, BadgeVariant> = {
   Agréé: 'success',
@@ -82,7 +82,6 @@ export function Account() {
     try {
       const updated = await updatePartnerProfile({
         email: draft.email,
-        companyName: draft.commercialName,
         location: draft.region,
         category: draft.sector,
       })
@@ -112,16 +111,11 @@ export function Account() {
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <Input label="SIREN" value={saved.siren} readOnly disabled helperText="Non modifiable en ligne." />
             <Input
-              label="Raison sociale"
+              label="Objet social"
               value={saved.name}
               readOnly
               disabled
               helperText="Non modifiable en ligne."
-            />
-            <Input
-              label="Nom commercial (enseigne)"
-              value={draft.commercialName}
-              onChange={(e) => updateDraft({ commercialName: e.target.value })}
             />
             <Select
               label="Région"

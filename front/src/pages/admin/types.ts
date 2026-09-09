@@ -34,7 +34,7 @@ export const ACCOUNT_STATUS_COLOR: Record<AccountStatus, StateColor> = {
   Suspendu: 'neutral',
 }
 
-export type AccountRole = 'employee' | 'partner'
+export type AccountRole = 'employee' | 'partner' | 'employer'
 
 export interface Account {
   id: string
@@ -64,7 +64,6 @@ export interface PartnerAccountDetail {
   id: string
   email: string
   companyName: string
-  companyTag: string | null
   companyDescription: string
   location: string
   siren: string
@@ -74,7 +73,16 @@ export interface PartnerAccountDetail {
   createdAt: string
 }
 
-export type AccountDetail = EmployeeAccountDetail | PartnerAccountDetail
+/** Pas de fetch dédié : un employeur créé à la main n'a pas de compte, la
+ * fiche de la liste (Account) porte déjà tout ce qu'il y a à consulter. */
+export interface EmployerAccountDetail {
+  role: 'employer'
+  id: string
+  companyName: string
+  siren: string
+}
+
+export type AccountDetail = EmployeeAccountDetail | PartnerAccountDetail | EmployerAccountDetail
 
 export interface EmployeeAccountUpdate {
   email?: string
@@ -86,7 +94,6 @@ export interface EmployeeAccountUpdate {
 export interface PartnerAccountUpdate {
   email?: string
   companyName?: string
-  companyTag?: string
   companyDescription?: string
   location?: string
   category?: string

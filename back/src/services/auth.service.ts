@@ -44,6 +44,7 @@ export interface RegisterEmployeeInput {
 }
 
 export class CompanyNotFoundError extends Error {}
+export class CompanySuspendedError extends Error {}
 
 export interface RegisterPartnerInput {
     email: string;
@@ -122,11 +123,14 @@ export async function registerEmployee(input: RegisterEmployeeInput, ip?: string
         await client.query("begin");
 
         const companyLookup = await client.query(
-            "select company_id from companies where siren = $1",
+            "select company_id, status from companies where siren = $1",
             [input.companySiren],
         );
         if (companyLookup.rows.length === 0) {
             throw new CompanyNotFoundError(`Aucune entreprise trouvée pour le SIREN ${input.companySiren}`);
+        }
+        if (companyLookup.rows[0].status === "suspended") {
+            throw new CompanySuspendedError("Cet employeur est temporairement suspendu");
         }
         const employerId = companyLookup.rows[0].company_id;
 

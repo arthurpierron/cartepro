@@ -26,7 +26,13 @@ import {
     type AdminAccountStatus,
 } from "../services/admin.service";
 import { PARTNER_CATEGORIES } from "../services/catalog.service";
-import { createCompany, listCompanies } from "../services/company.service";
+import {
+    CompanyAlreadyInStatusError,
+    CompanyNotFoundError,
+    createCompany,
+    listCompanies,
+    setCompanyStatus,
+} from "../services/company.service";
 import {
     PartnerNotFoundError as PartnerProfileNotFoundError,
     updatePartnerProfile,
@@ -121,6 +127,45 @@ export async function getCompanies(_req: Request, res: Response, next: NextFunct
     } catch (err) {
         next(err);
     }
+}
+
+/** Suspendre bloque les nouveaux rattachements de salariés à cet employeur
+ * (cf. registerEmployee, auth.service.ts) — les salariés déjà affiliés ne
+ * sont pas affectés. Même contrat que changeStatus (comptes users) : motif
+ * requis pour suspendre, pas pour réactiver. */
+async function changeCompanyStatus(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+    status: "active" | "suspended",
+) {
+    const companyId = req.params.id as string;
+    if (!UUID_RE.test(companyId)) {
+        return next(badRequest("companyId doit être un identifiant valide"));
+    }
+    try {
+        const motif = typeof req.body?.motif === "string" ? req.body.motif : undefined;
+        if (status === "suspended" && (!motif || motif.trim() === "")) {
+            throw unprocessable("motif est requis");
+        }
+
+        const result = await setCompanyStatus(companyId, status, req.session.userId!, motif, req.ip);
+        res.json(result);
+    } catch (err) {
+        if (err instanceof CompanyNotFoundError) return next(notFound("Entreprise introuvable"));
+        if (err instanceof CompanyAlreadyInStatusError) {
+            return next(conflict(status === "suspended" ? "Employeur déjà suspendu" : "Employeur déjà actif"));
+        }
+        next(err);
+    }
+}
+
+export function suspendCompany(req: Request, res: Response, next: NextFunction) {
+    return changeCompanyStatus(req, res, next, "suspended");
+}
+
+export function reactivateCompany(req: Request, res: Response, next: NextFunction) {
+    return changeCompanyStatus(req, res, next, "active");
 }
 
 export async function getCompanyEmployees(req: Request, res: Response, next: NextFunction) {
@@ -447,8 +492,8 @@ export async function creditEmployeeBalance(req: Request, res: Response, next: N
 export async function getUsers(req: Request, res: Response, next: NextFunction) {
     try {
         const role = req.query.role;
-        if (role !== undefined && role !== "employee" && role !== "partner") {
-            throw badRequest("role doit être employee ou partner");
+        if (role !== undefined && role !== "employee" && role !== "partner" && role !== "employer") {
+            throw badRequest("role doit être employee, partner ou employer");
         }
         const status = req.query.status;
         if (status !== undefined && status !== "active" && status !== "suspended") {

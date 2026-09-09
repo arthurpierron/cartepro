@@ -24,7 +24,6 @@ export interface Bracket {
 
 export interface Establishment {
   name: string
-  commercialName: string
   siren: string
   region: string
   sector: string
@@ -33,5 +32,4 @@ export interface Establishment {
 
 export type AgreementStatus = 'Agréé' | 'En attente' | 'Refusé' | 'Archivé'
 
-export type { CatalogEntry, CatalogStatus } from '../../lib/catalog'
-export { CATALOG_STATUS_COLOR } from '../../lib/catalog'
+export type { CatalogEntry } from '../../lib/catalog'

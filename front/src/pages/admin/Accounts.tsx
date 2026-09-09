@@ -46,8 +46,10 @@ export function AccountsView() {
   async function confirmSuspension() {
     suspension.confirm(async (id, reason) => {
       setActionError(null)
+      const account = accounts.find((a) => a.id === id)
+      if (!account) return
       try {
-        await suspendAccount(id, reason)
+        await suspendAccount(id, account.role, reason)
         setLoadingState((prev) =>
           prev.status === 'ready'
             ? { ...prev, accounts: prev.accounts.map((a) => (a.id === id ? { ...a, status: 'Suspendu' } : a)) }
@@ -69,8 +71,10 @@ export function AccountsView() {
 
   async function reactivate(id: string) {
     setActionError(null)
+    const account = accounts.find((a) => a.id === id)
+    if (!account) return
     try {
-      await reactivateAccount(id)
+      await reactivateAccount(id, account.role)
       setLoadingState((prev) =>
         prev.status === 'ready'
           ? { ...prev, accounts: prev.accounts.map((a) => (a.id === id ? { ...a, status: 'Actif' } : a)) }
@@ -83,13 +87,19 @@ export function AccountsView() {
 
   const handleSubmitNewEmployer = async () => {
     try {
-      const data = await addEmployer(newEmployer)
-      console.log('Employer created successfully:', data)
-    } catch (error) {
-      console.error('Error creating employer:', error)
-      setCreateError(error instanceof Error ? error.message : 'Une erreur inconnue est survenue')
-    } finally {
+      await addEmployer(newEmployer)
+      setNewEmployer({ companyName: '', siren: '' })
       setCreateEmployer(false)
+      // Trié par date de création décroissante côté back : le nouvel
+      // employeur remonte en tête de la page 1.
+      if (page === 1) {
+        const { accounts: refreshed, total: refreshedTotal } = await fetchAccounts(1)
+        setLoadingState({ status: 'ready', accounts: refreshed, total: refreshedTotal })
+      } else {
+        setPage(1)
+      }
+    } catch (error) {
+      setCreateError(error instanceof ApiError ? error.message : 'Une erreur inconnue est survenue')
     }
   }
 
@@ -146,7 +156,11 @@ export function AccountsView() {
       <ConfirmDialog
         open={suspension.isOpen}
         title={accountBeingSuspended ? `Suspendre le compte de ${accountBeingSuspended.name}` : ''}
-        description="Le titulaire perd l'accès à son compte jusqu'à réactivation. L'action est conservée dans le journal des actions."
+        description={
+          accountBeingSuspended?.role === 'employer'
+            ? "Aucun salarié ne pourra plus s'inscrire avec le SIREN de cet employeur jusqu'à réactivation. Les salariés déjà rattachés ne sont pas affectés."
+            : "Le titulaire perd l'accès à son compte jusqu'à réactivation. L'action est conservée dans le journal des actions."
+        }
         confirmLabel="Confirmer la suspension"
         confirmDisabled={!suspension.reason.trim()}
         onConfirm={confirmSuspension}

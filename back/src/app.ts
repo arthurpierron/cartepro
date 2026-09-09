@@ -1,8 +1,10 @@
 import type { NextFunction, Request, Response } from "express";
 import cors from "cors";
 import express from "express";
+import swaggerUi from "swagger-ui-express";
 import { db } from "./config/database";
 import { sessionMiddleware } from "./config/session";
+import { swaggerSpec } from "./config/swagger";
 import { sendError } from "./lib/http-error";
 import { adminRouter } from "./routes/admin.routes";
 import { authRouter } from "./routes/auth.routes";
@@ -23,6 +25,9 @@ app.use(
 );
 app.use(express.json());
 app.use(sessionMiddleware);
+
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+app.get("/api-docs.json", (_req, res) => res.json(swaggerSpec));
 
 app.get("/health", async (_req, res) => {
     try {

@@ -597,8 +597,9 @@ test("PATCH /admin/partners/:id — modifie même siren et socialPurpose (interd
 
     assert.equal(res.status, 200);
     assert.equal(res.body.siren, "222222222");
-    assert.equal(res.body.raisonSociale, "Nouveau Nom");
-    assert.equal(res.body.etat, "approved"); // partners_status inchangé par ce endpoint
+    assert.equal(res.body.companyName, "Nouveau Nom");
+    assert.equal(res.body.socialPurpose, "Nouvel objet social");
+    assert.equal(res.body.status, "approved"); // partners_status inchangé par ce endpoint
 
     const { rows } = await db.query(
         "select actor_id, actor_role, action, payload from audit_log where target_id = $1",

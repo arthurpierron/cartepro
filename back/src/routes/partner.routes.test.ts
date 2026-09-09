@@ -56,12 +56,13 @@ test("GET /partner/me — profil complet", async () => {
 
     assert.equal(res.status, 200);
     assert.deepEqual(res.body, {
-        raisonSociale: "Boulangerie Vasseur",
+        companyName: "Boulangerie Vasseur",
+        socialPurpose: "Commerce de détail divers.",
         siren: "812456789",
-        region: "Auvergne-Rhône-Alpes",
-        secteur: "Restauration",
-        courriel: "partner@example.test",
-        etat: "approved",
+        location: "Auvergne-Rhône-Alpes",
+        category: "Restauration",
+        email: "partner@example.test",
+        status: "approved",
     });
 });
 
@@ -72,7 +73,7 @@ test("GET /partner/me — reflète le statut pending par défaut", async () => {
     const res = await agent.get(ME);
 
     assert.equal(res.status, 200);
-    assert.equal(res.body.etat, "pending");
+    assert.equal(res.body.status, "pending");
 });
 
 test("PATCH /partner/me — sans session → 401", async () => {
@@ -101,18 +102,19 @@ test("PATCH /partner/me — met à jour email, région, secteur et raison social
 
     assert.equal(res.status, 200);
     assert.deepEqual(res.body, {
-        raisonSociale: "Nouveau Nom",
+        companyName: "Nouveau Nom",
+        socialPurpose: "Commerce de détail divers.",
         siren: res.body.siren,
-        region: "Bretagne",
-        secteur: "Culture",
-        courriel: "new@example.test",
-        etat: "pending",
+        location: "Bretagne",
+        category: "Culture",
+        email: "new@example.test",
+        status: "pending",
     });
 
     // le changement est bien persisté, pas juste renvoyé
     const check = await agent.get(ME);
-    assert.equal(check.body.courriel, "new@example.test");
-    assert.equal(check.body.region, "Bretagne");
+    assert.equal(check.body.email, "new@example.test");
+    assert.equal(check.body.location, "Bretagne");
 
     const { rows } = await db.query(
         "select actor_id, action, target_type, payload from audit_log where actor_id = $1",

@@ -7,6 +7,11 @@ export interface User {
     status: "active" | "suspended";
 }
 
+/** Copie de `User` persistée dans localStorage pour le mode hors-ligne.
+ * balanceCents n'est présent que pour un salarié, et seulement une fois
+ * qu'un solde a été consulté au moins une fois en ligne (cf. updateCachedBalance,
+ * AuthContext.tsx) — jamais bigint : localStorage passe par JSON.stringify,
+ * qui ne sait pas sérialiser un bigint. */
 export interface CachedUser extends User {
-    balance: bigint
+    balanceCents?: number
 }

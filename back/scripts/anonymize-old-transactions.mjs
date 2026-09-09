@@ -46,19 +46,19 @@ try {
   }
   const agentId = adminRows[0].id;
 
-  const { rows: updated } = await client.query(
-    `update transactions
-     set partner_id = null
-     where partner_id is not null
-       and created_at < now() - interval '${RETENTION_MONTHS} months'
-     returning id`,
-  );
+  await client.query("begin");
+  try {
+    const { rows: updated } = await client.query(
+      `update transactions
+       set partner_id = null
+       where partner_id is not null
+         and created_at < now() - interval '${RETENTION_MONTHS} months'
+       returning id`,
+    );
 
-  if (updated.length === 0) {
-    console.log("anonymize-old-transactions: aucune transaction à anonymiser");
-  } else {
-    await client.query("begin");
-    try {
+    if (updated.length === 0) {
+      console.log("anonymize-old-transactions: aucune transaction à anonymiser");
+    } else {
       await recordAuditLog(client, {
         actorId: agentId,
         actorRole: "admin",
@@ -70,12 +70,12 @@ try {
           retentionMonths: RETENTION_MONTHS,
         },
       });
-      await client.query("commit");
-    } catch (err) {
-      await client.query("rollback");
-      throw err;
+      console.log(`anonymize-old-transactions: ${updated.length} transaction(s) anonymisée(s)`);
     }
-    console.log(`anonymize-old-transactions: ${updated.length} transaction(s) anonymisée(s)`);
+    await client.query("commit");
+  } catch (err) {
+    await client.query("rollback");
+    throw err;
   }
 } finally {
   await client.end();

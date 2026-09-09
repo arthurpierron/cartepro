@@ -11,7 +11,6 @@ import Partner from './pages/Partner'
 import Employee from './pages/Employee'
 import Register from './pages/Register'
 import OfflineError from './pages/OfflineError'
-import ForgotPassword from './pages/ForgotPassword'
 import NotFound from './pages/NotFound'
 
 function App() {
@@ -28,7 +27,6 @@ function App() {
                   <Route path="/register/employee" element={<Register type="employee" />} />
                   <Route path="/register/partner" element={<Register type="partner" />} />
                   <Route path="/offline-error" element={<OfflineError />} />
-                  <Route path="/forgot-password" element={<ForgotPassword />} />
                   <Route path="*" element={<NotFound />} />
                   <Route path="/admin" element={<Admin />} />
                   <Route path="/partner" element={<Partner />} />

@@ -9,7 +9,7 @@ export function AuthRedirect() {
 
     console.log("AuthRedirect auth:", auth);
 
-    const publicPaths = ["/login", "/register/partner", "/register/employee", "/forgot-password"];
+    const publicPaths = ["/login", "/register/partner", "/register/employee"];
 
     if (auth.status === "unauthenticated" && publicPaths.includes(pathname)) {
         return null;

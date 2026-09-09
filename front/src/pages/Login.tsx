@@ -111,12 +111,6 @@ function Login() {
 
         <div className="mt-5 border-t border-line pt-4">
           <div className="flex flex-col gap-3">
-            <Link to="/forgot-password">
-              <Button variant="tertiary" size="sm" className="text-spectral">
-                Mot de passe oublié
-              </Button>
-            </Link>
-
             <Link to="/register/employee">
               <Button variant="tertiary" size="sm" className="text-spectral">
                 Créer mon compte salarié

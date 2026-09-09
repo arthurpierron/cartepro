@@ -3,41 +3,29 @@ import { Amount } from '../../components/amount'
 import type { Column } from '../../components/datatable'
 import { StateLabel } from '../../components/stateLabel'
 import { formatEuros } from '../../lib/format'
-import { ACCOUNT_STATUS_COLOR, AFFILIATION_STATUS_COLOR, APPLICATION_STATUS_COLOR, DOCUMENTS_STATUS_COLOR } from './types'
-import type { Account, Application, Beneficiary, EmployerAffiliationRequest, FullApplication } from './types'
-
-export const APPLICATION_COLUMNS: Column<Application>[] = [
-  {
-    key: 'name',
-    header: 'Demandeur',
-    width: '1fr',
-    render: (d) => (
-      <div className="flex flex-col gap-0.5">
-        <span className="text-ink">{d.name}</span>
-        <span className="text-[0.8125rem] text-slate">{d.sector}</span>
-      </div>
-    ),
-  },
-  { key: 'siret', header: 'SIRET', width: '8.75rem', render: (d) => <span className="text-sm text-slate tabular-nums">{d.siret}</span> },
-  { key: 'submittedOn', header: 'Dépôt', width: '6.875rem', render: (d) => <span className="text-sm text-slate">{d.submittedOn}</span> },
-]
+import { ACCOUNT_STATUS_COLOR, AFFILIATION_STATUS_COLOR, APPLICATION_STATUS_COLOR } from './types'
+import type { Account, Beneficiary, EmployerAffiliationRequest, FullApplication } from './types'
 
 export function fullApplicationColumns(handlers: {
-  onApprove: (siret: string) => void
-  onRequestRejection: (siret: string) => void
+  onRequestApproval: (id: string) => void
+  onRequestRejection: (id: string) => void
 }): Column<FullApplication>[] {
   return [
-    ...APPLICATION_COLUMNS,
     {
-      key: 'documents',
-      header: 'Pièces',
-      width: '7.5rem',
+      key: 'name',
+      header: 'Demandeur',
+      width: '1fr',
       render: (d) => (
-        <span className="text-sm">
-          <StateLabel color={DOCUMENTS_STATUS_COLOR[d.documents]}>{d.documents}</StateLabel>
-        </span>
+        <div className="flex flex-col gap-0.5">
+          <span className="text-ink">{d.name}</span>
+          <span className="text-[0.8125rem] text-slate">{d.email}</span>
+          <span className="text-[0.8125rem] text-slate">{d.socialPurpose}</span>
+        </div>
       ),
     },
+    { key: 'sector', header: 'Secteur', width: '9rem', render: (d) => <span className="text-sm text-slate">{d.sector}</span> },
+    { key: 'siren', header: 'SIREN', width: '8.75rem', render: (d) => <span className="text-sm text-slate tabular-nums">{d.siren}</span> },
+    { key: 'submittedOn', header: 'Dépôt', width: '6.875rem', render: (d) => <span className="text-sm text-slate">{d.submittedOn}</span> },
     {
       key: 'action',
       header: 'Action',
@@ -63,10 +51,10 @@ export function fullApplicationColumns(handlers: {
         }
         return (
           <div className="flex gap-2">
-            <Button variant="primary" size="xs" onClick={() => handlers.onApprove(d.siret)}>
+            <Button variant="primary" size="xs" onClick={() => handlers.onRequestApproval(d.id)}>
               Agréer
             </Button>
-            <Button variant="destructive" size="xs" onClick={() => handlers.onRequestRejection(d.siret)}>
+            <Button variant="destructive" size="xs" onClick={() => handlers.onRequestRejection(d.id)}>
               Refuser
             </Button>
           </div>
@@ -194,6 +182,7 @@ export type CreditState =
 export function beneficiaryColumns(
   amount: number,
   creditStates: Record<string, CreditState>,
+  balances: Record<string, number>,
   onCredit: (beneficiary: Beneficiary) => void,
 ): Column<Beneficiary>[] {
   return [
@@ -209,9 +198,20 @@ export function beneficiaryColumns(
       ),
     },
     {
-      key: 'amount',
-      header: 'Montant',
+      key: 'balance',
+      header: 'Solde actuel',
       width: '8.75rem',
+      align: 'right',
+      render: (b) => (
+        <Amount className="justify-end">
+          <span className="text-slate tabular-nums">{b.id in balances ? formatEuros(balances[b.id]! / 100) : '—'}</span>
+        </Amount>
+      ),
+    },
+    {
+      key: 'amount',
+      header: 'Montant à créditer',
+      width: '9.5rem',
       align: 'right',
       render: () => <Amount className="justify-end">{formatEuros(amount)}</Amount>,
     },

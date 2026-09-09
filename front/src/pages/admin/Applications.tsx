@@ -7,9 +7,15 @@ import { useConfirmAction } from '../../hooks/useConfirmAction'
 import { InfoBanner } from '../../components/infobanner'
 import { ViewHeader } from '../../components/viewheader'
 import { employerAffiliationRequestColumns, fullApplicationColumns } from './columns'
-import { FULL_APPLICATIONS } from './mockData'
-import type { AffiliationStatus, ApplicationStatus, EmployerAffiliationRequest } from './types'
-import { approveEmployeeAffiliation, fetchEmployeeAffiliations, rejectEmployeeAffiliation } from '../../api/admin'
+import type { AffiliationStatus, ApplicationStatus, EmployerAffiliationRequest, FullApplication } from './types'
+import {
+  approveEmployeeAffiliation,
+  approvePartnerApplication,
+  fetchEmployeeAffiliations,
+  fetchPartnerApplications,
+  rejectEmployeeAffiliation,
+  rejectPartnerApplication,
+} from '../../api/admin'
 import { ApiError } from '../../api/client'
 
 const APPLICATION_STATUS_FILTERS: { key: ApplicationStatus; label: string }[] = [
@@ -24,82 +30,117 @@ const AFFILIATION_STATUS_FILTERS: { key: AffiliationStatus; label: string }[] = 
   { key: 'rejected', label: 'Refusées' },
 ]
 
-type LoadingState =
+type ApplicationLoadingState =
   | { status: 'loading' }
-  | { status: 'ready'; affiliationRequests: EmployerAffiliationRequest[] }
+  | { status: 'ready'; applications: FullApplication[] }
   | { status: 'error'; message: string }
 
+type AffiliationLoadingState =
+  | { status: 'loading' }
+  | { status: 'ready'; affiliationRequests: EmployerAffiliationRequest[]; total: number }
+  | { status: 'error'; message: string }
+
+const AFFILIATION_SUBTITLE: Record<AffiliationStatus, (n: number) => string> = {
+  pending: (n) => `${n} salarié(s) en attente de décision.`,
+  approved: (n) => `${n} salarié(s) accepté(s).`,
+  rejected: (n) => `${n} salarié(s) refusé(s).`,
+}
+
+const APPLICATION_SUBTITLE: Record<ApplicationStatus, (n: number) => string> = {
+  pending: (n) => `${n} partenaire(s) en attente d'instruction.`,
+  approved: (n) => `${n} partenaire(s) agréé(s).`,
+  rejected: (n) => `${n} partenaire(s) refusé(s).`,
+}
+
 export function Applications() {
-  const [applications, setApplications] = useState(FULL_APPLICATIONS)
-  const [loadingState, setLoadingState] = useState<LoadingState>({ status: 'loading' })
-  const [actionError, setActionError] = useState<string | null>(null)
+  const [applicationLoadingState, setApplicationLoadingState] = useState<ApplicationLoadingState>({ status: 'loading' })
+  const [affiliationLoadingState, setAffiliationLoadingState] = useState<AffiliationLoadingState>({ status: 'loading' })
+  const [applicationActionError, setApplicationActionError] = useState<string | null>(null)
+  const [affiliationActionError, setAffiliationActionError] = useState<string | null>(null)
 
   const [affiliationFilter, setAffiliationFilter] = useState<AffiliationStatus>('pending')
+  const [affiliationPage, setAffiliationPage] = useState(1)
   const [applicationFilter, setApplicationFilter] = useState<ApplicationStatus>('pending')
+  const approval = useConfirmAction<string>()
   const rejection = useConfirmAction<string>()
   const affiliationRejection = useConfirmAction<string>()
 
-  useEffect(() => {
-    fetchEmployeeAffiliations()
-      .then((affiliationRequests) => setLoadingState({ status: 'ready', affiliationRequests }))
+  function loadApplications() {
+    setApplicationLoadingState({ status: 'loading' })
+    fetchPartnerApplications(applicationFilter)
+      .then((applications) => setApplicationLoadingState({ status: 'ready', applications }))
+      .catch((err: unknown) => {
+        const message = err instanceof ApiError ? err.message : "Les demandes d'agrément n'ont pas pu être chargées."
+        setApplicationLoadingState({ status: 'error', message })
+      })
+  }
+
+  useEffect(loadApplications, [applicationFilter])
+
+  function loadAffiliations() {
+    setAffiliationLoadingState({ status: 'loading' })
+    fetchEmployeeAffiliations(affiliationFilter, affiliationPage)
+      .then(({ requests, total }) => setAffiliationLoadingState({ status: 'ready', affiliationRequests: requests, total }))
       .catch((err: unknown) => {
         const message = err instanceof ApiError ? err.message : "Les demandes de rattachement n'ont pas pu être chargées."
-        setLoadingState({ status: 'error', message })
+        setAffiliationLoadingState({ status: 'error', message })
       })
-  }, [])
+  }
 
-  const affiliationRequests = loadingState.status === 'ready' ? loadingState.affiliationRequests : []
-  const applicationBeingRejected = applications.find((a) => a.siret === rejection.pendingId) ?? null
+  useEffect(loadAffiliations, [affiliationFilter, affiliationPage])
+
+  const applications = applicationLoadingState.status === 'ready' ? applicationLoadingState.applications : []
+  const affiliationRequests = affiliationLoadingState.status === 'ready' ? affiliationLoadingState.affiliationRequests : []
+  const affiliationTotal = affiliationLoadingState.status === 'ready' ? affiliationLoadingState.total : 0
+  const applicationBeingApproved = applications.find((a) => a.id === approval.pendingId) ?? null
+  const applicationBeingRejected = applications.find((a) => a.id === rejection.pendingId) ?? null
   const affiliationRequestBeingRejected = affiliationRequests.find((a) => a.id === affiliationRejection.pendingId) ?? null
-  const filteredApplications = applications.filter((a) => a.status === applicationFilter)
 
-  const filteredAffiliationRequests = affiliationRequests.filter((a) => a.status === affiliationFilter)
-
-  function approve(siret: string) {
-    setApplications((prev) => prev.map((a) => (a.siret === siret ? { ...a, status: 'approved' } : a)))
-  }
-
-  function approveAffiliation(id: string) {
-    setActionError(null)
-    approveEmployeeAffiliation(id)
-      .then(() => {
-        setLoadingState((prev) =>
-          prev.status === 'ready'
-            ? { status: 'ready', affiliationRequests: prev.affiliationRequests.map((a) => (a.id === id ? { ...a, status: 'approved' } : a)) }
-            : prev,
-        )
-      })
-      .catch((err: unknown) => {
-        setActionError(err instanceof ApiError ? err.message : "Le rattachement n'a pas pu être accepté.")
-      })
-  }
-
-  function confirmAffiliationRejection() {
-    affiliationRejection.confirm((id, reason) => {
-      setActionError(null)
-      rejectEmployeeAffiliation(id, reason)
-        .then(() => {
-          setLoadingState((prev) =>
-            prev.status === 'ready'
-              ? {
-                  status: 'ready',
-                  affiliationRequests: prev.affiliationRequests.map((a) =>
-                    a.id === id ? { ...a, status: 'rejected', rejectionReason: reason } : a,
-                  ),
-                }
-              : prev,
-          )
-        })
+  function confirmApproval() {
+    approval.confirm((id, reason) => {
+      setApplicationActionError(null)
+      approvePartnerApplication(id, reason)
+        .then(loadApplications)
         .catch((err: unknown) => {
-          setActionError(err instanceof ApiError ? err.message : "Le refus n'a pas pu être enregistré.")
+          setApplicationActionError(err instanceof ApiError ? err.message : "L'agrément n'a pas pu être enregistré.")
         })
     })
   }
 
   function confirmRejection() {
-    rejection.confirm((siret, reason) => {
-      setApplications((prev) => prev.map((a) => (a.siret === siret ? { ...a, status: 'rejected', rejectionReason: reason } : a)))
+    rejection.confirm((id, reason) => {
+      setApplicationActionError(null)
+      rejectPartnerApplication(id, reason)
+        .then(loadApplications)
+        .catch((err: unknown) => {
+          setApplicationActionError(err instanceof ApiError ? err.message : "Le refus n'a pas pu être enregistré.")
+        })
     })
+  }
+
+  function approveAffiliation(id: string) {
+    setAffiliationActionError(null)
+    approveEmployeeAffiliation(id)
+      .then(loadAffiliations)
+      .catch((err: unknown) => {
+        setAffiliationActionError(err instanceof ApiError ? err.message : "Le rattachement n'a pas pu être accepté.")
+      })
+  }
+
+  function confirmAffiliationRejection() {
+    affiliationRejection.confirm((id, reason) => {
+      setAffiliationActionError(null)
+      rejectEmployeeAffiliation(id, reason)
+        .then(loadAffiliations)
+        .catch((err: unknown) => {
+          setAffiliationActionError(err instanceof ApiError ? err.message : "Le refus n'a pas pu être enregistré.")
+        })
+    })
+  }
+
+  function selectAffiliationFilter(status: AffiliationStatus) {
+    setAffiliationFilter(status)
+    setAffiliationPage(1)
   }
 
   return (
@@ -107,69 +148,90 @@ export function Applications() {
       <div className="flex flex-col gap-4">
         <ViewHeader
           title="Demandes d'agrément"
-          subtitle={`${applications.filter((a) => a.status === 'pending').length} partenaire(s) en attente d'instruction.`}
+          subtitle={APPLICATION_SUBTITLE[applicationFilter](applications.length)}
           action={
             <div className="flex gap-2">
               {APPLICATION_STATUS_FILTERS.map(({ key, label }) => (
                 <Chip key={key} active={key === applicationFilter} onClick={() => setApplicationFilter(key)}>
-                  {label} · {applications.filter((a) => a.status === key).length}
+                  {label}
+                  {key === applicationFilter ? ` · ${applications.length}` : ''}
                 </Chip>
               ))}
             </div>
           }
         />
-        {filteredApplications.length > 0 ? (
-          <DataTable
-            columns={fullApplicationColumns({ onApprove: approve, onRequestRejection: rejection.request })}
-            data={filteredApplications}
-            rowKey={(a) => a.siret}
-          />
-        ) : (
-          <div className="border border-line bg-white p-8 text-center font-serif text-base text-slate">
-            Aucun dossier dans cette catégorie.
-          </div>
-        )}
-        <InfoBanner>
-          Un refus ouvre un écran de confirmation où le motif est obligatoire : il est notifié au demandeur et conservé au
-          dossier.
-        </InfoBanner>
-      </div>
-      <div className="flex flex-col gap-4">
-        <ViewHeader
-          title="Demandes de rattachement"
-          subtitle={`${affiliationRequests.filter((a) => a.status === 'pending').length} salarié(s) en attente de décision.`}
-          action={
-            <div className="flex flex-wrap gap-2">
-              {AFFILIATION_STATUS_FILTERS.map(({ key, label }) => (
-                <Chip key={key} active={key === affiliationFilter} onClick={() => setAffiliationFilter(key)}>
-                  {label} · {affiliationRequests.filter((a) => a.status === key).length}
-                </Chip>
-              ))}
-            </div>
-          }
-        />
-
-        {actionError && (
-          <div className="font-serif border border-danger bg-danger-light p-4 text-sm text-danger">{actionError}</div>
+        {applicationActionError && (
+          <div className="font-serif border border-danger bg-danger-light p-4 text-sm text-danger">{applicationActionError}</div>
         )}
 
-        {loadingState.status === 'loading' && (
+        {applicationLoadingState.status === 'loading' && (
           <div className="border border-line bg-white p-8 text-center font-serif text-base text-slate">
             Chargement des demandes…
           </div>
         )}
 
-        {loadingState.status === 'error' && (
+        {applicationLoadingState.status === 'error' && (
           <div className="border border-danger bg-danger-light p-8 text-center font-serif text-base text-danger">
-            {loadingState.message}
+            {applicationLoadingState.message}
           </div>
         )}
 
-        {loadingState.status === 'ready' &&
-          (filteredAffiliationRequests.length > 0 ? (
+        {applicationLoadingState.status === 'ready' &&
+          (applications.length > 0 ? (
+            <DataTable
+              columns={fullApplicationColumns({ onRequestApproval: approval.request, onRequestRejection: rejection.request })}
+              data={applications}
+              rowKey={(a) => a.id}
+            />
+          ) : (
+            <div className="border border-line bg-white p-8 text-center font-serif text-base text-slate">
+              Aucun dossier dans cette catégorie.
+            </div>
+          ))}
+        <InfoBanner>
+          Agrément comme refus ouvrent un écran de confirmation où le motif est obligatoire : la décision est notifiée au
+          demandeur et conservée au dossier.
+        </InfoBanner>
+      </div>
+      <div className="flex flex-col gap-4">
+        <ViewHeader
+          title="Demandes de rattachement"
+          subtitle={AFFILIATION_SUBTITLE[affiliationFilter](affiliationTotal)}
+          action={
+            <div className="flex flex-wrap gap-2">
+              {AFFILIATION_STATUS_FILTERS.map(({ key, label }) => (
+                <Chip key={key} active={key === affiliationFilter} onClick={() => selectAffiliationFilter(key)}>
+                  {label}
+                  {key === affiliationFilter ? ` · ${affiliationTotal}` : ''}
+                </Chip>
+              ))}
+            </div>
+          }
+        />
+
+        {affiliationActionError && (
+          <div className="font-serif border border-danger bg-danger-light p-4 text-sm text-danger">{affiliationActionError}</div>
+        )}
+
+        {affiliationLoadingState.status === 'loading' && (
+          <div className="border border-line bg-white p-8 text-center font-serif text-base text-slate">
+            Chargement des demandes…
+          </div>
+        )}
+
+        {affiliationLoadingState.status === 'error' && (
+          <div className="border border-danger bg-danger-light p-8 text-center font-serif text-base text-danger">
+            {affiliationLoadingState.message}
+          </div>
+        )}
+
+        {affiliationLoadingState.status === 'ready' &&
+          (affiliationRequests.length > 0 ? (
             <DataTable
               columns={employerAffiliationRequestColumns({ onApprove: approveAffiliation, onRequestRejection: affiliationRejection.request })}
-              data={filteredAffiliationRequests}
+              data={affiliationRequests}
+              pageSize={10}
+              pagination={{ page: affiliationPage, totalItems: affiliationTotal, onPageChange: setAffiliationPage }}
               rowKey={(a) => a.id}
             />
           ) : (
@@ -182,6 +244,23 @@ export function Applications() {
           refuse, à sa place, le rattachement d'un salarié.
         </InfoBanner>
       </div>
+
+      <ConfirmDialog
+        open={approval.isOpen}
+        title={applicationBeingApproved ? `Agréer le dossier de ${applicationBeingApproved.name}` : ''}
+        description="Cette décision est notifiée au demandeur et conservée dans le journal des actions."
+        confirmLabel="Confirmer l'agrément"
+        confirmDisabled={!approval.reason.trim()}
+        onConfirm={confirmApproval}
+        onCancel={approval.cancel}
+      >
+        <Input
+          label="Motif de la décision"
+          placeholder="Ex. : dossier complet, SIREN vérifié…"
+          value={approval.reason}
+          onChange={(e) => approval.setReason(e.target.value)}
+        />
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={rejection.isOpen}

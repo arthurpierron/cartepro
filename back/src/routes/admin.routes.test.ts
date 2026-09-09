@@ -99,6 +99,33 @@ test("GET /admin/stats?periode=trimestre — 200, réponse bien formée", async 
     assert.equal(res.body.creditsConsumedCents, 0);
     assert.equal(res.body.partnersTotal, 0);
     assert.equal(res.body.employeesTotal, 0);
+    assert.equal(res.body.breakdown.length, 3);
+    assert.ok(res.body.breakdown.every((b: { totalCents: number; count: number }) => b.totalCents === 0 && b.count === 0));
+});
+
+test("GET /admin/stats?periode=mois — breakdown agrège les encaissements de tous les partenaires", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const employee = await makeEmployee({ email: "employee@example.test", employeeStatus: "approved" });
+    const partnerA = await makePartner({ email: "partner-a@example.test", partnerStatus: "approved" });
+    const partnerB = await makePartner({ email: "partner-b@example.test", partnerStatus: "approved" });
+
+    await db.query(
+        `insert into transactions (employee_id, partner_id, amount_cents, type, created_at)
+         values ($1, $2, 1000, 'debit', now())`,
+        [employee.id, partnerA.id],
+    );
+    await db.query(
+        `insert into transactions (employee_id, partner_id, amount_cents, type, created_at)
+         values ($1, $2, 2500, 'debit', now())`,
+        [employee.id, partnerB.id],
+    );
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.get(`${STATS}?periode=mois`);
+
+    assert.equal(res.status, 200);
+    const sumCents = res.body.breakdown.reduce((acc: number, b: { totalCents: number }) => acc + b.totalCents, 0);
+    assert.equal(sumCents, 3500);
 });
 
 test("POST /admin/companies — sans session → 401", async () => {
@@ -141,6 +168,27 @@ test("POST /admin/companies — SIREN en doublon → 409", async () => {
 test("GET /admin/companies — sans session → 401", async () => {
     const res = await request(app).get(COMPANIES);
     assert.equal(res.status, 401);
+});
+
+test("GET /admin/companies — connecté en tant que partenaire → 403", async () => {
+    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
+    const agent = await loginAs(partner.email, partner.password);
+
+    const res = await agent.get(COMPANIES);
+    assert.equal(res.status, 403);
+});
+
+test("GET /admin/companies — liste toutes les entreprises, y compris celles créées par l'inscription d'un partenaire", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    await makeCompany({ companyName: "Créée par un admin", siren: "111111111" });
+    await makePartner({ email: "partner@example.test", companyName: "Boulangerie Vasseur", siren: "812456789" });
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.get(COMPANIES);
+
+    assert.equal(res.status, 200);
+    const names = res.body.map((c: { companyName: string }) => c.companyName).sort();
+    assert.deepEqual(names, ["Boulangerie Vasseur", "Créée par un admin"]);
 });
 
 test("GET /admin/companies — liste triée par nom, pour le regroupement par entreprise à l'abondement", async () => {
@@ -720,6 +768,19 @@ test("POST /admin/partners/:id/reject — rejette et journalise la décision", a
         [partner.id],
     );
     assert.equal(rows[0].partners_status, "rejected");
+});
+
+test("GET /admin/partners?status=rejected — expose le motif du refus", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const partner = await makePartner({ email: "partner@example.test" });
+
+    const agent = await loginAs(admin.email, admin.password);
+    await agent.post(`${PARTNERS}/${partner.id}/reject`).send({ motif: "SIREN introuvable au registre." });
+
+    const res = await agent.get(`${PARTNERS}?status=rejected`);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.length, 1);
+    assert.equal(res.body[0].rejectionReason, "SIREN introuvable au registre.");
 });
 
 test("POST /admin/partners/:id/approve — connecté en tant que salarié → 403", async () => {

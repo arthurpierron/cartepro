@@ -1,7 +1,6 @@
 import { api } from './client'
 
 export interface Category {
-  id: string
   nom: string
 }
 

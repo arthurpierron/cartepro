@@ -21,6 +21,7 @@ export type CatalogEtat = "approved" | "pending" | "suspended" | "archived";
 
 export interface CatalogItemDTO {
     nom: string;
+    enseigne: string | null;
     secteur: string;
     region: string;
     etat: CatalogEtat;
@@ -75,7 +76,7 @@ export async function listCatalog(
 
     const listParams = [...params, limit, offset];
     const { rows } = await db.query(
-        `select p.company_name as nom, p.category as secteur, p.location as region,
+        `select p.company_name as nom, p.company_tag as enseigne, p.category as secteur, p.location as region,
                 ${ETAT_SQL} as etat
          ${fromClause}
          order by p.company_name
@@ -84,7 +85,7 @@ export async function listCatalog(
     );
 
     return {
-        data: rows.map((r) => ({ nom: r.nom, secteur: r.secteur, region: r.region, etat: r.etat })),
+        data: rows.map((r) => ({ nom: r.nom, enseigne: r.enseigne, secteur: r.secteur, region: r.region, etat: r.etat })),
         total: countRows[0].total,
     };
 }

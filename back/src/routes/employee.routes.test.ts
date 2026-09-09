@@ -10,10 +10,10 @@ after(closeDb);
 beforeEach(resetDb);
 
 const LOGIN = "/api/v1/auth/login";
+const ME = "/api/v1/employees/me";
 const QR_CODE = "/api/v1/employees/me/qr-code";
 const BALANCE = "/api/v1/employees/me/balance";
 const TRANSACTIONS = "/api/v1/employees/me/transactions";
-const ME = "/api/v1/employees/me";
 
 async function loginAs(email: string, password: string) {
     const agent = request.agent(app);

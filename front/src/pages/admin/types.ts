@@ -12,22 +12,17 @@ export const APPLICATION_STATUS_COLOR: Record<ApplicationStatus, StateColor> = {
   rejected: 'danger',
 }
 
-export type DocumentsStatus = 'Complet' | 'Incomplet'
-
-export const DOCUMENTS_STATUS_COLOR: Record<DocumentsStatus, StateColor> = {
-  Complet: 'success',
-  Incomplet: 'warning',
-}
-
 export interface Application {
+  id: string
   name: string
+  email: string
   sector: string
-  siret: string
+  siren: string
+  socialPurpose: string
   submittedOn: string
 }
 
 export interface FullApplication extends Application {
-  documents: DocumentsStatus
   status: ApplicationStatus
   rejectionReason?: string
 }
@@ -39,8 +34,11 @@ export const ACCOUNT_STATUS_COLOR: Record<AccountStatus, StateColor> = {
   Suspendu: 'neutral',
 }
 
+export type AccountRole = 'employee' | 'partner'
+
 export interface Account {
   id: string
+  role: AccountRole
   name: string
   identifier: string
   type: string
@@ -48,25 +46,58 @@ export interface Account {
   status: AccountStatus
 }
 
-export type TopUpStatus = 'Virement reçu' | 'En attente de virement'
-
-export const TOPUP_STATUS_COLOR: Record<TopUpStatus, StateColor> = {
-  'Virement reçu': 'success',
-  'En attente de virement': 'warning',
+export interface EmployeeAccountDetail {
+  role: 'employee'
+  id: string
+  email: string
+  firstName: string
+  lastName: string
+  status: ApplicationStatus
+  companyId: string
+  companyName: string
+  companySiren: string
+  createdAt: string
 }
 
-export interface OngoingTopUp {
-  employer: string
-  status: TopUpStatus
-  amount: string
+export interface PartnerAccountDetail {
+  role: 'partner'
+  id: string
+  email: string
+  companyName: string
+  companyTag: string | null
+  companyDescription: string
+  location: string
+  siren: string
+  socialPurpose: string
+  category: string
+  status: ApplicationStatus
+  createdAt: string
+}
+
+export type AccountDetail = EmployeeAccountDetail | PartnerAccountDetail
+
+export interface EmployeeAccountUpdate {
+  email?: string
+  firstName?: string
+  lastName?: string
+  employerId?: string
+}
+
+export interface PartnerAccountUpdate {
+  email?: string
+  companyName?: string
+  companyTag?: string
+  companyDescription?: string
+  location?: string
+  category?: string
+  siren?: string
+  socialPurpose?: string
 }
 
 export interface Beneficiary {
   id: string
   name: string
   email: string
-  employerId: string
-  employerName: string
 }
 
 export interface EmployerAffiliationRequest {

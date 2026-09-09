@@ -38,7 +38,7 @@ test("GET /catalog — ne renvoie que les partenaires approuvés par défaut", a
     assert.equal(res.status, 200);
     assert.equal(res.body.total, 1);
     assert.deepEqual(res.body.data, [
-        { nom: "Le Cadran", secteur: "Alimentation", region: "Hauts-de-France", etat: "approved" },
+        { nom: "Le Cadran", enseigne: null, secteur: "Alimentation", region: "Hauts-de-France", etat: "approved" },
     ]);
     assert.equal(res.body.page, 1);
     assert.equal(res.body.limit, 10);
@@ -110,6 +110,22 @@ test("GET /catalog?q= — filtre par nom (insensible à la casse)", async () => 
     assert.equal(res.status, 200);
     assert.equal(res.body.data.length, 1);
     assert.equal(res.body.data[0].nom, "Le Cadran");
+});
+
+test("GET /catalog — expose l'enseigne (nom commercial) quand elle est renseignée", async () => {
+    const employee = await makeUser({ email: "employee@example.test", password: "passphrase-employee" });
+    await makePartner({
+        email: "resto@example.test",
+        companyName: "Boulangerie Vasseur SARL",
+        companyTag: "Chez Vasseur",
+        partnerStatus: "approved",
+    });
+
+    const agent = await loginAs(employee.email, employee.password);
+    const res = await agent.get(CATALOG);
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.data[0].enseigne, "Chez Vasseur");
 });
 
 test("GET /catalog?includeInactive=true — ignoré pour un rôle non admin", async () => {

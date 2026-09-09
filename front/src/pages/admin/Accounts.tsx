@@ -3,20 +3,19 @@ import { Button } from '../../components/button'
 import { Input } from '../../components/input'
 import { DataTable } from '../../components/datatable'
 import { ConfirmDialog } from '../../components/confirmdialog'
-import { StateLabel } from '../../components/stateLabel'
 import { useConfirmAction } from '../../hooks/useConfirmAction'
 import { ViewHeader } from '../../components/viewheader'
 import { accountColumns } from './columns'
+import { AccountDetailDialog } from './AccountDetailDialog'
 import { InfoBanner } from '../../components/infobanner'
 import { addEmployer, fetchAccounts, reactivateAccount, suspendAccount } from '../../api/admin'
 import { ApiError } from '../../api/client'
 import type { EmployerData } from '../../types/employer'
-import { ACCOUNT_STATUS_COLOR } from './types'
 import type { Account } from './types'
 
 type LoadingState =
   | { status: 'loading' }
-  | { status: 'ready'; accounts: Account[] }
+  | { status: 'ready'; accounts: Account[]; total: number }
   | { status: 'error'; message: string }
 
 export function AccountsView() {
@@ -27,18 +26,21 @@ export function AccountsView() {
   const [loadingState, setLoadingState] = useState<LoadingState>({ status: 'loading' })
   const [actionError, setActionError] = useState<string | null>(null)
   const [viewedAccount, setViewedAccount] = useState<Account | null>(null)
+  const [page, setPage] = useState(1)
   const suspension = useConfirmAction<string>()
 
   useEffect(() => {
-    fetchAccounts()
-      .then((accounts) => setLoadingState({ status: 'ready', accounts }))
+    setLoadingState({ status: 'loading' })
+    fetchAccounts(page)
+      .then(({ accounts, total }) => setLoadingState({ status: 'ready', accounts, total }))
       .catch((err: unknown) => {
         const message = err instanceof ApiError ? err.message : "Les comptes n'ont pas pu être chargés."
         setLoadingState({ status: 'error', message })
       })
-  }, [])
+  }, [page])
 
   const accounts = loadingState.status === 'ready' ? loadingState.accounts : []
+  const total = loadingState.status === 'ready' ? loadingState.total : 0
   const accountBeingSuspended = accounts.find((a) => a.id === suspension.pendingId) ?? null
 
   async function confirmSuspension() {
@@ -48,7 +50,7 @@ export function AccountsView() {
         await suspendAccount(id, reason)
         setLoadingState((prev) =>
           prev.status === 'ready'
-            ? { status: 'ready', accounts: prev.accounts.map((a) => (a.id === id ? { ...a, status: 'Suspendu' } : a)) }
+            ? { ...prev, accounts: prev.accounts.map((a) => (a.id === id ? { ...a, status: 'Suspendu' } : a)) }
             : prev,
         )
       } catch (err) {
@@ -57,13 +59,21 @@ export function AccountsView() {
     })
   }
 
+  function handleAccountSaved(id: string, patch: Partial<Account>) {
+    setLoadingState((prev) =>
+      prev.status === 'ready'
+        ? { ...prev, accounts: prev.accounts.map((a) => (a.id === id ? { ...a, ...patch } : a)) }
+        : prev,
+    )
+  }
+
   async function reactivate(id: string) {
     setActionError(null)
     try {
       await reactivateAccount(id)
       setLoadingState((prev) =>
         prev.status === 'ready'
-          ? { status: 'ready', accounts: prev.accounts.map((a) => (a.id === id ? { ...a, status: 'Actif' } : a)) }
+          ? { ...prev, accounts: prev.accounts.map((a) => (a.id === id ? { ...a, status: 'Actif' } : a)) }
           : prev,
       )
     } catch (err) {
@@ -121,38 +131,17 @@ export function AccountsView() {
         <DataTable
           columns={accountColumns({ onView: setViewedAccount, onRequestSuspension: suspension.request, onReactivate: reactivate })}
           data={accounts}
+          pageSize={10}
+          pagination={{ page, totalItems: total, onPageChange: setPage }}
           rowKey={(a) => a.id}
         />
       )}
 
-      <ConfirmDialog
-        open={viewedAccount !== null}
-        title={viewedAccount ? viewedAccount.name : ''}
-        confirmLabel="Fermer"
-        confirmVariant="secondary"
-        onConfirm={() => setViewedAccount(null)}
-      >
-        {viewedAccount && (
-          <div className="font-sans flex flex-col gap-3 text-[0.9375rem]">
-            <div className="flex justify-between gap-4 border-t border-line pt-3">
-              <span className="text-slate">Identifiant</span>
-              <span className="font-medium text-ink">{viewedAccount.identifier}</span>
-            </div>
-            <div className="flex justify-between gap-4 border-t border-line pt-3">
-              <span className="text-slate">Type</span>
-              <span className="font-medium text-ink">{viewedAccount.type}</span>
-            </div>
-            <div className="flex justify-between gap-4 border-t border-line pt-3">
-              <span className="text-slate">Créé le</span>
-              <span className="font-medium text-ink tabular-nums">{viewedAccount.createdAt}</span>
-            </div>
-            <div className="flex justify-between gap-4 border-t border-line pt-3">
-              <span className="text-slate">État</span>
-              <StateLabel color={ACCOUNT_STATUS_COLOR[viewedAccount.status]}>{viewedAccount.status}</StateLabel>
-            </div>
-          </div>
-        )}
-      </ConfirmDialog>
+      <AccountDetailDialog
+        account={viewedAccount}
+        onClose={() => setViewedAccount(null)}
+        onSaved={handleAccountSaved}
+      />
 
       <ConfirmDialog
         open={suspension.isOpen}

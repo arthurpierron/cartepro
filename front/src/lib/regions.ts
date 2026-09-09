@@ -1,8 +1,4 @@
-/**
- * Metropolitan regions, hardcoded on the front to prepare the partner
- * registration dropdown. No back route yet equivalent to GET /categories
- * for regions — replace with a real fetch once it exists.
- */
+/** Must stay in sync with the french_region enum (back/db/migrations/init.sql). */
 export const REGIONS = [
   'Auvergne-Rhône-Alpes',
   'Bourgogne-Franche-Comté',
@@ -17,4 +13,9 @@ export const REGIONS = [
   'Occitanie',
   'Pays de la Loire',
   "Provence-Alpes-Côte d'Azur",
+  'Guadeloupe',
+  'Guyane',
+  'Martinique',
+  'La Réunion',
+  'Mayotte',
 ]

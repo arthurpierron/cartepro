@@ -6,6 +6,9 @@ import { recordAuditLog } from "../lib/audit-log";
 
 export type PartnerAgreementStatus = "pending" | "approved" | "rejected" | "archived";
 
+/** Forme consommée par front/src/api/partner.ts (PartnerMeApiResponse) — à
+ * mettre à jour côté front en même temps (clés anglaises camelCase, plus de
+ * raisonSociale/nomCommercial/region/secteur/courriel/etat). */
 export interface PartnerMeProfile {
     companyName: string;
     socialPurpose: string;
@@ -18,7 +21,8 @@ export interface PartnerMeProfile {
 
 export async function getPartnerProfile(userId: string): Promise<PartnerMeProfile | null> {
     const { rows } = await db.query(
-        `select p.company_name, p.social_purpose, p.siren, p.location, p.category, u.email, p.partners_status
+        `select p.company_name, p.social_purpose, p.siren, p.location, p.category,
+                u.email, p.partners_status
          from partners p
          join users u on u.id = p.user_id
          where p.user_id = $1`,

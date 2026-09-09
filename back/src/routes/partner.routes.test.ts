@@ -67,16 +67,6 @@ test("GET /partner/me — profil complet", async () => {
     });
 });
 
-test("GET /partner/me — nomCommercial absent par défaut", async () => {
-    const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
-
-    const agent = await loginAs(partner.email, partner.password);
-    const res = await agent.get(ME);
-
-    assert.equal(res.status, 200);
-    assert.equal(res.body.nomCommercial, null);
-});
-
 test("GET /partner/me — reflète le statut pending par défaut", async () => {
     const partner = await makePartner({ email: "partner@example.test", password: "passphrase-partner" });
 

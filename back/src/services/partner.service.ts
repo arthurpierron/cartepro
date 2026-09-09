@@ -6,19 +6,21 @@ import { recordAuditLog } from "../lib/audit-log";
 
 export type PartnerAgreementStatus = "pending" | "approved" | "rejected" | "archived";
 
+/** Forme consommée par front/src/api/partner.ts (PartnerMeApiResponse). */
 export interface PartnerMeProfile {
-    raisonSociale: string;
-    nomCommercial: string | null;
+    companyName: string;
+    socialPurpose: string;
     siren: string;
-    region: string;
-    secteur: string;
-    courriel: string;
-    etat: PartnerAgreementStatus;
+    location: string;
+    category: string;
+    email: string;
+    status: PartnerAgreementStatus;
 }
 
 export async function getPartnerProfile(userId: string): Promise<PartnerMeProfile | null> {
     const { rows } = await db.query(
-        `select p.company_name, p.company_tag, p.siren, p.location, p.category, u.email, p.partners_status
+        `select p.company_name, p.social_purpose, p.siren, p.location, p.category,
+                u.email, p.partners_status
          from partners p
          join users u on u.id = p.user_id
          where p.user_id = $1`,
@@ -28,13 +30,13 @@ export async function getPartnerProfile(userId: string): Promise<PartnerMeProfil
     if (!row) return null;
 
     return {
-        raisonSociale: row.company_name,
-        nomCommercial: row.company_tag,
+        companyName: row.company_name,
+        socialPurpose: row.social_purpose,
         siren: row.siren,
-        region: row.location,
-        secteur: row.category,
-        courriel: row.email,
-        etat: row.partners_status,
+        location: row.location,
+        category: row.category,
+        email: row.email,
+        status: row.partners_status,
     };
 }
 

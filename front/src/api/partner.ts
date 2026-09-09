@@ -5,17 +5,20 @@ import type { StatsBreakdownBucket } from '../lib/statsBreakdown'
 import type { AgreementStatus, Establishment, Period, PartnerTransaction, TransactionStatus } from '../pages/partner/types'
 
 /** What `GET /api/v1/partner/me` returns (see back/src/services/partner.service.ts, PartnerMeProfile).
- * nomCommercial existe côté back mais n'est pas affiché ici (pas de besoin identifié pour cette app). */
+ * companyName (raison sociale) existe côté back mais n'est pas affiché ici (pas de besoin identifié
+ * pour cette app) — l'écran affiche l'objet social (socialPurpose) sous "Objet social", cf.
+ * mapPartnerProfile. */
 interface PartnerMeApiResponse {
-  raisonSociale: string
+  companyName: string
+  socialPurpose: string
   siren: string
-  region: string
-  secteur: string
-  courriel: string
-  etat: 'pending' | 'approved' | 'rejected' | 'archived'
+  location: string
+  category: string
+  email: string
+  status: 'pending' | 'approved' | 'rejected' | 'archived'
 }
 
-const ETAT_TO_AGREEMENT_STATUS: Record<PartnerMeApiResponse['etat'], AgreementStatus> = {
+const STATUS_TO_AGREEMENT_STATUS: Record<PartnerMeApiResponse['status'], AgreementStatus> = {
   approved: 'Agréé',
   pending: 'En attente',
   rejected: 'Refusé',
@@ -30,13 +33,13 @@ export interface PartnerProfile {
 function mapPartnerProfile(data: PartnerMeApiResponse): PartnerProfile {
   return {
     establishment: {
-      name: data.raisonSociale,
+      name: data.socialPurpose,
       siren: data.siren,
-      region: data.region,
-      sector: data.secteur,
-      email: data.courriel,
+      region: data.location,
+      sector: data.category,
+      email: data.email,
     },
-    agreementStatus: ETAT_TO_AGREEMENT_STATUS[data.etat],
+    agreementStatus: STATUS_TO_AGREEMENT_STATUS[data.status],
   }
 }
 
@@ -47,9 +50,9 @@ export async function fetchPartnerProfile(): Promise<PartnerProfile> {
 
 /**
  * Le back autorise le partenaire à modifier email/companyName/companyTag/location/category (tout
- * sauf siren et objet social). Côté front, on verrouille aussi companyName (raison sociale) : ni
- * elle ni le siren ne sont envoyés — l'identité légale de l'établissement reste fixe une fois le
- * dossier créé. companyTag (enseigne) n'est pas exposé ici, pas de besoin identifié pour cette app.
+ * sauf siren et objet social). Côté front, on n'expose ni companyName (raison sociale, fixe une
+ * fois le dossier créé) ni companyTag (enseigne, pas de besoin identifié pour cette app) : seuls
+ * région/secteur/email restent modifiables au fil de l'eau.
  */
 export interface PartnerProfileUpdate {
   email: string

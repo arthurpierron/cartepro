@@ -214,7 +214,42 @@ test("GET /me/transactions — liste triée du plus récent au plus ancien", asy
     assert.equal(res.body.data.length, 2);
     assert.equal(res.body.data[0].amountCents, 1500);
     assert.equal(res.body.data[0].type, "credit");
+    assert.equal(res.body.data[0].etat, "validated");
     assert.equal(res.body.data[1].amountCents, 3000);
+});
+
+test("GET /me/transactions — inclut les tentatives d'encaissement refusées", async () => {
+    const admin = await makeAdmin();
+    const partner = await makePartner({
+        email: "partner@example.test",
+        password: "passphrase-partner",
+        companyName: "Le Cadran",
+        partnerStatus: "approved",
+    });
+    const employee = await makeEmployee({
+        email: "employee@example.test",
+        password: "passphrase-employee",
+        employeeStatus: "approved",
+    });
+    await creditEmployee(employee.id, 1000, admin.id);
+
+    const employeeAgent = await loginAs(employee.email, employee.password);
+    const qr = await employeeAgent.post(QR_CODE);
+    const partnerAgent = await loginAs(partner.email, partner.password);
+    const refused = await partnerAgent
+        .post("/api/v1/partner/cashout")
+        .send({ qrToken: qr.body.token, amountCents: 999999 });
+    assert.equal(refused.status, 422);
+
+    const res = await employeeAgent.get(TRANSACTIONS);
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.total, 2);
+    const refusedEntry = res.body.data.find((t: { etat: string }) => t.etat === "refused");
+    assert.ok(refusedEntry);
+    assert.equal(refusedEntry.type, "debit");
+    assert.equal(refusedEntry.amountCents, 999999);
+    assert.equal(refusedEntry.partnerName, "Le Cadran");
 });
 
 test("POST /me/qr-code — une suspension en cours de session coupe l'accès", async () => {

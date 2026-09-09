@@ -60,6 +60,8 @@ npm run dev
 
 The frontend is available at `http://localhost:5173`.
 
+The Swagger API documentation is available at `http://localhost:5173/api-docs/` and can be used to test all API routes.
+
 ## Application spaces
 
 ### Administrator space

@@ -69,8 +69,10 @@ const ETAT_TO_ACCOUNT_STATUS: Record<AdminUserApiItem['etat'], AccountStatus> = 
   suspended: 'Suspendu',
 }
 
-export async function fetchAccounts(page: number): Promise<{ accounts: Account[]; total: number }> {
-  const { items, total } = await fetchPage<AdminUserApiItem>('/admin/users', { page })
+/** La recherche est faite côté back (q ilike sur email/nom/siren) : elle
+ * porte sur tous les comptes, pas seulement ceux de la page déjà chargée. */
+export async function fetchAccounts(page: number, q?: string): Promise<{ accounts: Account[]; total: number }> {
+  const { items, total } = await fetchPage<AdminUserApiItem>('/admin/users', { page, ...(q ? { q } : {}) })
   return {
     accounts: items.map((item) => ({
       id: item.id,
@@ -282,6 +284,12 @@ export async function rejectPartnerApplication(id: string, reason: string): Prom
 /** What `GET /api/v1/admin/stats` returns (see back/transaction.service: getAdminTransactionStats,
  * merged with admin.service: getNetworkCounts). partnersTotal/employeesTotal ne sont jamais filtrés
  * par période — cf. commentaire de getNetworkCounts côté back. */
+export interface RegionBreakdownBucket {
+  region: string
+  totalCents: number
+  count: number
+}
+
 export interface AdminStats {
   periode: Period
   from: string
@@ -291,6 +299,7 @@ export interface AdminStats {
   partnersTotal: number
   employeesTotal: number
   breakdown: StatsBreakdownBucket[]
+  regionBreakdown: RegionBreakdownBucket[]
 }
 
 export async function fetchAdminStats(periode: Period): Promise<AdminStats> {

@@ -22,8 +22,8 @@ export function Dashboard({ onPay }: DashboardProps) {
   const [loadingState, setLoadingState] = useState<LoadingState>({ status: 'loading' })
 
   useEffect(() => {
-    Promise.all([fetchEmployeeBalance(), fetchEmployeeName(), fetchEmployeeTransactions()])
-      .then(([balanceCents, accountHolderName, transactions]) =>
+    Promise.all([fetchEmployeeBalance(), fetchEmployeeName(), fetchEmployeeTransactions(1)])
+      .then(([balanceCents, accountHolderName, { transactions }]) =>
         setLoadingState({ status: 'ready', balanceCents, accountHolderName, transactions }),
       )
       .catch((err: unknown) => {

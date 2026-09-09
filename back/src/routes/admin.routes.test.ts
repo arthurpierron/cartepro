@@ -101,6 +101,54 @@ test("GET /admin/stats?periode=trimestre — 200, réponse bien formée", async 
     assert.equal(res.body.employeesTotal, 0);
     assert.equal(res.body.breakdown.length, 3);
     assert.ok(res.body.breakdown.every((b: { totalCents: number; count: number }) => b.totalCents === 0 && b.count === 0));
+    assert.equal(res.body.regionBreakdown.length, 18);
+    assert.ok(
+        res.body.regionBreakdown.every((b: { totalCents: number; count: number }) => b.totalCents === 0 && b.count === 0),
+    );
+});
+
+test("GET /admin/stats?periode=mois — regionBreakdown agrège les encaissements par région du partenaire", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const employee = await makeEmployee({ email: "employee@example.test", employeeStatus: "approved" });
+    const partnerBretagne = await makePartner({
+        email: "partner-bretagne@example.test",
+        partnerStatus: "approved",
+        location: "Bretagne",
+    });
+    const partnerCorse = await makePartner({
+        email: "partner-corse@example.test",
+        partnerStatus: "approved",
+        location: "Corse",
+    });
+
+    await db.query(
+        `insert into transactions (employee_id, partner_id, amount_cents, type, created_at)
+         values ($1, $2, 1000, 'debit', now())`,
+        [employee.id, partnerBretagne.id],
+    );
+    await db.query(
+        `insert into transactions (employee_id, partner_id, amount_cents, type, created_at)
+         values ($1, $2, 2500, 'debit', now())`,
+        [employee.id, partnerBretagne.id],
+    );
+    await db.query(
+        `insert into transactions (employee_id, partner_id, amount_cents, type, created_at)
+         values ($1, $2, 700, 'debit', now())`,
+        [employee.id, partnerCorse.id],
+    );
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.get(`${STATS}?periode=mois`);
+
+    assert.equal(res.status, 200);
+    const regions: { region: string; totalCents: number; count: number }[] = res.body.regionBreakdown;
+    assert.equal(regions.length, 18);
+    const bretagne = regions.find((r) => r.region === "Bretagne");
+    assert.deepEqual(bretagne, { region: "Bretagne", totalCents: 3500, count: 2 });
+    const corse = regions.find((r) => r.region === "Corse");
+    assert.deepEqual(corse, { region: "Corse", totalCents: 700, count: 1 });
+    const untouched = regions.find((r) => r.region === "Guyane");
+    assert.deepEqual(untouched, { region: "Guyane", totalCents: 0, count: 0 });
 });
 
 test("GET /admin/stats?periode=mois — breakdown agrège les encaissements de tous les partenaires", async () => {

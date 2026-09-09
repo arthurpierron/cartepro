@@ -58,7 +58,7 @@ export function ConfirmDialog({
           {description && <div className="font-serif text-base text-slate">{description}</div>}
           {children}
         </div>
-        <div className="flex justify-end gap-2 pt-2">
+        <div className="flex justify-end gap-2">
           {onCancel && (
             <Button variant="secondary" onClick={onCancel}>
               Annuler

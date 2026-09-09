@@ -179,7 +179,7 @@ export function Applications() {
         {applicationLoadingState.status === 'ready' &&
           (applications.length > 0 ? (
             <DataTable
-              columns={fullApplicationColumns({ onRequestApproval: approval.request, onRequestRejection: rejection.request })}
+              columns={fullApplicationColumns(applicationFilter, { onRequestApproval: approval.request, onRequestRejection: rejection.request })}
               data={applications}
               rowKey={(a) => a.id}
             />
@@ -228,7 +228,7 @@ export function Applications() {
         {affiliationLoadingState.status === 'ready' &&
           (affiliationRequests.length > 0 ? (
             <DataTable
-              columns={employerAffiliationRequestColumns({ onApprove: approveAffiliation, onRequestRejection: affiliationRejection.request })}
+              columns={employerAffiliationRequestColumns(affiliationFilter, { onApprove: approveAffiliation, onRequestRejection: affiliationRejection.request })}
               data={affiliationRequests}
               pageSize={10}
               pagination={{ page: affiliationPage, totalItems: affiliationTotal, onPageChange: setAffiliationPage }}

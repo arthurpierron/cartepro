@@ -10,6 +10,7 @@ import { granularityLabel, periodRangeLabel, PERIODS, toBrackets } from '../../l
 import { fetchAdminStats } from '../../api/admin'
 import { ApiError } from '../../api/client'
 import { PeriodChart } from '../partner/PeriodChart'
+import { RegionChart } from './RegionChart'
 import { bracketColumns } from '../partner/columns'
 import type { AdminStats } from '../../api/admin'
 import type { Period } from '../partner/types'
@@ -108,6 +109,7 @@ export function DashboardView() {
           <DataTable columns={bracketColumns(maxAmount)} data={brackets} rowKey={(b) => b.label} />
         </div>
       </div>
+      <RegionChart buckets={stats.regionBreakdown} />
     </>
   )
 }

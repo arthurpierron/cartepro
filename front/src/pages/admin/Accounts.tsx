@@ -27,17 +27,23 @@ export function AccountsView() {
   const [actionError, setActionError] = useState<string | null>(null)
   const [viewedAccount, setViewedAccount] = useState<Account | null>(null)
   const [page, setPage] = useState(1)
+  const [search, setSearch] = useState('')
   const suspension = useConfirmAction<string>()
 
   useEffect(() => {
     setLoadingState({ status: 'loading' })
-    fetchAccounts(page)
+    fetchAccounts(page, search.trim() || undefined)
       .then(({ accounts, total }) => setLoadingState({ status: 'ready', accounts, total }))
       .catch((err: unknown) => {
         const message = err instanceof ApiError ? err.message : "Les comptes n'ont pas pu être chargés."
         setLoadingState({ status: 'error', message })
       })
-  }, [page])
+  }, [page, search])
+
+  function updateSearch(value: string) {
+    setSearch(value)
+    setPage(1)
+  }
 
   const accounts = loadingState.status === 'ready' ? loadingState.accounts : []
   const total = loadingState.status === 'ready' ? loadingState.total : 0
@@ -115,6 +121,8 @@ export function AccountsView() {
             </Button>
             <Input
               placeholder="Rechercher un nom de compte"
+              value={search}
+              onChange={(e) => updateSearch(e.target.value)}
               className="w-full sm:w-90"
             />
           </div>

@@ -45,6 +45,7 @@ interface EmployeeTransactionApiItem {
 
 interface EmployeeTransactionsApiPage {
   data: EmployeeTransactionApiItem[]
+  total: number
 }
 
 const ETAT_TO_EMPLOYEE_TRANSACTION_STATUS: Record<EmployeeTransactionApiItem['etat'], EmployeeTransactionStatus> = {
@@ -52,17 +53,22 @@ const ETAT_TO_EMPLOYEE_TRANSACTION_STATUS: Record<EmployeeTransactionApiItem['et
   refused: 'Refusée',
 }
 
-export async function fetchEmployeeTransactions(): Promise<EmployeeTransaction[]> {
+/** Le back pagine déjà (GET /employees/me/transactions, 10 par page) : on ne
+ * demande que la page courante, comme partout ailleurs dans l'app. */
+export async function fetchEmployeeTransactions(page: number): Promise<{ transactions: EmployeeTransaction[]; total: number }> {
   const response = await api.get<EmployeeTransactionsApiPage>('/employees/me/transactions', {
-    params: { limit: 100 },
+    params: { page, limit: 10 },
   })
-  return response.data.data.map((item) => ({
-    reference: item.id,
-    date: formatDateFr(new Date(item.createdAt)),
-    partner: item.partnerName ?? 'Abondement',
-    amount: item.amountCents / 100,
-    amountCents: item.amountCents,
-    type: item.type,
-    status: ETAT_TO_EMPLOYEE_TRANSACTION_STATUS[item.etat],
-  }))
+  return {
+    transactions: response.data.data.map((item) => ({
+      reference: item.id,
+      date: formatDateFr(new Date(item.createdAt)),
+      partner: item.partnerName ?? 'Abondement',
+      amount: item.amountCents / 100,
+      amountCents: item.amountCents,
+      type: item.type,
+      status: ETAT_TO_EMPLOYEE_TRANSACTION_STATUS[item.etat],
+    })),
+    total: response.data.total,
+  }
 }

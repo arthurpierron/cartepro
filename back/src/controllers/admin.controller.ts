@@ -42,6 +42,7 @@ import {
     EmployeeNotApprovedError,
     EmployeeNotFoundError as TransactionEmployeeNotFoundError,
     getAdminTransactionStats,
+    getRegionBreakdown,
     type StatsPeriod,
 } from "../services/transaction.service";
 
@@ -111,11 +112,12 @@ export async function getStats(req: Request, res: Response, next: NextFunction) 
         return next(badRequest("periode doit être mois, trimestre ou annee"));
     }
     try {
-        const [txStats, counts] = await Promise.all([
+        const [txStats, counts, regionBreakdown] = await Promise.all([
             getAdminTransactionStats(periode as StatsPeriod),
             getNetworkCounts(),
+            getRegionBreakdown(periode as StatsPeriod),
         ]);
-        res.json({ ...txStats, ...counts });
+        res.json({ ...txStats, ...counts, regionBreakdown });
     } catch (err) {
         next(err);
     }

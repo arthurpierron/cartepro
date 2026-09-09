@@ -547,3 +547,61 @@ export async function getAdminTransactionStats(period: StatsPeriod): Promise<Adm
         breakdown,
     };
 }
+
+export interface RegionBreakdownBucket {
+    region: string;
+    totalCents: number;
+    count: number;
+}
+
+// Doit rester synchronisé avec le type french_region (init.sql) — même
+// liste que admin.controller.ts / auth.controller.ts / partner.controller.ts
+// (dupliquée volontairement, cf. ces fichiers-là).
+const FRENCH_REGIONS = [
+    "Auvergne-Rhône-Alpes",
+    "Bourgogne-Franche-Comté",
+    "Bretagne",
+    "Centre-Val de Loire",
+    "Corse",
+    "Grand Est",
+    "Hauts-de-France",
+    "Île-de-France",
+    "Normandie",
+    "Nouvelle-Aquitaine",
+    "Occitanie",
+    "Pays de la Loire",
+    "Provence-Alpes-Côte d'Azur",
+    "Guadeloupe",
+    "Guyane",
+    "Martinique",
+    "La Réunion",
+    "Mayotte",
+];
+
+/**
+ * Encaissements (debit) par région du partenaire, même fenêtre calendaire
+ * que getAdminTransactionStats — pour la carte des régions du dashboard
+ * admin. Toutes les régions sont incluses même à 0, même principe que
+ * getBreakdown (un trou serait trompeur).
+ */
+export async function getRegionBreakdown(period: StatsPeriod): Promise<RegionBreakdownBucket[]> {
+    const { from, to } = periodBounds(period, new Date());
+    const { rows } = await db.query(
+        `select p.location as region,
+                coalesce(sum(t.amount_cents), 0)::bigint as total,
+                count(*)::int as count
+         from transactions t
+         join partners p on p.user_id = t.partner_id
+         where t.type = 'debit' and t.created_at >= $1 and t.created_at < $2
+         group by p.location`,
+        [from, to],
+    );
+    const byRegion = new Map<string, { total: number; count: number }>();
+    for (const r of rows) {
+        byRegion.set(r.region, { total: Number(r.total), count: r.count });
+    }
+    return FRENCH_REGIONS.map((region) => {
+        const found = byRegion.get(region);
+        return { region, totalCents: found?.total ?? 0, count: found?.count ?? 0 };
+    });
+}

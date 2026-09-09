@@ -3,65 +3,66 @@ import { Amount } from '../../components/amount'
 import type { Column } from '../../components/datatable'
 import { StateLabel } from '../../components/stateLabel'
 import { formatEuros } from '../../lib/format'
-import { ACCOUNT_STATUS_COLOR, AFFILIATION_STATUS_COLOR, APPLICATION_STATUS_COLOR } from './types'
-import type { Account, Beneficiary, EmployerAffiliationRequest, FullApplication } from './types'
+import { ACCOUNT_STATUS_COLOR } from './types'
+import type { Account, AffiliationStatus, ApplicationStatus, Beneficiary, EmployerAffiliationRequest, FullApplication } from './types'
 
-export function fullApplicationColumns(handlers: {
-  onRequestApproval: (id: string) => void
-  onRequestRejection: (id: string) => void
-}): Column<FullApplication>[] {
-  return [
+export function fullApplicationColumns(
+  filter: ApplicationStatus,
+  handlers: {
+    onRequestApproval: (id: string) => void
+    onRequestRejection: (id: string) => void
+  },
+): Column<FullApplication>[] {
+  const columns: Column<FullApplication>[] = [
     {
       key: 'name',
       header: 'Demandeur',
-      width: '1fr',
+      width: 'minmax(0, 24rem)',
       render: (d) => (
-        <div className="flex flex-col gap-0.5">
-          <span className="text-ink">{d.name}</span>
-          <span className="text-[0.8125rem] text-slate">{d.email}</span>
-          <span className="text-[0.8125rem] text-slate">{d.socialPurpose}</span>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="truncate text-ink">{d.name}</span>
+          <span className="truncate text-[0.8125rem] text-slate">{d.email}</span>
+          <span className="truncate text-[0.8125rem] text-slate">{d.socialPurpose}</span>
         </div>
       ),
     },
     { key: 'sector', header: 'Secteur', width: '9rem', render: (d) => <span className="text-sm text-slate">{d.sector}</span> },
     { key: 'siren', header: 'SIREN', width: '8.75rem', render: (d) => <span className="text-sm text-slate tabular-nums">{d.siren}</span> },
     { key: 'submittedOn', header: 'Dépôt', width: '6.875rem', render: (d) => <span className="text-sm text-slate">{d.submittedOn}</span> },
-    {
+  ]
+
+  // Le filtre (Chip actif au-dessus du tableau) dit déjà le statut de toutes
+  // les lignes affichées : un badge par ligne serait redondant. "Agréées"
+  // n'a donc plus rien à montrer ici ; "Refusées" garde le motif, seule
+  // information propre à chaque ligne.
+  if (filter === 'pending') {
+    columns.push({
       key: 'action',
       header: 'Action',
       width: '11.875rem',
       cardFullWidth: true,
-      render: (d) => {
-        if (d.status === 'approved') {
-          return (
-            <span className="text-sm">
-              <StateLabel color={APPLICATION_STATUS_COLOR.approved}>Agréé</StateLabel>
-            </span>
-          )
-        }
-        if (d.status === 'rejected') {
-          return (
-            <div className="flex flex-col gap-0.5">
-              <span className="text-sm">
-                <StateLabel color={APPLICATION_STATUS_COLOR.rejected}>Refusé</StateLabel>
-              </span>
-              {d.rejectionReason && <span className="text-[0.8125rem] text-slate">{d.rejectionReason}</span>}
-            </div>
-          )
-        }
-        return (
-          <div className="flex gap-2">
-            <Button variant="primary" size="xs" onClick={() => handlers.onRequestApproval(d.id)}>
-              Agréer
-            </Button>
-            <Button variant="destructive" size="xs" onClick={() => handlers.onRequestRejection(d.id)}>
-              Refuser
-            </Button>
-          </div>
-        )
-      },
-    },
-  ]
+      render: (d) => (
+        <div className="flex gap-2">
+          <Button variant="primary" size="xs" onClick={() => handlers.onRequestApproval(d.id)}>
+            Agréer
+          </Button>
+          <Button variant="destructive" size="xs" onClick={() => handlers.onRequestRejection(d.id)}>
+            Refuser
+          </Button>
+        </div>
+      ),
+    })
+  } else if (filter === 'rejected') {
+    columns.push({
+      key: 'rejectionReason',
+      header: 'Motif',
+      width: '11.875rem',
+      cardFullWidth: true,
+      render: (d) => <span className="block truncate text-[0.8125rem] text-slate">{d.rejectionReason}</span>,
+    })
+  }
+
+  return columns
 }
 
 export function accountColumns(handlers: {
@@ -118,59 +119,63 @@ export function accountColumns(handlers: {
   ]
 }
 
-export function employerAffiliationRequestColumns(handlers: {
-  onApprove: (id: string) => void
-  onRequestRejection: (id: string) => void
-}): Column<EmployerAffiliationRequest>[] {
-  return [
+export function employerAffiliationRequestColumns(
+  filter: AffiliationStatus,
+  handlers: {
+    onApprove: (id: string) => void
+    onRequestRejection: (id: string) => void
+  },
+): Column<EmployerAffiliationRequest>[] {
+  const columns: Column<EmployerAffiliationRequest>[] = [
     {
       key: 'employee',
       header: 'Salarié',
       width: '1fr',
       render: (d) => (
-        <div className="flex flex-col gap-0.5">
-          <span className="text-ink">{d.employeeName}</span>
-          <span className="text-[0.8125rem] text-slate">{d.employeeEmail}</span>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="truncate text-ink">{d.employeeName}</span>
+          <span className="truncate text-[0.8125rem] text-slate">{d.employeeEmail}</span>
         </div>
       ),
     },
-    { key: 'employer', header: 'Employeur', width: '11rem', render: (d) => <span className="text-sm text-ink">{d.employerName}</span> },
     {
+      key: 'employer',
+      header: 'Employeur',
+      width: '11rem',
+      render: (d) => <span className="block truncate text-sm text-ink">{d.employerName}</span>,
+    },
+  ]
+
+  // Même principe que fullApplicationColumns : le filtre actif dit déjà le
+  // statut de toutes les lignes, un badge par ligne serait redondant.
+  if (filter === 'pending') {
+    columns.push({
       key: 'action',
       header: 'Action',
       width: '11.875rem',
       cardFullWidth: true,
-      render: (d) => {
-        if (d.status === 'approved') {
-          return (
-            <span className="text-sm">
-              <StateLabel color={AFFILIATION_STATUS_COLOR.approved}>Acceptée</StateLabel>
-            </span>
-          )
-        }
-        if (d.status === 'rejected') {
-          return (
-            <div className="flex flex-col gap-0.5">
-              <span className="text-sm">
-                <StateLabel color={AFFILIATION_STATUS_COLOR.rejected}>Refusée</StateLabel>
-              </span>
-              {d.rejectionReason && <span className="text-[0.8125rem] text-slate">{d.rejectionReason}</span>}
-            </div>
-          )
-        }
-        return (
-          <div className="flex gap-2">
-            <Button variant="primary" size="xs" onClick={() => handlers.onApprove(d.id)}>
-              Accepter
-            </Button>
-            <Button variant="destructive" size="xs" onClick={() => handlers.onRequestRejection(d.id)}>
-              Refuser
-            </Button>
-          </div>
-        )
-      },
-    },
-  ]
+      render: (d) => (
+        <div className="flex gap-2">
+          <Button variant="primary" size="xs" onClick={() => handlers.onApprove(d.id)}>
+            Accepter
+          </Button>
+          <Button variant="destructive" size="xs" onClick={() => handlers.onRequestRejection(d.id)}>
+            Refuser
+          </Button>
+        </div>
+      ),
+    })
+  } else if (filter === 'rejected') {
+    columns.push({
+      key: 'rejectionReason',
+      header: 'Motif',
+      width: '11.875rem',
+      cardFullWidth: true,
+      render: (d) => <span className="block truncate text-[0.8125rem] text-slate">{d.rejectionReason}</span>,
+    })
+  }
+
+  return columns
 }
 
 export type CreditState =
@@ -223,23 +228,6 @@ export function beneficiaryColumns(
       render: (b) => {
         const state = creditStates[b.id] ?? { status: 'idle' }
 
-        if (state.status === 'done') {
-          return (
-            <div className="flex flex-col gap-0.5">
-              <span className="text-sm">
-                <StateLabel color="success">Crédité</StateLabel>
-              </span>
-              <div className="flex items-baseline gap-2">
-                <span className="text-[0.8125rem] text-slate tabular-nums">+{formatEuros(state.amountCents / 100)}</span>
-                <span className="text-[0.6875rem] font-bold tracking-[0.04em] text-warning uppercase">Simulation</span>
-                <Button variant="tertiary" size="xs" onClick={() => onCredit(b)}>
-                  Recréditer
-                </Button>
-              </div>
-            </div>
-          )
-        }
-
         if (state.status === 'error') {
           return (
             <div className="flex flex-col gap-1">
@@ -252,8 +240,13 @@ export function beneficiaryColumns(
         }
 
         return (
-          <Button variant="primary" size="xs" disabled={amount <= 0 || state.status === 'loading'} onClick={() => onCredit(b)}>
-            {state.status === 'loading' ? 'Envoi…' : 'Créditer'}
+          <Button
+            variant={state.status === 'done' ? 'tertiary' : 'primary'}
+            size="xs"
+            disabled={amount <= 0 || state.status === 'loading'}
+            onClick={() => onCredit(b)}
+          >
+            {state.status === 'loading' ? 'Envoi…' : state.status === 'done' ? 'Recréditer' : 'Créditer'}
           </Button>
         )
       },

@@ -42,10 +42,12 @@ export function TopUpsView() {
   const [amount, setAmount] = useState(150)
   const [creditStates, setCreditStates] = useState<Record<string, CreditState>>({})
   const [balances, setBalances] = useState<Record<string, number>>({})
+  const [totalCreditedCents, setTotalCreditedCents] = useState(0)
 
   function selectEmployer(id: string) {
     setEmployerId(id)
     setBeneficiaryPage(1)
+    setTotalCreditedCents(0)
   }
 
   function openEmployerPicker() {
@@ -71,6 +73,7 @@ export function TopUpsView() {
       const result = await creditEmployee(beneficiary.id, amount * 100)
       setCreditStates((prev) => ({ ...prev, [beneficiary.id]: { status: 'done', amountCents: amount * 100 } }))
       setBalances((prev) => ({ ...prev, [beneficiary.id]: result.balanceCents }))
+      setTotalCreditedCents((prev) => prev + amount * 100)
     } catch (err) {
       const message = err instanceof ApiError ? err.message : "Le crédit n'a pas pu être enregistré."
       setCreditStates((prev) => ({ ...prev, [beneficiary.id]: { status: 'error', message } }))
@@ -108,20 +111,14 @@ export function TopUpsView() {
   const beneficiaries = beneficiariesState.status === 'ready' ? beneficiariesState.beneficiaries : []
   const beneficiariesTotal = beneficiariesState.status === 'ready' ? beneficiariesState.total : 0
   const employer = employers.find((e) => e.id === employerId) ?? null
-  const totalToCredit = beneficiariesTotal * amount
   const creditedBeneficiaries = beneficiaries.filter((b) => creditStates[b.id]?.status === 'done').length
 
   return (
     <>
-      <div className="flex flex-wrap items-start justify-between gap-6">
-        <div className="flex flex-col gap-1.5">
-          <span className="font-sans text-[1.75rem] font-bold text-blue-deep">Abondement employeur</span>
-          <span className="font-serif text-[1.0625rem] text-slate">
-            Créditer les crédits des salariés d'un employeur pour la campagne en cours.
-          </span>
-        </div>
-        <span className="font-sans text-[0.8125rem] font-medium tracking-[0.06em] text-copper uppercase">
-          Campagne septembre 2026
+      <div className="flex flex-col gap-1.5">
+        <span className="font-sans text-[1.75rem] font-bold text-blue-deep">Abondement employeur</span>
+        <span className="font-serif text-[1.0625rem] text-slate">
+          Créditer les crédits des salariés d'un employeur.
         </span>
       </div>
 
@@ -235,10 +232,10 @@ export function TopUpsView() {
             </div>
 
             <div className="flex flex-col gap-1 border-t border-line pt-4">
-              <span className="font-sans text-sm text-slate">Total si tous crédités</span>
+              <span className="font-sans text-sm text-slate">Total crédité</span>
               <Amount>
                 <span className="font-sans text-[1.75rem] font-bold text-blue-deep tabular-nums">
-                  {formatEuros(totalToCredit)}
+                  {formatEuros(totalCreditedCents / 100)}
                 </span>
               </Amount>
             </div>

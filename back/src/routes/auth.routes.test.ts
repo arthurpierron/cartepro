@@ -79,6 +79,19 @@ test("POST /register — salarié : SIREN d'aucune entreprise connue → 400", a
     assert.equal(res.status, 400);
 });
 
+test("POST /register — salarié : employeur suspendu → 409", async () => {
+    const company = await makeCompany({ status: "suspended" });
+    const res = await request(app).post(REGISTER).send({
+        role: "employee",
+        email: "salarie@example.test",
+        password: "passphrase-salarie",
+        firstName: "Jean",
+        lastName: "Dupont",
+        companySiren: company.siren,
+    });
+    assert.equal(res.status, 409);
+});
+
 test("POST /register — salarié : inscription réussie, rattachement pending, pas de session ouverte", async () => {
     const company = await makeCompany({ companyName: "Employeur Test" });
     const res = await request(app).post(REGISTER).send({

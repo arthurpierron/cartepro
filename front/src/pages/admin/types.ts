@@ -73,7 +73,16 @@ export interface PartnerAccountDetail {
   createdAt: string
 }
 
-export type AccountDetail = EmployeeAccountDetail | PartnerAccountDetail
+/** Pas de fetch dédié : un employeur créé à la main n'a pas de compte, la
+ * fiche de la liste (Account) porte déjà tout ce qu'il y a à consulter. */
+export interface EmployerAccountDetail {
+  role: 'employer'
+  id: string
+  companyName: string
+  siren: string
+}
+
+export type AccountDetail = EmployeeAccountDetail | PartnerAccountDetail | EmployerAccountDetail
 
 export interface EmployeeAccountUpdate {
   email?: string

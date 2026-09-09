@@ -209,6 +209,82 @@ test("GET /admin/companies — liste triée par nom, pour le regroupement par en
     assert.ok(res.body[0].id);
 });
 
+test("POST /admin/companies/:id/suspend — motif manquant → 422", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const employer = await makeCompany();
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.post(`${COMPANIES}/${employer.id}/suspend`).send({});
+
+    assert.equal(res.status, 422);
+});
+
+test("POST /admin/companies/:id/suspend — suspend et journalise", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const employer = await makeCompany();
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.post(`${COMPANIES}/${employer.id}/suspend`).send({ motif: "convention arrivée à terme" });
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { id: employer.id, etat: "suspended" });
+
+    const { rows } = await db.query(
+        "select actor_id, action, target_type, target_id, payload from audit_log where target_id = $1",
+        [employer.id],
+    );
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].actor_id, admin.id);
+    assert.equal(rows[0].action, "employer.suspend");
+    assert.equal(rows[0].target_type, "company");
+    assert.equal(rows[0].payload.motif, "convention arrivée à terme");
+});
+
+test("POST /admin/companies/:id/suspend — déjà suspendu → 409", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const employer = await makeCompany({ status: "suspended" });
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.post(`${COMPANIES}/${employer.id}/suspend`).send({ motif: "déjà fait" });
+
+    assert.equal(res.status, 409);
+});
+
+test("POST /admin/companies/:id/suspend — id inconnu → 404", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const agent = await loginAs(admin.email, admin.password);
+
+    const res = await agent
+        .post(`${COMPANIES}/00000000-0000-0000-0000-000000000000/suspend`)
+        .send({ motif: "test" });
+
+    assert.equal(res.status, 404);
+});
+
+test("POST /admin/companies/:id/reactivate — réactive et journalise sans motif obligatoire", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const employer = await makeCompany({ status: "suspended" });
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.post(`${COMPANIES}/${employer.id}/reactivate`).send({});
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { id: employer.id, etat: "active" });
+
+    const { rows } = await db.query("select action from audit_log where target_id = $1", [employer.id]);
+    assert.equal(rows[0].action, "employer.reactivate");
+});
+
+test("POST /admin/companies/:id/reactivate — déjà actif → 409", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const employer = await makeCompany();
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.post(`${COMPANIES}/${employer.id}/reactivate`).send({});
+
+    assert.equal(res.status, 409);
+});
+
 test("GET /admin/companies/:id/employees — sans session → 401", async () => {
     const company = await makeCompany();
     const res = await request(app).get(`${COMPANIES}/${company.id}/employees`);
@@ -870,6 +946,18 @@ test("GET /admin/users — liste salariés + partenaires + employeurs créés à
         companyName: "Entreprise Dupont",
         siren: "111111111",
     });
+});
+
+test("GET /admin/users — un employeur suspendu apparaît avec etat suspended", async () => {
+    const admin = await makeAdmin({ email: "admin@example.test", password: "passphrase-admin" });
+    const employer = await makeCompany({ companyName: "Entreprise Suspendue", status: "suspended" });
+
+    const agent = await loginAs(admin.email, admin.password);
+    const res = await agent.get(USERS);
+
+    assert.equal(res.status, 200);
+    const employerRow = res.body.data.find((u: { type: string }) => u.type === "employer");
+    assert.equal(employerRow.etat, "suspended");
 });
 
 test("GET /admin/users?role=partner — filtre par type", async () => {

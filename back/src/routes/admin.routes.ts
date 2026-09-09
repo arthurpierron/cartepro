@@ -14,9 +14,11 @@ import {
     listEmployees,
     listPartners,
     postCompany,
+    reactivateCompany,
     reactivateUser,
     rejectEmployee,
     rejectPartner,
+    suspendCompany,
     suspendUser,
     updateEmployee,
     updatePartner,
@@ -29,6 +31,8 @@ adminRouter.get("/stats", ...authenticated("admin"), getStats);
 adminRouter.post("/companies", ...authenticated("admin"), postCompany);
 adminRouter.get("/companies", ...authenticated("admin"), getCompanies);
 adminRouter.get("/companies/:id/employees", ...authenticated("admin"), getCompanyEmployees);
+adminRouter.post("/companies/:id/suspend", ...authenticated("admin"), suspendCompany);
+adminRouter.post("/companies/:id/reactivate", ...authenticated("admin"), reactivateCompany);
 adminRouter.get("/employees", ...authenticated("admin"), listEmployees);
 adminRouter.get("/employees/:id", ...authenticated("admin"), getEmployee);
 adminRouter.patch("/employees/:id", ...authenticated("admin"), updateEmployee);

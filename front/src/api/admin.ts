@@ -2,6 +2,7 @@ import { api } from './client'
 import { formatDateFr, formatSiren } from '../lib/format'
 import type {
   Account,
+  AccountRole,
   AccountStatus,
   AffiliationStatus,
   ApplicationStatus,
@@ -84,12 +85,16 @@ export async function fetchAccounts(page: number): Promise<{ accounts: Account[]
   }
 }
 
-export async function suspendAccount(id: string, reason: string): Promise<void> {
-  await api.post(`/admin/users/${id}/suspend`, { motif: reason })
+/** Un employeur créé à la main n'a pas de compte (pas de ligne dans users) :
+ * suspendre/réactiver passe par /admin/companies, pas /admin/users. */
+export async function suspendAccount(id: string, role: AccountRole, reason: string): Promise<void> {
+  const base = role === 'employer' ? '/admin/companies' : '/admin/users'
+  await api.post(`${base}/${id}/suspend`, { motif: reason })
 }
 
-export async function reactivateAccount(id: string): Promise<void> {
-  await api.post(`/admin/users/${id}/reactivate`)
+export async function reactivateAccount(id: string, role: AccountRole): Promise<void> {
+  const base = role === 'employer' ? '/admin/companies' : '/admin/users'
+  await api.post(`${base}/${id}/reactivate`)
 }
 
 /** What `GET /api/v1/admin/employees/:id` returns (see back/admin.service: EmployeeDetail). */

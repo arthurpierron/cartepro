@@ -46,8 +46,10 @@ export function AccountsView() {
   async function confirmSuspension() {
     suspension.confirm(async (id, reason) => {
       setActionError(null)
+      const account = accounts.find((a) => a.id === id)
+      if (!account) return
       try {
-        await suspendAccount(id, reason)
+        await suspendAccount(id, account.role, reason)
         setLoadingState((prev) =>
           prev.status === 'ready'
             ? { ...prev, accounts: prev.accounts.map((a) => (a.id === id ? { ...a, status: 'Suspendu' } : a)) }
@@ -69,8 +71,10 @@ export function AccountsView() {
 
   async function reactivate(id: string) {
     setActionError(null)
+    const account = accounts.find((a) => a.id === id)
+    if (!account) return
     try {
-      await reactivateAccount(id)
+      await reactivateAccount(id, account.role)
       setLoadingState((prev) =>
         prev.status === 'ready'
           ? { ...prev, accounts: prev.accounts.map((a) => (a.id === id ? { ...a, status: 'Actif' } : a)) }
@@ -152,7 +156,11 @@ export function AccountsView() {
       <ConfirmDialog
         open={suspension.isOpen}
         title={accountBeingSuspended ? `Suspendre le compte de ${accountBeingSuspended.name}` : ''}
-        description="Le titulaire perd l'accès à son compte jusqu'à réactivation. L'action est conservée dans le journal des actions."
+        description={
+          accountBeingSuspended?.role === 'employer'
+            ? "Aucun salarié ne pourra plus s'inscrire avec le SIREN de cet employeur jusqu'à réactivation. Les salariés déjà rattachés ne sont pas affectés."
+            : "Le titulaire perd l'accès à son compte jusqu'à réactivation. L'action est conservée dans le journal des actions."
+        }
         confirmLabel="Confirmer la suspension"
         confirmDisabled={!suspension.reason.trim()}
         onConfirm={confirmSuspension}

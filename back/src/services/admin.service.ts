@@ -471,7 +471,7 @@ const ACCOUNTS_CTE = `
         left join employees e on e.user_id = u.id
         where u.role in ('employee', 'partner')
         union all
-        select c.company_id as id, 'employer' as role, 'active' as status, c.created_at,
+        select c.company_id as id, 'employer' as role, c.status::text as status, c.created_at,
                null as email, c.company_name, c.siren, null as first_name, null as last_name
         from companies c
         where not exists (select 1 from partners p where p.company_id = c.company_id)

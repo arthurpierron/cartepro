@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Certificats locaux mkcert (HTTPS dev, ne pas commiter la clé privée)
+*.pem

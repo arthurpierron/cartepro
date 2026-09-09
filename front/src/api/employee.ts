@@ -1,6 +1,6 @@
 import { api } from './client'
 import { formatDateFr } from '../lib/format'
-import type { EmployeeTransaction } from '../pages/employee/types'
+import type { EmployeeTransaction, EmployeeTransactionStatus } from '../pages/employee/types'
 
 interface BalanceApiResponse {
   balanceCents: number
@@ -40,10 +40,16 @@ interface EmployeeTransactionApiItem {
   amountCents: number
   partnerName: string | null
   createdAt: string
+  etat: 'validated' | 'refused'
 }
 
 interface EmployeeTransactionsApiPage {
   data: EmployeeTransactionApiItem[]
+}
+
+const ETAT_TO_EMPLOYEE_TRANSACTION_STATUS: Record<EmployeeTransactionApiItem['etat'], EmployeeTransactionStatus> = {
+  validated: 'Validée',
+  refused: 'Refusée',
 }
 
 export async function fetchEmployeeTransactions(): Promise<EmployeeTransaction[]> {
@@ -57,6 +63,6 @@ export async function fetchEmployeeTransactions(): Promise<EmployeeTransaction[]
     amount: item.amountCents / 100,
     amountCents: item.amountCents,
     type: item.type,
-    status: 'Validée',
+    status: ETAT_TO_EMPLOYEE_TRANSACTION_STATUS[item.etat],
   }))
 }

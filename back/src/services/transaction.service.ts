@@ -27,29 +27,51 @@ export async function getEmployeeBalanceById(employeeId: string): Promise<number
     return getEmployeeBalance(employeeId);
 }
 
+export type EmployeeTransactionEtat = "validated" | "refused";
+
 export interface EmployeeTransaction {
     id: string;
     type: "credit" | "debit";
     amountCents: number;
     partnerName: string | null;
     createdAt: string;
+    etat: EmployeeTransactionEtat;
 }
 
+/**
+ * Historique complet vu par le salarié : mouvements réussis (table
+ * transactions, credit ET debit) + tentatives d'encaissement refusées
+ * (audit_log — même raison que côté partenaire, cf.
+ * listPartnerTransactionHistory : un refus ne crée jamais de ligne dans
+ * transactions). Un refus est toujours de type debit — un abondement
+ * (credit) ne peut pas être "refusé" côté salarié, c'est une action admin
+ * directe, jamais initiée par le salarié.
+ */
 export async function listEmployeeTransactions(
     employeeId: string,
     { limit, offset }: PageParams,
 ): Promise<{ data: EmployeeTransaction[]; total: number }> {
+    const unionQuery = `
+        select t.id, t.type, t.amount_cents, t.created_at, p.company_name as partner_name, 'validated' as etat
+        from transactions t
+        left join partners p on p.user_id = t.partner_id
+        where t.employee_id = $1
+        union all
+        select a.id, 'debit' as type, (a.payload ->> 'amountCents')::bigint as amount_cents,
+               a.occurred_at as created_at, p.company_name as partner_name, 'refused' as etat
+        from audit_log a
+        left join partners p on p.user_id = (a.payload ->> 'partnerId')::uuid
+        where a.action = 'transaction.refused' and (a.payload ->> 'employeeId')::uuid = $1
+    `;
+
     const { rows: countRows } = await db.query(
-        "select count(*)::int as total from transactions where employee_id = $1",
+        `select count(*)::int as total from (${unionQuery}) combined`,
         [employeeId],
     );
 
     const { rows } = await db.query(
-        `select t.id, t.type, t.amount_cents, t.created_at, p.company_name as partner_name
-         from transactions t
-         left join partners p on p.user_id = t.partner_id
-         where t.employee_id = $1
-         order by t.created_at desc
+        `select * from (${unionQuery}) combined
+         order by created_at desc
          limit $2 offset $3`,
         [employeeId, limit, offset],
     );
@@ -62,6 +84,7 @@ export async function listEmployeeTransactions(
             amountCents: Number(r.amount_cents),
             partnerName: r.partner_name,
             createdAt: r.created_at,
+            etat: r.etat,
         })),
     };
 }

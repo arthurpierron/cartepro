@@ -17,9 +17,13 @@ export function fullApplicationColumns(
     {
       key: 'name',
       header: 'Demandeur',
-      width: 'minmax(0, 24rem)',
+      width: '1fr',
       render: (d) => (
-        <div className="flex min-w-0 flex-col gap-0.5">
+        // max-w borne la contribution de ce bloc au calcul de largeur de la
+        // ligne (DataTable rend chaque ligne en w-max) : sans ça, un nom sans
+        // espaces suffisamment long forcerait toute la ligne (et les colonnes
+        // suivantes) à déborder au lieu de tronquer avec l'ellipse.
+        <div className="flex max-w-[24rem] min-w-0 flex-col gap-0.5">
           <span className="truncate text-ink">{d.name}</span>
           <span className="truncate text-[0.8125rem] text-slate">{d.email}</span>
           <span className="truncate text-[0.8125rem] text-slate">{d.socialPurpose}</span>
@@ -76,9 +80,17 @@ export function accountColumns(handlers: {
       header: 'Compte',
       width: '1fr',
       render: (a) => (
-        <div className="flex flex-col gap-0.5">
-          <span className="text-ink">{a.name}</span>
-          <span className="text-[0.8125rem] text-slate">{a.identifier}</span>
+        // max-w borne la contribution de ce bloc au calcul de largeur de la
+        // ligne (DataTable rend chaque ligne en w-max) : sans ça, un nom sans
+        // espaces suffisamment long forcerait toute la ligne (et les colonnes
+        // suivantes) à déborder au lieu de tronquer avec l'ellipse.
+        <div className="flex max-w-[20rem] min-w-0 flex-col gap-0.5">
+          <span className="truncate text-ink" title={a.name}>
+            {a.name}
+          </span>
+          <span className="truncate text-[0.8125rem] text-slate" title={a.identifier}>
+            {a.identifier}
+          </span>
         </div>
       ),
     },
@@ -132,7 +144,7 @@ export function employerAffiliationRequestColumns(
       header: 'Salarié',
       width: '1fr',
       render: (d) => (
-        <div className="flex min-w-0 flex-col gap-0.5">
+        <div className="flex max-w-[20rem] min-w-0 flex-col gap-0.5">
           <span className="truncate text-ink">{d.employeeName}</span>
           <span className="truncate text-[0.8125rem] text-slate">{d.employeeEmail}</span>
         </div>

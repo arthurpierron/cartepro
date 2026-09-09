@@ -51,7 +51,7 @@ export function ConfirmDialog({
         className="flex max-h-[85vh] w-full max-w-md flex-col gap-4 border border-line bg-white p-6"
         onClick={(e) => e.stopPropagation()}
       >
-        <span id="confirm-dialog-title" className="font-sans text-xl font-bold text-blue-deep">
+        <span id="confirm-dialog-title" className="block truncate font-sans text-xl font-bold text-blue-deep" title={title}>
           {title}
         </span>
         <div className="flex flex-col gap-4 overflow-y-auto">

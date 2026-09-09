@@ -98,22 +98,29 @@ export function accountColumns(handlers: {
       header: 'Action',
       width: '13.125rem',
       cardFullWidth: true,
-      render: (a) => (
-        <div className="flex gap-2">
-          <Button variant="secondary" size="xs" onClick={() => handlers.onView(a)}>
-            Consulter
-          </Button>
-          {a.status === 'Suspendu' ? (
-            <Button variant="secondary" size="xs" onClick={() => handlers.onReactivate(a.id)}>
-              Réactiver
+      render: (a) => {
+        // Un employeur créé à la main n'a pas de compte (pas de login) :
+        // rien à consulter ni à suspendre, juste une fiche entreprise.
+        if (a.role === 'employer') {
+          return <span className="text-sm text-slate">—</span>
+        }
+        return (
+          <div className="flex gap-2">
+            <Button variant="secondary" size="xs" onClick={() => handlers.onView(a)}>
+              Consulter
             </Button>
-          ) : (
-            <Button variant="destructive" size="xs" onClick={() => handlers.onRequestSuspension(a.id)}>
-              Suspendre
-            </Button>
-          )}
-        </div>
-      ),
+            {a.status === 'Suspendu' ? (
+              <Button variant="secondary" size="xs" onClick={() => handlers.onReactivate(a.id)}>
+                Réactiver
+              </Button>
+            ) : (
+              <Button variant="destructive" size="xs" onClick={() => handlers.onRequestSuspension(a.id)}>
+                Suspendre
+              </Button>
+            )}
+          </div>
+        )
+      },
     },
   ]
 }

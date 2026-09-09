@@ -1,29 +1,16 @@
-import { StateLabel } from '../components/stateLabel'
-import type { StateColor } from '../components/stateLabel'
 import type { Column } from '../components/datatable'
 import { api } from '../api/client'
-
-export type CatalogStatus = 'Agréé' | 'En attente' | 'Suspendu' | 'Archivé'
-
-export const CATALOG_STATUS_COLOR: Record<CatalogStatus, StateColor> = {
-  Agréé: 'success',
-  'En attente': 'warning',
-  Suspendu: 'neutral',
-  Archivé: 'neutral',
-}
 
 export interface CatalogEntry {
   name: string
   sector: string
   region: string
-  status: CatalogStatus
 }
 
 interface CatalogApiItem {
   nom: string
   secteur: string
   region: string
-  etat: 'approved' | 'pending' | 'suspended' | 'archived'
 }
 
 interface CatalogApiPage {
@@ -33,19 +20,17 @@ interface CatalogApiPage {
   limit: number
 }
 
-const API_STATUS_TO_LABEL: Record<CatalogApiItem['etat'], CatalogStatus> = {
-  approved: 'Agréé',
-  pending: 'En attente',
-  suspended: 'Suspendu',
-  archived: 'Archivé',
-}
-
 export interface CatalogFilters {
   sector?: string
   q?: string
 }
 
-/** Le back filtre et pagine déjà (une page = 10, fixe) : on ne demande que la page courante. */
+/**
+ * Le back filtre et pagine déjà (une page = 10, fixe) : on ne demande que la
+ * page courante. Le catalogue ne renvoie que des partenaires agréés/actifs
+ * (cf. back/catalog.service), pas de colonne état ici : elle serait toujours
+ * la même valeur.
+ */
 export async function fetchCatalog(filters: CatalogFilters, page: number): Promise<{ entries: CatalogEntry[]; total: number }> {
   const response = await api.get<CatalogApiPage>('/catalog', {
     params: {
@@ -59,7 +44,6 @@ export async function fetchCatalog(filters: CatalogFilters, page: number): Promi
       name: item.nom,
       sector: item.secteur,
       region: item.region,
-      status: API_STATUS_TO_LABEL[item.etat],
     })),
     total: response.data.total,
   }
@@ -69,14 +53,4 @@ export const CATALOG_COLUMNS: Column<CatalogEntry>[] = [
   { key: 'name', header: 'Partenaire', width: '1fr', render: (p) => <span className="text-ink">{p.name}</span> },
   { key: 'sector', header: 'Secteur', width: '12.5rem', render: (p) => <span className="text-sm text-slate">{p.sector}</span> },
   { key: 'region', header: 'Région', width: '9rem', render: (p) => <span className="text-sm text-slate">{p.region}</span> },
-  {
-    key: 'status',
-    header: 'État',
-    width: '7.5rem',
-    render: (p) => (
-      <span className="text-sm">
-        <StateLabel color={CATALOG_STATUS_COLOR[p.status]}>{p.status}</StateLabel>
-      </span>
-    ),
-  },
 ]

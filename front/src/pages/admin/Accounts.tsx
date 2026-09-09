@@ -83,13 +83,19 @@ export function AccountsView() {
 
   const handleSubmitNewEmployer = async () => {
     try {
-      const data = await addEmployer(newEmployer)
-      console.log('Employer created successfully:', data)
-    } catch (error) {
-      console.error('Error creating employer:', error)
-      setCreateError(error instanceof Error ? error.message : 'Une erreur inconnue est survenue')
-    } finally {
+      await addEmployer(newEmployer)
+      setNewEmployer({ companyName: '', siren: '' })
       setCreateEmployer(false)
+      // Trié par date de création décroissante côté back : le nouvel
+      // employeur remonte en tête de la page 1.
+      if (page === 1) {
+        const { accounts: refreshed, total: refreshedTotal } = await fetchAccounts(1)
+        setLoadingState({ status: 'ready', accounts: refreshed, total: refreshedTotal })
+      } else {
+        setPage(1)
+      }
+    } catch (error) {
+      setCreateError(error instanceof ApiError ? error.message : 'Une erreur inconnue est survenue')
     }
   }
 

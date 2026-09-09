@@ -47,7 +47,7 @@ export async function fetchCompanies(): Promise<Employer[]> {
 
 interface AdminUserApiItem {
   id: string
-  type: 'employee' | 'partner'
+  type: 'employee' | 'partner' | 'employer'
   cree: string
   etat: 'active' | 'suspended'
   firstName?: string
@@ -60,6 +60,7 @@ interface AdminUserApiItem {
 const TYPE_TO_LABEL: Record<AdminUserApiItem['type'], string> = {
   employee: 'Salarié',
   partner: 'Partenaire',
+  employer: 'Employeur',
 }
 
 const ETAT_TO_ACCOUNT_STATUS: Record<AdminUserApiItem['etat'], AccountStatus> = {

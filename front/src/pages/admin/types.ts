@@ -34,7 +34,7 @@ export const ACCOUNT_STATUS_COLOR: Record<AccountStatus, StateColor> = {
   Suspendu: 'neutral',
 }
 
-export type AccountRole = 'employee' | 'partner'
+export type AccountRole = 'employee' | 'partner' | 'employer'
 
 export interface Account {
   id: string

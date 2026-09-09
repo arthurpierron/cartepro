@@ -4,6 +4,7 @@ import { Input } from '../../components/input'
 import { Amount } from '../../components/amount'
 import { DataTable } from '../../components/datatable'
 import { ConfirmDialog } from '../../components/confirmdialog'
+import { QrScanner } from '../../components/qrscanner'
 import { formatEuros } from '../../lib/format'
 import { cashOut, downloadPartnerTransactionsCsv, fetchPartnerTransactions } from '../../api/partner'
 import { ApiError } from '../../api/client'
@@ -27,6 +28,7 @@ export function EncaisserView() {
   const [page, setPage] = useState(1)
   const [amount, setAmount] = useState('')
   const [qrToken, setQrToken] = useState('')
+  const [scannerOpen, setScannerOpen] = useState(false)
   const [confirmationOpen, setConfirmationOpen] = useState(false)
   const [cashInState, setCashInState] = useState<CashInState>({ status: 'idle' })
   const [exportError, setExportError] = useState<string | null>(null)
@@ -89,11 +91,14 @@ export function EncaisserView() {
           <div className="flex flex-col gap-2">
             <Input
               label="Jeton QR ou code du salarié"
-              placeholder="Collez le jeton scanné ou saisissez le code à 8 chiffres"
+              placeholder="Scannez le QR ou saisissez le code à 8 chiffres"
               value={qrToken}
               onChange={(e) => setQrToken(e.target.value)}
-              helperText="Pas encore de scanner caméra : le salarié vous transmet le jeton affiché sous son QR, ou son code de secours à 8 chiffres."
+              helperText="Scannez le QR affiché par le salarié, ou saisissez son code de secours à 8 chiffres."
             />
+            <Button variant="secondary" size="sm" onClick={() => setScannerOpen(true)}>
+              Scanner le QR code
+            </Button>
           </div>
 
           <div className="flex flex-col gap-2 border-t border-line pt-4">
@@ -166,6 +171,15 @@ export function EncaisserView() {
             ))}
         </div>
       </div>
+
+      <QrScanner
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onDetected={(text) => {
+          setQrToken(text)
+          setScannerOpen(false)
+        }}
+      />
 
       <ConfirmDialog
         open={confirmationOpen}

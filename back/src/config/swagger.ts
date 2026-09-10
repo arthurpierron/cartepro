@@ -9,7 +9,7 @@ import swaggerJSDoc from "swagger-jsdoc";
 const definition = {
     openapi: "3.0.3",
     info: {
-        title: "Ticket Tout — API",
+        title: "CartePro — API",
         version: "1.0.0",
         description:
             "API du dispositif de carte de bénéfices dématérialisée. Trois espaces : salarié, partenaire, admin (agent ministère). " +
